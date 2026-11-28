@@ -157,6 +157,7 @@ Status is `Implemented`, `Partial` or `Planned`. Nothing is implied by omission.
 | Reader: CBR/RAR and PDF pages (7-Zip and PdfCraft) | Implemented |
 | Reader: prefetch and decode off the UI thread | Implemented |
 | Open with player: resume position, player discovery, continue row for films | Implemented |
+| Video posters (Plex bundle art, sidecars, preview thumbs, ffmpeg frames) | Implemented |
 | Built-in decoder, subtitle rendering, transcoding, streaming server | Not built, by decision D8 |
 | Ctrl + wheel zoom; seven curated skins, Baroque Velvet trade dress by default | Implemented |
 | Per-kind accent colours, card shadows, procedural backdrops | Implemented |

@@ -16,6 +16,8 @@ stdio server. Every CLI command accepts `--json` (global flag, before or after t
 | `library-remove <name> --confirm` | Drop a library's index rows. Files are never touched |
 | `propose-libraries [roots...] [--media-folder name]` | Suggest one library per level-2 drive folder (pattern pass; AI fills unknowns from Settings) |
 | `scan [library] [--full]` | Incremental scan; `--full` re-reads unchanged files |
+| `poster-import <key>` | Import the best available poster for one video item into the cover cache |
+| `poster-sweep [library] [--limit N]` | Import missing posters for video items (default 200, 0 means every video) |
 | `browse [key]` | No key: the libraries overview. With a key: one folder |
 | `search <words...> [--limit N] [--mode auto\|fts\|substring]` | Whole-collection search |
 | `item <key>` | One item with page count, series, volume, direction, progress |
@@ -181,6 +183,24 @@ Example call:
 {"jsonrpc":"2.0","id":7,"method":"tools/call","params":{
   "name":"media_search","arguments":{"operation":"search","query":"yotsuba","limit":10}}}
 ```
+
+### `media_onboard`
+
+First-run inventory. Everything here only reads.
+
+| Operation | Arguments | Returns |
+|---|---|---|
+| `apps` | - | Installed media apps (Plex, Jellyfin, Calibre, Immich, Komga, Kavita): what is there, what each stash offers, how to connect what is missing |
+| `disks` | - | Fast volume list for triage: letter, label, size, free |
+
+### `media_posters`
+
+Video cover art. Layers in order: Plex bundle poster by exact file match (series fallback for episodes), sidecar `poster.jpg`/`folder.jpg`, Plex preview thumb, ffmpeg frame grab. Libraries are only read; the one write is the cached JPEG.
+
+| Operation | Arguments | Returns |
+|---|---|---|
+| `import` | `key` | Cached poster path, source layer and byte size |
+| `sweep` | `library`, `limit` (default 200, 0 means every video) | Imported, already cached, failed, plus the first failures |
 
 ### `magpie_llm_*` and `magpie_skill_read`
 
