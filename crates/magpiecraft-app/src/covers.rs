@@ -129,7 +129,11 @@ impl CoverCache {
     }
 }
 
-fn load_texture(ctx: &egui::Context, key: &str, path: &PathBuf) -> Option<egui::TextureHandle> {
+pub(crate) fn load_texture(
+    ctx: &egui::Context,
+    key: &str,
+    path: &PathBuf,
+) -> Option<egui::TextureHandle> {
     let img = image::open(path).ok()?;
     let w = img.width().max(1);
     let h = img.height().max(1);

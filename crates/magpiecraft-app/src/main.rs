@@ -9,6 +9,7 @@ mod chat;
 mod covers;
 mod library;
 mod onboard;
+mod posters;
 mod reader;
 mod skins;
 mod theme;

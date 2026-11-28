@@ -10,6 +10,7 @@ use crate::chat::{ChatDock, ChatLine};
 use crate::covers::CoverCache;
 use crate::library::{self, BrowseState, Nav, Selection};
 use crate::onboard::OnboardState;
+use crate::posters::PosterCache;
 use crate::reader::{Action, ReaderView};
 use crate::skins::{SkinId, SkinPalette};
 use crate::theme;
@@ -197,6 +198,7 @@ pub struct MagpieApp {
     inspect_kind: String,
     inspect_rows: Vec<(String, String)>,
     covers: CoverCache,
+    posters: PosterCache,
     reader: Option<ReaderView>,
     stats: Option<StatsView>,
     status: String,
@@ -338,6 +340,7 @@ impl MagpieApp {
             inspect_kind: String::new(),
             inspect_rows: Vec::new(),
             covers: CoverCache::new(),
+            posters: PosterCache::new(catalog.paths().clone()),
             reader: None,
             stats: None,
             status: String::new(),
@@ -3675,6 +3678,8 @@ impl eframe::App for MagpieApp {
         }
         self.handle_app_keys(ctx);
         self.covers.poll(ctx);
+        let covers_dir = self.catalog.paths().covers_dir().to_path_buf();
+        self.posters.poll(ctx, &covers_dir);
     }
 
     fn ui(&mut self, ui: &mut egui::Ui, _frame: &mut eframe::Frame) {
@@ -3785,6 +3790,7 @@ impl eframe::App for MagpieApp {
                                         ui,
                                         &mut self.browse,
                                         &mut self.covers,
+                                        &mut self.posters,
                                         &mut self.catalog,
                                         &palette,
                                         selected,

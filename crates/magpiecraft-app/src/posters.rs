@@ -1,0 +1,129 @@
+//! Video posters: imported on a worker thread, uploaded to GPU textures on
+//! the UI thread.
+//!
+//! Posters are requested lazily, only for cards that are on screen. The
+//! worker owns its own catalogue handle and a lazily built Plex index, so
+//! the UI thread never waits on the Plex database, a bundle walk or an
+//! ffmpeg frame grab. Imported JPEGs live in the same cover cache as page
+//! covers; the label face stays as the fallback while a poster is missing.
+
+use crate::covers::load_texture;
+use magpiecraft_core::{Catalog, Paths};
+use std::collections::{HashMap, HashSet};
+use std::sync::mpsc::{channel, Receiver, Sender};
+
+const MAX_TEXTURES: usize = 200;
+const LOADS_PER_FRAME: usize = 2;
+
+enum Done {
+    Imported(String),
+    Failed(String),
+}
+
+pub struct PosterCache {
+    tx: Sender<String>,
+    rx: Receiver<Done>,
+    textures: HashMap<String, egui::TextureHandle>,
+    requested: HashSet<String>,
+    failed: HashSet<String>,
+}
+
+impl PosterCache {
+    pub fn new(paths: Paths) -> Self {
+        let (job_tx, job_rx) = channel::<String>();
+        let (done_tx, done_rx) = channel::<Done>();
+        std::thread::Builder::new()
+            .name("magpie-posters".to_string())
+            .spawn(move || {
+                let catalog = match Catalog::open(paths) {
+                    Ok(c) => c,
+                    Err(_) => return,
+                };
+                let mut plex: Option<magpiecraft_tools::plex::PlexIndex> = None;
+                while let Ok(key) = job_rx.recv() {
+                    if plex.is_none() {
+                        plex = catalog
+                            .plex_home()
+                            .map(|h| magpiecraft_tools::plex::PlexIndex::open(&h));
+                    }
+                    let outcome = match plex.as_ref() {
+                        Some(index) => catalog.import_poster(index, &key),
+                        None => catalog.import_poster_without_plex(&key),
+                    };
+                    match outcome {
+                        Ok(_) => {
+                            if done_tx.send(Done::Imported(key)).is_err() {
+                                break;
+                            }
+                        }
+                        Err(_) => {
+                            if done_tx.send(Done::Failed(key)).is_err() {
+                                break;
+                            }
+                        }
+                    }
+                }
+            })
+            .ok();
+        PosterCache {
+            tx: job_tx,
+            rx: done_rx,
+            textures: HashMap::new(),
+            requested: HashSet::new(),
+            failed: HashSet::new(),
+        }
+    }
+
+    /// Ask for a poster once. The worker imports through Plex, sidecars,
+    /// preview thumbs and ffmpeg, in that order.
+    pub fn request(&mut self, key: &str) {
+        if self.textures.contains_key(key)
+            || self.requested.contains(key)
+            || self.failed.contains(key)
+        {
+            return;
+        }
+        if self.tx.send(key.to_string()).is_ok() {
+            self.requested.insert(key.to_string());
+        }
+    }
+
+    pub fn texture(&self, key: &str) -> Option<&egui::TextureHandle> {
+        self.textures.get(key)
+    }
+
+    pub fn failed(&self, key: &str) -> bool {
+        self.failed.contains(key)
+    }
+
+    /// Upload finished posters. Call once per frame.
+    pub fn poll(&mut self, ctx: &egui::Context, covers_dir: &std::path::Path) {
+        let mut loads = 0usize;
+        while loads < LOADS_PER_FRAME {
+            match self.rx.try_recv() {
+                Ok(Done::Imported(key)) => {
+                    loads += 1;
+                    let path = magpiecraft_core::cover::cache_file_for(covers_dir, &key);
+                    if path.is_file() {
+                        if let Some(handle) = load_texture(ctx, &key, &path) {
+                            self.textures.insert(key, handle);
+                            continue;
+                        }
+                    }
+                    self.failed.insert(key);
+                }
+                Ok(Done::Failed(key)) => {
+                    self.failed.insert(key);
+                }
+                Err(_) => break,
+            }
+        }
+        if self.textures.len() > MAX_TEXTURES {
+            // Same bound as covers: drop the GPU copies, keep the JPEGs,
+            // and let visible cards request again.
+            self.textures.clear();
+            self.requested.clear();
+            self.failed.clear();
+        }
+    }
+}

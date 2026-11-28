@@ -5,6 +5,7 @@
 //! library with 12,000 items opens as fast as one with twelve.
 
 use crate::covers::CoverCache;
+use crate::posters::PosterCache;
 use crate::skins::SkinPalette;
 use egui::Color32;
 use magpiecraft_core::{BrowseView, Catalog, SearchView};
@@ -104,6 +105,7 @@ pub fn show(
     ui: &mut egui::Ui,
     state: &mut BrowseState,
     covers: &mut CoverCache,
+    posters: &mut PosterCache,
     catalog: &mut Catalog,
     palette: &SkinPalette,
     selected: Option<&str>,
@@ -129,7 +131,9 @@ pub fn show(
     ui.add_space(6.0);
 
     if let Some(search) = state.search.clone() {
-        search_results(ui, &search, covers, catalog, palette, selected, &mut nav);
+        search_results(
+            ui, &search, covers, posters, catalog, palette, selected, &mut nav,
+        );
         return nav;
     }
 
@@ -153,7 +157,7 @@ pub fn show(
                 } else {
                     CoverFace::Label(kind)
                 };
-                cover(ui, width, key, covers, catalog, palette, face);
+                cover(ui, width, key, covers, posters, catalog, palette, face);
                 let label = format!("{title}  {label_text}");
                 let sub_kind = magpiecraft_core::MediaKind::parse(kind);
                 let response = card_label(ui, &label, kind, sub_kind, palette);
@@ -211,6 +215,7 @@ pub fn show(
                         width,
                         cover_key,
                         covers,
+                        posters,
                         catalog,
                         palette,
                         CoverFace::Page(None),
@@ -271,6 +276,7 @@ pub fn show(
                         width,
                         &item.key,
                         covers,
+                        posters,
                         catalog,
                         palette,
                         CoverFace::Page(Some(palette.kind_color(item.kind))),
@@ -283,6 +289,7 @@ pub fn show(
                         width,
                         &item.key,
                         covers,
+                        posters,
                         catalog,
                         palette,
                         CoverFace::Label(item.kind.as_str()),
@@ -516,11 +523,43 @@ enum CoverFace<'a> {
     Label(&'a str),
 }
 
+/// Paint a cached texture into a card rect, cover-fit, with an optional
+/// kind stripe on top.
+fn paint_texture(
+    ui: &mut egui::Ui,
+    rect: egui::Rect,
+    tex: &egui::TextureHandle,
+    stripe: Option<Color32>,
+) {
+    let size = tex.size_vec2();
+    if size.x <= 0.0 || size.y <= 0.0 {
+        return;
+    }
+    let scale = (rect.width() / size.x).max(rect.height() / size.y);
+    let draw = egui::vec2(size.x * scale, size.y * scale);
+    let target = egui::Rect::from_center_size(rect.center(), draw);
+    ui.painter_at(rect).image(
+        tex.id(),
+        target,
+        egui::Rect::from_min_max(egui::pos2(0.0, 0.0), egui::pos2(1.0, 1.0)),
+        egui::Color32::WHITE,
+    );
+    if let Some(colour) = stripe {
+        ui.painter_at(rect).rect_filled(
+            egui::Rect::from_min_size(rect.min, egui::vec2(rect.width(), 4.0)),
+            0.0,
+            colour,
+        );
+    }
+}
+
+#[allow(clippy::too_many_arguments)]
 fn cover(
     ui: &mut egui::Ui,
     width: f32,
     key: &str,
     covers: &mut CoverCache,
+    posters: &mut PosterCache,
     catalog: &mut Catalog,
     palette: &SkinPalette,
     face: CoverFace<'_>,
@@ -546,9 +585,23 @@ fn cover(
         CoverFace::Page(stripe) => (None, stripe),
         CoverFace::Label(label) => (Some(label), None),
     };
-    if let Some(label) = label {
-        // Not a page container: say what it is rather than asking for a cover that
-        // cannot exist (a film, a book, a track).
+    // An imported poster wins over every face: the sweep fills these in the
+    // background and cards upgrade from text to art without a rescan.
+    if let Some(tex) = posters.texture(key) {
+        paint_texture(ui, rect, tex, stripe);
+        return;
+    }
+    if label.is_some() {
+        // Not a page container (a film, a book, a track): show an imported
+        // poster when one exists, otherwise say what the item is.
+        if let Some(tex) = posters.texture(key) {
+            paint_texture(ui, rect, tex, None);
+            return;
+        }
+        if !posters.failed(key) {
+            posters.request(key);
+        }
+        let label = label.unwrap_or("media");
         ui.painter().rect_stroke(
             rect,
             3.0,
@@ -565,26 +618,8 @@ fn cover(
         return;
     }
     if let Some(tex) = covers.texture(key) {
-        let size = tex.size_vec2();
-        if size.x > 0.0 && size.y > 0.0 {
-            let scale = (rect.width() / size.x).max(rect.height() / size.y);
-            let draw = egui::vec2(size.x * scale, size.y * scale);
-            let target = egui::Rect::from_center_size(rect.center(), draw);
-            ui.painter_at(rect).image(
-                tex.id(),
-                target,
-                egui::Rect::from_min_max(egui::pos2(0.0, 0.0), egui::pos2(1.0, 1.0)),
-                egui::Color32::WHITE,
-            );
-            if let Some(colour) = stripe {
-                ui.painter_at(rect).rect_filled(
-                    egui::Rect::from_min_size(rect.min, egui::vec2(rect.width(), 4.0)),
-                    0.0,
-                    colour,
-                );
-            }
-            return;
-        }
+        paint_texture(ui, rect, tex, stripe);
+        return;
     }
     if covers.failed(key) {
         ui.painter().text(
@@ -685,10 +720,12 @@ fn card_label(
     title_response
 }
 
+#[allow(clippy::too_many_arguments)]
 fn search_results(
     ui: &mut egui::Ui,
     search: &SearchView,
     covers: &mut CoverCache,
+    posters: &mut PosterCache,
     catalog: &mut Catalog,
     palette: &SkinPalette,
     selected: Option<&str>,
@@ -717,6 +754,7 @@ fn search_results(
                 width,
                 &hit.key,
                 covers,
+                posters,
                 catalog,
                 palette,
                 CoverFace::Page(None),
