@@ -9,6 +9,7 @@
 //! install location.
 
 pub mod apps;
+pub mod plex;
 
 use serde::{Deserialize, Serialize};
 use std::path::{Path, PathBuf};
