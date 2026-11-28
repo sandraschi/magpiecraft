@@ -42,6 +42,18 @@ fn open_ro(path: &Path) -> ToolResult<Connection> {
         .map_err(|e| ToolError::Failed(path.display().to_string(), e.to_string()))
 }
 
+/// Canonical Windows path for cross-database matching: backslashes, and a
+/// real root (`E:` -> `E:\`). Old catalogue roots sometimes lack the slash
+/// after the drive letter, which still opens files but never matches Plex.
+fn canon(path: &str) -> String {
+    let mut s = path.replace('/', "\\");
+    let b = s.as_bytes();
+    if b.len() > 2 && b[1] == b':' && b[2] != b'\\' && b[0].is_ascii_alphabetic() {
+        s.insert(2, '\\');
+    }
+    s
+}
+
 /// An open Plex installation: poster file map plus read-only database
 /// handles. Built once per sweep or worker, then reused for every file.
 pub struct PlexIndex {
@@ -76,12 +88,13 @@ impl PlexIndex {
     /// Poster for one absolute file path. Episodes usually carry no poster
     /// of their own, so the `parent_id` chain (episode -> season -> series)
     /// is walked up to four levels for the first `metadata://posters/`
-    /// entry. Both slash directions are tried against the parts table.
+    /// entry. The raw and canonical spellings are both tried against the
+    /// parts table.
     pub fn poster_for_file(&self, abs: &Path) -> Option<PathBuf> {
         let conn = self.library.as_ref()?;
         let display = abs.display().to_string();
-        let flipped = display.replace('/', "\\");
-        let media_item: Option<i64> = [display.as_str(), flipped.as_str()]
+        let canonical = canon(&display);
+        let media_item: Option<i64> = [display.as_str(), canonical.as_str()]
             .iter()
             .filter_map(|p| {
                 conn.query_row(
@@ -130,8 +143,8 @@ impl PlexIndex {
         let conn = self.library.as_ref()?;
         let blobs = self.blobs.as_ref()?;
         let display = abs.display().to_string();
-        let flipped = display.replace('/', "\\");
-        let part_id: i64 = [display.as_str(), flipped.as_str()]
+        let canonical = canon(&display);
+        let part_id: i64 = [display.as_str(), canonical.as_str()]
             .iter()
             .filter_map(|p| {
                 conn.query_row(
@@ -273,6 +286,14 @@ mod tests {
     }
 
     #[test]
+    fn canon_repairs_drive_relative_roots() {
+        assert_eq!(canon("E:\\Films\\x.mkv"), "E:\\Films\\x.mkv");
+        assert_eq!(canon("E:/Films/x.mkv"), "E:\\Films\\x.mkv");
+        assert_eq!(canon("E:Films\\x.mkv"), "E:\\Films\\x.mkv");
+        assert_eq!(canon("//server/share/x.mkv"), "\\\\server\\share\\x.mkv");
+    }
+
+    #[test]
     fn bundle_poster_matches_by_exact_path_with_series_fallback() {
         let home = fixture_home();
         let index = PlexIndex::open(&home);
@@ -282,6 +303,9 @@ mod tests {
         // Forward slashes work too.
         let flipped = index.poster_for_file(Path::new("E:/Films/Show/ep01.mkv"));
         assert_eq!(found, flipped);
+        // So does the old drive-relative spelling some roots still carry.
+        let relative = index.poster_for_file(Path::new("E:Films/Show/ep01.mkv"));
+        assert_eq!(found, relative);
         // Unknown files come back empty, never fatal.
         assert!(index
             .poster_for_file(Path::new("E:\\Nope\\x.mkv"))

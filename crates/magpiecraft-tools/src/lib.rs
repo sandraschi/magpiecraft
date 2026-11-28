@@ -732,6 +732,73 @@ pub fn transcribe(
     Ok((out.to_path_buf(), engine))
 }
 
+/// Grab one JPEG frame from a video with ffmpeg, for a poster when no
+/// artwork exists anywhere else. The seek defaults to 10 percent in,
+/// clamped to 5..600 seconds, with one retry near the start when the file
+/// is shorter than the first seek.
+pub fn video_frame(
+    tool: &Toolchain,
+    media: &Path,
+    out: &Path,
+    timeout_secs: u64,
+) -> ToolResult<PathBuf> {
+    let exe = tool
+        .ffmpeg
+        .as_ref()
+        .ok_or_else(|| ToolError::Missing("ffmpeg".to_string()))?;
+    if let Some(dir) = out.parent() {
+        if !dir.as_os_str().is_empty() {
+            std::fs::create_dir_all(dir).map_err(|e| ToolError::Io(e.to_string()))?;
+        }
+    }
+    let mut seeks = vec![30.0];
+    if let Some(info) = tool
+        .ffprobe
+        .as_ref()
+        .and_then(|_| ffprobe(tool, media).ok())
+        .and_then(|m| m.duration_seconds)
+    {
+        seeks.insert(0, (info * 0.1).clamp(5.0, 600.0));
+    }
+    for seek in seeks {
+        let _ = std::fs::remove_file(out);
+        let arg = seek.to_string();
+        let result = run_timeout(
+            exe,
+            &[
+                "-y",
+                "-loglevel",
+                "error",
+                "-ss",
+                &arg,
+                "-i",
+                &media.display().to_string(),
+                "-frames:v",
+                "1",
+                "-q:v",
+                "4",
+                &out.display().to_string(),
+            ],
+            timeout_secs,
+        );
+        if result.is_err() {
+            continue;
+        }
+        if out.is_file() {
+            if let Ok(len) = std::fs::metadata(out).map(|m| m.len()) {
+                if len > 1024 {
+                    return Ok(out.to_path_buf());
+                }
+            }
+            let _ = std::fs::remove_file(out);
+        }
+    }
+    Err(ToolError::Failed(
+        "ffmpeg".to_string(),
+        format!("no frame decoded from {}", media.display()),
+    ))
+}
+
 // ---------------------------------------------------------------- PdfCraft#[derive(Debug, Clone, Default, Serialize, Deserialize)]
 pub struct PdfInfo {
     pub pages: u32,
