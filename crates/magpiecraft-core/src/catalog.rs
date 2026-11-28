@@ -1076,7 +1076,7 @@ impl Catalog {
 
     /// Poster import when Plex is absent: sidecar first, ffmpeg frame second.
     /// Built on an empty index so no Plex database is ever opened.
-    pub(crate) fn import_poster_without_plex(&self, key: &str) -> MagpieResult<Value> {
+    pub fn import_poster_without_plex(&self, key: &str) -> MagpieResult<Value> {
         let abs = self.item_abs_path(key)?;
         let cache = self.poster_cache_for(key);
         if cache.is_file() {
