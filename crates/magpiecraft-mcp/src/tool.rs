@@ -177,6 +177,21 @@ pub fn tools() -> Value {
             &["operation"]
         ),
         tool(
+            "media_posters",
+            "Video cover art. Operation import: fetch the best available poster for one item key into the \
+              cover cache (Plex bundle art by exact file match, sidecar poster.jpg, Plex preview thumb, \
+              ffmpeg frame grab, in that order). Operation sweep: same for video items missing a cached \
+              poster, capped by limit (0 means every video). Libraries are only read; the only write is \
+              the cached JPEG.",
+            json!({
+                "operation": ops(&["import", "sweep"]),
+                "key": key,
+                "library": library,
+                "limit": { "type": "integer", "description": "sweep: how many items to attempt (0 means every video, default 200)" }
+            }),
+            &["operation"]
+        ),
+        tool(
             "magpie_skill_read",
             "Read the bundled skill texts. Without name it lists the skills with their descriptions; \
              with name it returns the full SKILL.md body. Skills name only tools this server really has.",
@@ -311,6 +326,16 @@ pub fn to_command(name: &str, args: &Value) -> Result<Command, String> {
             "apps" => Command::AppInventory,
             "disks" => Command::QuickDisks,
             other => return Err(format!("unknown media_onboard operation: {other}")),
+        },
+        "media_posters" => match op.as_str() {
+            "import" => Command::PosterImport {
+                key: req_str(args, "key")?,
+            },
+            "sweep" => Command::PosterSweep {
+                library: opt_str(args, "library"),
+                limit: opt_usize(args, "limit").unwrap_or(200),
+            },
+            other => return Err(format!("unknown media_posters operation: {other}")),
         },
         "media_catalog" => match op.as_str() {
             "status" => Command::Status,
@@ -561,8 +586,8 @@ mod tests {
         let arr = list.as_array().unwrap();
         assert_eq!(
             arr.len(),
-            14,
-            "seven media_* tools plus magpie_skill_read and six magpie_llm_* tools"
+            15,
+            "eight media_* tools plus magpie_skill_read and six magpie_llm_* tools"
         );
         for t in arr {
             let name = t["name"].as_str().unwrap();
@@ -662,6 +687,15 @@ mod tests {
         let disks = to_command("media.onboard", &json!({"operation":"disks"})).unwrap();
         assert_eq!(disks.id(), "onboard.disks");
         assert!(to_command("media_onboard", &json!({"operation":"nope"})).is_err());
+        let poster = to_command(
+            "media_posters",
+            &json!({"operation":"import","key":"lib:1|a.mkv"}),
+        )
+        .unwrap();
+        assert_eq!(poster.id(), "poster.import");
+        let sweep = to_command("media.posters", &json!({"operation":"sweep"})).unwrap();
+        assert_eq!(sweep.id(), "poster.sweep");
+        assert!(to_command("media_posters", &json!({"operation":"nope"})).is_err());
     }
 
     #[test]

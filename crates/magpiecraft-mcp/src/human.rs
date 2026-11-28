@@ -424,6 +424,31 @@ pub fn print(command: &str, value: &Value) {
             println!();
             print_onboard_disks(value.get("disks"));
         }
+        "poster.import" => {
+            if value.get("cached").and_then(Value::as_bool) == Some(true) {
+                println!("poster for {} already cached", s(value, "key"));
+            } else {
+                println!(
+                    "poster for {} imported from {} ({} bytes)",
+                    s(value, "key"),
+                    s(value, "source"),
+                    n(value, "bytes")
+                );
+            }
+        }
+        "poster.sweep" => {
+            println!(
+                "posters: {} imported, {} already cached, {} failed",
+                n(value, "imported"),
+                n(value, "skipped_cached"),
+                n(value, "failed")
+            );
+            if let Some(failures) = value.get("failures").and_then(Value::as_array) {
+                for f in failures.iter().filter_map(Value::as_str) {
+                    println!("! {f}");
+                }
+            }
+        }
         "drive.health" => {
             if let Some(drives) = value.get("drives").and_then(Value::as_array) {
                 for d in drives {

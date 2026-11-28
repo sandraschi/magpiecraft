@@ -60,6 +60,7 @@ pub const KNOWN_TOOLS: &[&str] = &[
     "media_health",
     "media_curate",
     "media_onboard",
+    "media_posters",
     "magpie_skill_read",
     "magpie_llm_status",
     "magpie_llm_list_models",

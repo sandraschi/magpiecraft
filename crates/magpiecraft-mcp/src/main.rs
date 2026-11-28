@@ -282,6 +282,15 @@ enum Cmd {
     Backup,
     /// Physical disks behind the libraries, with health warnings.
     Drives,
+    /// Import the best available poster for one video item into the cover cache.
+    PosterImport { key: String },
+    /// Import missing posters for video items. Limit 0 means every video.
+    PosterSweep {
+        library: Option<String>,
+        /// How many items to attempt (0 means every video).
+        #[arg(long, default_value_t = 200)]
+        limit: usize,
+    },
     /// First-run inventory: installed media apps (Plex, Jellyfin, Calibre,
     /// Immich, Komga, Kavita) and what each stash offers. Read-only.
     Onboard {
@@ -785,6 +794,14 @@ fn build(cmd: &Cmd, json_mode: bool) -> Result<(&'static str, Command), String> 
         }
         Cmd::Backup => (Command::BackupStatus.id(), Command::BackupStatus),
         Cmd::Drives => (Command::DriveHealth.id(), Command::DriveHealth),
+        Cmd::PosterImport { key } => ("poster.import", Command::PosterImport { key: key.clone() }),
+        Cmd::PosterSweep { library, limit } => (
+            "poster.sweep",
+            Command::PosterSweep {
+                library: library.clone(),
+                limit: *limit,
+            },
+        ),
         Cmd::Onboard { only }
             if only
                 .as_deref()

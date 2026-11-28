@@ -16,6 +16,9 @@ is recorded and resumes on the next launch.
   guess.
 - `media_search` operation `search` finds titles; `media_catalog` operation
   `browse` walks season folders.
+- `media_posters` operation `import` fetches the best available cover for one
+  item (Plex bundle art, sidecar, preview thumb, ffmpeg frame); `sweep`
+  fills gaps for video items missing a cached poster.
 
 ## Subtitles
 
