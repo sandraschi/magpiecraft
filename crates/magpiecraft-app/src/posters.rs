@@ -41,26 +41,33 @@ impl PosterCache {
                 };
                 let mut plex: Option<magpiecraft_tools::plex::PlexIndex> = None;
                 while let Ok(key) = job_rx.recv() {
-                    if plex.is_none() {
-                        plex = catalog
-                            .plex_home()
-                            .map(|h| magpiecraft_tools::plex::PlexIndex::open(&h));
-                    }
-                    let outcome = match plex.as_ref() {
-                        Some(index) => catalog.import_poster(index, &key),
-                        None => catalog.import_poster_without_plex(&key),
+                    // Fast path first: a swept library already has the JPEG, so
+                    // serve it without touching the Plex database at all. The
+                    // bundle walk below only runs on a real cache miss.
+                    let cache = magpiecraft_core::cover::cache_file_for(
+                        &catalog.paths().covers_dir(),
+                        &key,
+                    );
+                    let done = if cache.is_file() {
+                        true
+                    } else {
+                        if plex.is_none() {
+                            plex = catalog
+                                .plex_home()
+                                .map(|h| magpiecraft_tools::plex::PlexIndex::open(&h));
+                        }
+                        match plex.as_ref() {
+                            Some(index) => catalog.import_poster(index, &key).is_ok(),
+                            None => catalog.import_poster_without_plex(&key).is_ok(),
+                        }
                     };
-                    match outcome {
-                        Ok(_) => {
-                            if done_tx.send(Done::Imported(key)).is_err() {
-                                break;
-                            }
-                        }
-                        Err(_) => {
-                            if done_tx.send(Done::Failed(key)).is_err() {
-                                break;
-                            }
-                        }
+                    let msg = if done && cache.is_file() {
+                        Done::Imported(key)
+                    } else {
+                        Done::Failed(key)
+                    };
+                    if done_tx.send(msg).is_err() {
+                        break;
                     }
                 }
             })
