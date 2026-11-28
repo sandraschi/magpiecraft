@@ -73,6 +73,31 @@ fn fit(img: &image::DynamicImage, width: u32, height: u32) -> image::DynamicImag
     img.resize_exact(target_w, target_h, image::imageops::FilterType::Triangle)
 }
 
+/// Render poster bytes (a Plex bundle JPEG, a sidecar, a preview thumb or a
+/// grabbed frame) into the cover cache. Same atomic write as page covers:
+/// a failed render leaves nothing behind so a retry is never blocked.
+pub fn render_poster(
+    cache_file: &Path,
+    poster: &[u8],
+    width: u32,
+    height: u32,
+    quality: u8,
+) -> MagpieResult<PathBuf> {
+    if cache_file.is_file() {
+        return Ok(cache_file.to_path_buf());
+    }
+    if let Some(dir) = cache_file.parent() {
+        std::fs::create_dir_all(dir).map_err(|e| MagpieError::io(dir, e))?;
+    }
+    let img = images::decode(poster)?;
+    let fitted = fit(&img, width, height);
+    let jpeg = images::encode_jpeg(&fitted, quality)?;
+    let tmp = cache_file.with_extension("jpg.tmp");
+    std::fs::write(&tmp, &jpeg).map_err(|e| MagpieError::io(&tmp, e))?;
+    std::fs::rename(&tmp, cache_file).map_err(|e| MagpieError::io(cache_file, e))?;
+    Ok(cache_file.to_path_buf())
+}
+
 /// Cache file name for a key: stable, short, no path separators, no user text.
 pub fn cache_file_for(covers_dir: &Path, key: &str) -> PathBuf {
     let (hash, _) = magpiecraft_health::hash_bytes(key.as_bytes());

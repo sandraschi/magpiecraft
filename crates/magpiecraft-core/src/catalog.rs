@@ -937,6 +937,172 @@ impl Catalog {
         )
     }
 
+    /// Plex installation for poster harvest, or `None` when Plex is absent.
+    /// Auto-detected under `%LOCALAPPDATA%`, overridable with
+    /// `MAGPIECRAFT_PLEX_HOME`.
+    pub fn plex_home(&self) -> Option<PathBuf> {
+        magpiecraft_tools::plex::plex_home().filter(|h| h.is_dir())
+    }
+
+    /// Absolute file path behind an item key (the first readable item when
+    /// the key is a folder).
+    fn item_abs_path(&self, key: &str) -> MagpieResult<PathBuf> {
+        let ik = ItemKey::parse(key)
+            .ok_or_else(|| MagpieError::invalid(format!("not an item key: {key}")))?;
+        let lib = self.library_row(&ik.library_id.to_string())?;
+        let row = match self.store.item_by_rel(lib.id, &ik.rel)? {
+            Some(row) => row,
+            None => self
+                .store
+                .first_item_under(lib.id, &ik.rel)?
+                .ok_or_else(|| MagpieError::not_found(format!("no readable item at {key}")))?,
+        };
+        Ok(library_path(&lib, &row.rel))
+    }
+
+    /// Where the cached poster for an item key lives (same hash as covers).
+    pub fn poster_cache_for(&self, key: &str) -> PathBuf {
+        cache_file_for(&self.paths.covers_dir(), key)
+    }
+
+    /// Fast poster source for one item: Plex bundle art or a sidecar next to
+    /// the file. No subprocesses, no writes; the worker and the sweep build
+    /// on this before falling back to extraction.
+    pub fn poster_source_for(
+        &self,
+        plex: &magpiecraft_tools::plex::PlexIndex,
+        key: &str,
+    ) -> MagpieResult<Option<PathBuf>> {
+        let abs = self.item_abs_path(key)?;
+        if let Some(found) = plex.poster_for_file(&abs) {
+            return Ok(Some(found));
+        }
+        Ok(magpiecraft_tools::plex::sidecar_for(&abs))
+    }
+
+    /// Import the best available poster for one item into the cover cache.
+    /// Layer order: Plex bundle, sidecar, Plex preview thumb, ffmpeg frame.
+    /// Files under the library are only read; the only write is the cached
+    /// JPEG beside the other covers.
+    pub fn import_poster(
+        &self,
+        plex: &magpiecraft_tools::plex::PlexIndex,
+        key: &str,
+    ) -> MagpieResult<Value> {
+        let abs = self.item_abs_path(key)?;
+        let cache = self.poster_cache_for(key);
+        if cache.is_file() {
+            return Ok(json!({ "ok": true, "key": key, "cached": true, "source": "cache" }));
+        }
+        let (source, bytes) = if let Some(path) = plex.poster_for_file(&abs) {
+            let bytes = std::fs::read(&path).map_err(|e| MagpieError::io(&path, e))?;
+            ("plex", bytes)
+        } else if let Some(path) = magpiecraft_tools::plex::sidecar_for(&abs) {
+            let bytes = std::fs::read(&path).map_err(|e| MagpieError::io(&path, e))?;
+            ("sidecar", bytes)
+        } else if let Some(bytes) = plex.preview_for_file(&abs) {
+            ("plex_preview", bytes)
+        } else {
+            let frame = cache.with_extension("frame.jpg");
+            magpiecraft_tools::video_frame(&self.tools, &abs, &frame, 90)?;
+            let bytes = std::fs::read(&frame).map_err(|e| MagpieError::io(&frame, e))?;
+            let _ = std::fs::remove_file(&frame);
+            ("ffmpeg", bytes)
+        };
+        let size = bytes.len();
+        crate::cover::render_poster(
+            &cache,
+            &bytes,
+            self.settings.cover_width,
+            self.settings.cover_height,
+            self.settings.cover_quality,
+        )?;
+        Ok(json!({ "ok": true, "key": key, "cached": false, "source": source, "bytes": size }))
+    }
+
+    /// Import posters for video items missing a cached cover. `limit` of 0
+    /// means every video item; otherwise the first `limit` in path order.
+    /// Comics, books and photos already have page covers and are skipped.
+    pub fn poster_sweep(&mut self, library: Option<&str>, limit: usize) -> MagpieResult<Value> {
+        let rows: Vec<LibraryRow> = match library {
+            Some(key) => vec![self.library_row(key)?],
+            None => self.store.libraries()?,
+        };
+        let home = self.plex_home();
+        let plex = home
+            .as_ref()
+            .map(|h| magpiecraft_tools::plex::PlexIndex::open(h));
+        let mut imported = 0usize;
+        let mut skipped_cached = 0usize;
+        let mut failed = 0usize;
+        let mut failures: Vec<String> = Vec::new();
+        let cap = if limit == 0 { usize::MAX } else { limit };
+        'libs: for row in rows {
+            let items = self.store.items_in_library(row.id, usize::MAX)?;
+            for item in items.iter().filter(|i| i.media_kind == "video") {
+                if imported + skipped_cached + failed >= cap {
+                    break 'libs;
+                }
+                let key = item.key();
+                if self.poster_cache_for(&key).is_file() {
+                    skipped_cached += 1;
+                    continue;
+                }
+                // Without Plex there is no bundle or preview layer, but a
+                // sidecar or an ffmpeg frame may still exist.
+                let outcome = match plex.as_ref() {
+                    Some(index) => self.import_poster(index, &key),
+                    None => self.import_poster_without_plex(&key),
+                };
+                match outcome {
+                    Ok(_) => imported += 1,
+                    Err(e) => {
+                        failed += 1;
+                        if failures.len() < 10 {
+                            failures.push(format!("{key}: {e}"));
+                        }
+                    }
+                }
+            }
+        }
+        Ok(json!({
+            "ok": true,
+            "imported": imported,
+            "skipped_cached": skipped_cached,
+            "failed": failed,
+            "failures": failures,
+        }))
+    }
+
+    /// Poster import when Plex is absent: sidecar first, ffmpeg frame second.
+    /// Built on an empty index so no Plex database is ever opened.
+    pub(crate) fn import_poster_without_plex(&self, key: &str) -> MagpieResult<Value> {
+        let abs = self.item_abs_path(key)?;
+        let cache = self.poster_cache_for(key);
+        if cache.is_file() {
+            return Ok(json!({ "ok": true, "key": key, "cached": true, "source": "cache" }));
+        }
+        let (source, bytes) = if let Some(path) = magpiecraft_tools::plex::sidecar_for(&abs) {
+            let bytes = std::fs::read(&path).map_err(|e| MagpieError::io(&path, e))?;
+            ("sidecar", bytes)
+        } else {
+            let frame = cache.with_extension("frame.jpg");
+            magpiecraft_tools::video_frame(&self.tools, &abs, &frame, 90)?;
+            let bytes = std::fs::read(&frame).map_err(|e| MagpieError::io(&frame, e))?;
+            let _ = std::fs::remove_file(&frame);
+            ("ffmpeg", bytes)
+        };
+        let size = bytes.len();
+        crate::cover::render_poster(
+            &cache,
+            &bytes,
+            self.settings.cover_width,
+            self.settings.cover_height,
+            self.settings.cover_quality,
+        )?;
+        Ok(json!({ "ok": true, "key": key, "cached": false, "source": source, "bytes": size }))
+    }
+
     /// Decode one page to RGBA at a bound, for callers that do not have a GPU.
     pub fn page_image(
         &self,

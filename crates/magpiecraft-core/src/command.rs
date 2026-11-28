@@ -246,6 +246,15 @@ pub enum Command {
     AppInventory,
     /// Fast volume list for first-run triage (no SMART, no counters).
     QuickDisks,
+    /// Import the best available poster for one item into the cover cache.
+    PosterImport {
+        key: String,
+    },
+    /// Import missing posters for video items. Limit 0 means every video.
+    PosterSweep {
+        library: Option<String>,
+        limit: usize,
+    },
     /// Propose one library per level-2 folder under each drive root.
     ProposeLibraries {
         roots: Option<Vec<String>>,
@@ -316,6 +325,8 @@ impl Command {
             Command::DriveHealth => "drive.health",
             Command::AppInventory => "onboard.apps",
             Command::QuickDisks => "onboard.disks",
+            Command::PosterImport { .. } => "poster.import",
+            Command::PosterSweep { .. } => "poster.sweep",
             Command::ProposeLibraries { .. } => "propose.libraries",
         }
     }
@@ -659,6 +670,19 @@ fn run(catalog: &mut Catalog, cmd: Command) -> MagpieResult<Value> {
         Command::DriveHealth => drive_health_report(catalog),
         Command::AppInventory => Ok(catalog.apps_report()),
         Command::QuickDisks => Ok(catalog.quick_disks()),
+        Command::PosterImport { key } => {
+            let home = catalog.plex_home();
+            let plex = home
+                .as_ref()
+                .map(|h| magpiecraft_tools::plex::PlexIndex::open(h));
+            match plex {
+                Some(index) => to_value(catalog.import_poster(&index, &key)?),
+                None => to_value(catalog.import_poster_without_plex(&key)?),
+            }
+        }
+        Command::PosterSweep { library, limit } => {
+            to_value(catalog.poster_sweep(library.as_deref(), limit)?)
+        }
         Command::ProposeLibraries {
             roots,
             media_folder,
@@ -905,6 +929,73 @@ mod tests {
         let disks = dispatch(&mut c, Command::QuickDisks);
         assert_eq!(disks["ok"], json!(true));
         assert!(disks["volumes"].as_array().is_some());
+    }
+
+    #[test]
+    fn poster_import_uses_plex_bundle_then_cache() {
+        use std::io::Write as _;
+        // Fixture collection with one video file.
+        let base = std::env::temp_dir().join(format!(
+            "magpie-poster-{}-{}",
+            std::process::id(),
+            std::time::SystemTime::now()
+                .duration_since(std::time::UNIX_EPOCH)
+                .map(|d| d.as_nanos())
+                .unwrap_or(0)
+        ));
+        let videos = base.join("media");
+        std::fs::create_dir_all(&videos).unwrap();
+        let film = videos.join("ep01.mkv");
+        std::fs::write(&film, b"not a real video").unwrap();
+        let mut c = catalog();
+        let lib = c
+            .add_library("Vids", videos.to_str().unwrap(), "video", false, None)
+            .unwrap();
+        c.scan(None, false).unwrap();
+        let key = format!("lib:{}|ep01.mkv", lib.id);
+        // Fixture Plex home whose database points at the same file.
+        let plex_home = base.join("plex");
+        let db_dir = plex_home.join("Plug-in Support/Databases");
+        std::fs::create_dir_all(&db_dir).unwrap();
+        let conn =
+            rusqlite::Connection::open(db_dir.join("com.plexapp.plugins.library.db")).unwrap();
+        conn.execute_batch(&format!(
+            "CREATE TABLE media_parts (id INTEGER PRIMARY KEY, media_item_id integer, file varchar(255));
+             CREATE TABLE media_items (id INTEGER PRIMARY KEY, metadata_item_id integer);
+             CREATE TABLE metadata_items (id INTEGER PRIMARY KEY, parent_id integer, user_thumb_url varchar(255));
+             INSERT INTO metadata_items (id, parent_id, user_thumb_url) VALUES (5, NULL, 'metadata://posters/fixture_abc');
+             INSERT INTO media_items (id, metadata_item_id) VALUES (6, 5);
+             INSERT INTO media_parts (id, media_item_id, file) VALUES (7, 6, '{}');",
+            film.display().to_string().replace('\'', "''")
+        ))
+        .unwrap();
+        drop(conn);
+        let poster_dir =
+            plex_home.join("Metadata/Movies/0/deadbeef.bundle/Contents/_combined/posters");
+        std::fs::create_dir_all(&poster_dir).unwrap();
+        let rgba =
+            image::RgbaImage::from_fn(16, 16, |x, y| image::Rgba([x as u8, y as u8, 128, 255]));
+        let jpeg = crate::images::encode_jpeg(&image::DynamicImage::ImageRgba8(rgba), 80).unwrap();
+        let mut f = std::fs::File::create(poster_dir.join("fixture_abc")).unwrap();
+        f.write_all(&jpeg).unwrap();
+        std::env::set_var("MAGPIECRAFT_PLEX_HOME", &plex_home);
+        let first = dispatch(&mut c, Command::PosterImport { key: key.clone() });
+        assert_eq!(first["ok"], json!(true));
+        assert_eq!(first["source"], json!("plex"));
+        assert_eq!(first["cached"], json!(false));
+        let second = dispatch(&mut c, Command::PosterImport { key: key.clone() });
+        assert_eq!(second["cached"], json!(true));
+        let sweep = dispatch(
+            &mut c,
+            Command::PosterSweep {
+                library: None,
+                limit: 0,
+            },
+        );
+        assert_eq!(sweep["imported"], json!(0));
+        assert_eq!(sweep["skipped_cached"], json!(1));
+        std::env::remove_var("MAGPIECRAFT_PLEX_HOME");
+        std::fs::remove_dir_all(&base).unwrap();
     }
 
     #[test]
