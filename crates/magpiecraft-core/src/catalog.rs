@@ -981,7 +981,8 @@ impl Catalog {
     }
 
     /// Import the best available poster for one item into the cover cache.
-    /// Layer order: Plex bundle, sidecar, Plex preview thumb, ffmpeg frame.
+    /// Layer order: the file itself for photos, Plex bundle art, sidecar,
+    /// Plex preview thumb, ffmpeg frame.
     /// Files under the library are only read; the only write is the cached
     /// JPEG beside the other covers.
     pub fn import_poster(
@@ -994,7 +995,9 @@ impl Catalog {
         if cache.is_file() {
             return Ok(json!({ "ok": true, "key": key, "cached": true, "source": "cache" }));
         }
-        let (source, bytes) = if let Some(path) = plex.poster_for_file(&abs) {
+        let (source, bytes) = if let Some(bytes) = Self::self_thumbnail(&abs)? {
+            ("content", bytes)
+        } else if let Some(path) = plex.poster_for_file(&abs) {
             let bytes = std::fs::read(&path).map_err(|e| MagpieError::io(&path, e))?;
             ("plex", bytes)
         } else if let Some(path) = magpiecraft_tools::plex::sidecar_for(&abs) {
@@ -1020,9 +1023,34 @@ impl Catalog {
         Ok(json!({ "ok": true, "key": key, "cached": false, "source": source, "bytes": size }))
     }
 
-    /// Import posters for video items missing a cached cover. `limit` of 0
-    /// means every video item; otherwise the first `limit` in path order.
-    /// Comics, books and photos already have page covers and are skipped.
+    /// Thumbnail straight from the file itself, for photos and paintings: the
+    /// content is its own cover. Only plain image files under 100 MiB are even
+    /// tried, so a film is never slurped into memory to discover it is not one.
+    fn self_thumbnail(abs: &Path) -> MagpieResult<Option<Vec<u8>>> {
+        let is_image = abs
+            .extension()
+            .and_then(|e| e.to_str())
+            .map(|e| {
+                magpiecraft_scan::IMAGE_EXTENSIONS
+                    .iter()
+                    .any(|x| x.eq_ignore_ascii_case(e))
+            })
+            .unwrap_or(false);
+        if !is_image {
+            return Ok(None);
+        }
+        let size = std::fs::metadata(abs).map(|m| m.len()).unwrap_or(u64::MAX);
+        if size > 100 * 1024 * 1024 {
+            return Ok(None);
+        }
+        let bytes = std::fs::read(abs).map_err(|e| MagpieError::io(abs, e))?;
+        Ok(Some(bytes))
+    }
+
+    /// Import posters for video, audio and photo items missing a cached
+    /// cover. `limit` of 0 means every matching item; otherwise the first
+    /// `limit` in path order. Comics, books and other page-based kinds
+    /// already have covers and are skipped.
     pub fn poster_sweep(&mut self, library: Option<&str>, limit: usize) -> MagpieResult<Value> {
         let rows: Vec<LibraryRow> = match library {
             Some(key) => vec![self.library_row(key)?],
@@ -1039,7 +1067,10 @@ impl Catalog {
         let cap = if limit == 0 { usize::MAX } else { limit };
         'libs: for row in rows {
             let items = self.store.items_in_library(row.id, usize::MAX)?;
-            for item in items.iter().filter(|i| i.media_kind == "video") {
+            for item in items
+                .iter()
+                .filter(|i| matches!(i.media_kind.as_str(), "video" | "audio" | "photo"))
+            {
                 if imported + skipped_cached + failed >= cap {
                     break 'libs;
                 }
@@ -1074,15 +1105,18 @@ impl Catalog {
         }))
     }
 
-    /// Poster import when Plex is absent: sidecar first, ffmpeg frame second.
-    /// Built on an empty index so no Plex database is ever opened.
+    /// Poster import when Plex is absent: the file itself for photos, then
+    /// sidecar, then ffmpeg frame. Built on an empty index so no Plex
+    /// database is ever opened.
     pub fn import_poster_without_plex(&self, key: &str) -> MagpieResult<Value> {
         let abs = self.item_abs_path(key)?;
         let cache = self.poster_cache_for(key);
         if cache.is_file() {
             return Ok(json!({ "ok": true, "key": key, "cached": true, "source": "cache" }));
         }
-        let (source, bytes) = if let Some(path) = magpiecraft_tools::plex::sidecar_for(&abs) {
+        let (source, bytes) = if let Some(bytes) = Self::self_thumbnail(&abs)? {
+            ("content", bytes)
+        } else if let Some(path) = magpiecraft_tools::plex::sidecar_for(&abs) {
             let bytes = std::fs::read(&path).map_err(|e| MagpieError::io(&path, e))?;
             ("sidecar", bytes)
         } else {

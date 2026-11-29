@@ -157,7 +157,7 @@ pub fn show(
                 } else {
                     CoverFace::Label(kind)
                 };
-                cover(ui, width, key, covers, posters, catalog, palette, face);
+                let art = cover(ui, width, key, covers, posters, catalog, palette, face);
                 let label = format!("{title}  {label_text}");
                 let sub_kind = magpiecraft_core::MediaKind::parse(kind);
                 let response = card_label(ui, &label, kind, sub_kind, palette);
@@ -166,13 +166,13 @@ pub fn show(
                 } else {
                     SelOpen::Launch
                 };
-                if response.double_clicked() {
+                if response.double_clicked() || art.double_clicked() {
                     nav = if comicish {
                         Nav::Read(key.to_string())
                     } else {
                         Nav::Launch(key.to_string())
                     };
-                } else if response.clicked() {
+                } else if response.clicked() || art.clicked() {
                     nav = Nav::Select(Selection {
                         open,
                         key: key.to_string(),
@@ -209,7 +209,7 @@ pub fn show(
             selected,
             |folder: &magpiecraft_core::FolderView| folder.key.as_str(),
             |ui, folder, width| {
-                match &folder.cover_key {
+                let art = match &folder.cover_key {
                     Some(cover_key) => cover(
                         ui,
                         width,
@@ -221,7 +221,7 @@ pub fn show(
                         CoverFace::Page(None),
                     ),
                     None => placeholder(ui, width, palette),
-                }
+                };
                 let label = folder.name.clone();
                 let sub = if folder.items == 1 {
                     "1 volume".to_string()
@@ -229,9 +229,9 @@ pub fn show(
                     format!("{} volumes", folder.items)
                 };
                 let response = card_label(ui, &label, &sub, None, palette);
-                if response.double_clicked() {
+                if response.double_clicked() || art.double_clicked() {
                     nav = Nav::Open(Some(folder.key.clone()));
-                } else if response.clicked() {
+                } else if response.clicked() || art.clicked() {
                     nav = Nav::Select(Selection {
                         open: SelOpen::Folder,
                         key: folder.key.clone(),
@@ -270,7 +270,7 @@ pub fn show(
                         | magpiecraft_core::MediaKind::Manga
                         | magpiecraft_core::MediaKind::Magazines
                 );
-                if comicish {
+                let art = if comicish {
                     cover(
                         ui,
                         width,
@@ -280,7 +280,7 @@ pub fn show(
                         catalog,
                         palette,
                         CoverFace::Page(Some(palette.kind_color(item.kind))),
-                    );
+                    )
                 } else {
                     // A film or a book has no page to use as a cover, so the card
                     // says what it is instead of asking for an image that cannot exist.
@@ -293,8 +293,8 @@ pub fn show(
                         catalog,
                         palette,
                         CoverFace::Label(item.kind.as_str()),
-                    );
-                }
+                    )
+                };
                 let sub = item_subtitle(item);
                 let response = card_label(ui, &item.title, &sub, Some(item.kind), palette);
                 let open = if item.kind.is_comicish() {
@@ -302,13 +302,13 @@ pub fn show(
                 } else {
                     SelOpen::Launch
                 };
-                if response.double_clicked() {
+                if response.double_clicked() || art.double_clicked() {
                     nav = if item.kind.is_comicish() {
                         Nav::Read(item.key.clone())
                     } else {
                         Nav::Launch(item.key.clone())
                     };
-                } else if response.clicked() {
+                } else if response.clicked() || art.clicked() {
                     nav = Nav::Select(Selection {
                         open,
                         key: item.key.clone(),
@@ -563,9 +563,11 @@ fn cover(
     catalog: &mut Catalog,
     palette: &SkinPalette,
     face: CoverFace<'_>,
-) {
+) -> egui::Response {
     let height = width * 1.5;
-    let (rect, _) = ui.allocate_exact_size(egui::vec2(width, height), egui::Sense::hover());
+    // The whole card art is the click target: single click selects into the
+    // inspector, double click opens. The title label below reports the same.
+    let (rect, response) = ui.allocate_exact_size(egui::vec2(width, height), egui::Sense::click());
     // Drop shadow: a soft dark rect peeking out below and right.
     let shadow_color = if palette.is_light {
         Color32::from_rgba_unmultiplied(60, 50, 40, 70)
@@ -589,15 +591,11 @@ fn cover(
     // background and cards upgrade from text to art without a rescan.
     if let Some(tex) = posters.texture(key) {
         paint_texture(ui, rect, tex, stripe);
-        return;
+        return response;
     }
     if label.is_some() {
-        // Not a page container (a film, a book, a track): show an imported
-        // poster when one exists, otherwise say what the item is.
-        if let Some(tex) = posters.texture(key) {
-            paint_texture(ui, rect, tex, None);
-            return;
-        }
+        // Not a page container (a film, a book, a track): queue a poster
+        // import and say what the item is until one arrives.
         if !posters.failed(key) {
             posters.request(key);
         }
@@ -615,11 +613,11 @@ fn cover(
             egui::FontId::proportional(13.0),
             palette.text_dim,
         );
-        return;
+        return response;
     }
     if let Some(tex) = covers.texture(key) {
         paint_texture(ui, rect, tex, stripe);
-        return;
+        return response;
     }
     if covers.failed(key) {
         ui.painter().text(
@@ -629,7 +627,7 @@ fn cover(
             egui::FontId::proportional(12.0),
             palette.text_dim,
         );
-        return;
+        return response;
     }
     match catalog.cover_source(key) {
         Ok(source) => covers.request(key, source),
@@ -647,7 +645,7 @@ fn cover(
                 egui::FontId::proportional(11.0),
                 palette.text_dim,
             );
-            return;
+            return response;
         }
     }
     ui.painter().text(
@@ -657,11 +655,14 @@ fn cover(
         egui::FontId::proportional(18.0),
         palette.text_dim,
     );
+    response
 }
 
-fn placeholder(ui: &mut egui::Ui, width: f32, palette: &SkinPalette) {
-    let (rect, _) = ui.allocate_exact_size(egui::vec2(width, width * 1.5), egui::Sense::hover());
+fn placeholder(ui: &mut egui::Ui, width: f32, palette: &SkinPalette) -> egui::Response {
+    let (rect, response) =
+        ui.allocate_exact_size(egui::vec2(width, width * 1.5), egui::Sense::click());
     placeholder_paint(ui, palette, rect);
+    response
 }
 
 fn placeholder_paint(ui: &egui::Ui, palette: &SkinPalette, rect: egui::Rect) {
@@ -749,7 +750,7 @@ fn search_results(
         selected,
         |hit: &magpiecraft_core::SearchHit| hit.key.as_str(),
         |ui, hit, width| {
-            cover(
+            let art = cover(
                 ui,
                 width,
                 &hit.key,
@@ -765,9 +766,9 @@ fn search_results(
                 format!("{} / {}", hit.library, hit.where_)
             };
             let response = card_label(ui, &hit.title, &library, None, palette);
-            if response.double_clicked() {
+            if response.double_clicked() || art.double_clicked() {
                 *nav = Nav::Read(hit.key.clone());
-            } else if response.clicked() {
+            } else if response.clicked() || art.clicked() {
                 *nav = Nav::Select(Selection {
                     open: SelOpen::Read,
                     key: hit.key.clone(),

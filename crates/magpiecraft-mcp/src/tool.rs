@@ -178,16 +178,16 @@ pub fn tools() -> Value {
         ),
         tool(
             "media_posters",
-            "Video cover art. Operation import: fetch the best available poster for one item key into the \
-              cover cache (Plex bundle art by exact file match, sidecar poster.jpg, Plex preview thumb, \
-              ffmpeg frame grab, in that order). Operation sweep: same for video items missing a cached \
-              poster, capped by limit (0 means every video). Libraries are only read; the only write is \
-              the cached JPEG.",
+            "Video, audio and photo cover art. Operation import: fetch the best available poster for one item \
+              key into the cover cache (own image for photos, Plex bundle art by exact file match, sidecar \
+              poster.jpg, Plex preview thumb, ffmpeg frame grab, in that order). Operation sweep: same for \
+              video, audio and photo items missing a cached poster, capped by limit (0 means every matching \
+              item). Libraries are only read; the only write is the cached JPEG.",
             json!({
                 "operation": ops(&["import", "sweep"]),
                 "key": key,
                 "library": library,
-                "limit": { "type": "integer", "description": "sweep: how many items to attempt (0 means every video, default 200)" }
+                "limit": { "type": "integer", "description": "sweep: how many items to attempt (0 means every matching item, default 200)" }
             }),
             &["operation"]
         ),

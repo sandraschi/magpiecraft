@@ -17,6 +17,8 @@ resumes where it stopped.
   ffprobe for one file.
 - `media_search` operation `search` matches artist, album and title words;
   every word must match.
+- Covers: `media_posters` operation `import` fetches artist and album art
+  (Plex, sidecar `folder.jpg`, ffmpeg frame); `sweep` fills gaps.
 
 ## Conversion
 

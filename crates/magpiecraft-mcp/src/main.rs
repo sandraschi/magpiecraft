@@ -284,10 +284,10 @@ enum Cmd {
     Drives,
     /// Import the best available poster for one video item into the cover cache.
     PosterImport { key: String },
-    /// Import missing posters for video items. Limit 0 means every video.
+    /// Import missing posters for video, audio and photo items. Limit 0 means every matching item.
     PosterSweep {
         library: Option<String>,
-        /// How many items to attempt (0 means every video).
+        /// How many items to attempt (0 means every matching item).
         #[arg(long, default_value_t = 200)]
         limit: usize,
     },

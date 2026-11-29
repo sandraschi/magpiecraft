@@ -488,6 +488,12 @@ impl MagpieApp {
             },
             Nav::Select(sel) => {
                 self.selection = Some(sel);
+                // Single click shows the metadata in the right sidebar, so
+                // make sure the rail is visible on the inspector tab. This
+                // stays session-local; the persisted choice is only changed
+                // by an explicit toggle.
+                self.right_open = true;
+                self.right_tab = RightTab::Inspector;
             }
             Nav::None => {}
         }
@@ -3746,10 +3752,14 @@ impl eframe::App for MagpieApp {
                             self.browse_key = key;
                             self.browse.search = None;
                             self.selection = Some(select);
+                            self.right_open = true;
+                            self.right_tab = RightTab::Inspector;
                             self.refresh();
                         }
                         crate::tree::TreeOut::Select(select) => {
                             self.selection = Some(select);
+                            self.right_open = true;
+                            self.right_tab = RightTab::Inspector;
                         }
                     }
                     ui.painter().line_segment(

@@ -17,7 +17,7 @@ stdio server. Every CLI command accepts `--json` (global flag, before or after t
 | `propose-libraries [roots...] [--media-folder name]` | Suggest one library per level-2 drive folder (pattern pass; AI fills unknowns from Settings) |
 | `scan [library] [--full]` | Incremental scan; `--full` re-reads unchanged files |
 | `poster-import <key>` | Import the best available poster for one video item into the cover cache |
-| `poster-sweep [library] [--limit N]` | Import missing posters for video items (default 200, 0 means every video) |
+| `poster-sweep [library] [--limit N]` | Import missing posters for video, audio and photo items (default 200, 0 means every matching item) |
 | `browse [key]` | No key: the libraries overview. With a key: one folder |
 | `search <words...> [--limit N] [--mode auto\|fts\|substring]` | Whole-collection search |
 | `item <key>` | One item with page count, series, volume, direction, progress |

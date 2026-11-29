@@ -750,6 +750,10 @@ mod tests {
     use super::*;
     use crate::config::Paths;
 
+    /// Both poster tests rewrite one process-wide env var; the harness runs
+    /// tests in parallel, so they take turns.
+    static ENV_LOCK: std::sync::Mutex<()> = std::sync::Mutex::new(());
+
     fn catalog() -> Catalog {
         let home = std::env::temp_dir().join(format!(
             "magpie-cmd-{}-{}",
@@ -934,6 +938,7 @@ mod tests {
     #[test]
     fn poster_import_uses_plex_bundle_then_cache() {
         use std::io::Write as _;
+        let _guard = ENV_LOCK.lock().unwrap();
         // Fixture collection with one video file.
         let base = std::env::temp_dir().join(format!(
             "magpie-poster-{}-{}",
@@ -994,6 +999,73 @@ mod tests {
         );
         assert_eq!(sweep["imported"], json!(0));
         assert_eq!(sweep["skipped_cached"], json!(1));
+        std::env::remove_var("MAGPIECRAFT_PLEX_HOME");
+        std::fs::remove_dir_all(&base).unwrap();
+    }
+
+    #[test]
+    fn poster_import_covers_photos_and_audio_sidecars() {
+        let _guard = ENV_LOCK.lock().unwrap();
+        let base = std::env::temp_dir().join(format!(
+            "magpie-poster-pa-{}-{}",
+            std::process::id(),
+            std::time::SystemTime::now()
+                .duration_since(std::time::UNIX_EPOCH)
+                .map(|d| d.as_nanos())
+                .unwrap_or(0)
+        ));
+        let photos = base.join("photos");
+        let music = base.join("music");
+        std::fs::create_dir_all(&photos).unwrap();
+        std::fs::create_dir_all(&music).unwrap();
+        let rgba =
+            image::RgbaImage::from_fn(24, 16, |x, y| image::Rgba([x as u8, y as u8, 77, 255]));
+        let mut png = Vec::new();
+        image::DynamicImage::ImageRgba8(rgba)
+            .write_to(&mut std::io::Cursor::new(&mut png), image::ImageFormat::Png)
+            .unwrap();
+        std::fs::write(photos.join("painting.png"), &png).unwrap();
+        std::fs::write(music.join("track.mp3"), b"not real audio").unwrap();
+        let jpeg = crate::images::encode_jpeg(
+            &image::DynamicImage::ImageRgba8(image::RgbaImage::from_fn(16, 16, |x, y| {
+                image::Rgba([x as u8, y as u8, 9, 255])
+            })),
+            80,
+        )
+        .unwrap();
+        std::fs::write(music.join("folder.jpg"), &jpeg).unwrap();
+        let mut c = catalog();
+        c.add_library("Pics", photos.to_str().unwrap(), "photo", false, None)
+            .unwrap();
+        c.add_library("Jazz", music.to_str().unwrap(), "audio", false, None)
+            .unwrap();
+        c.scan(None, false).unwrap();
+        std::env::set_var("MAGPIECRAFT_PLEX_HOME", base.join("no-plex-here"));
+        let photo = dispatch(
+            &mut c,
+            Command::PosterImport {
+                key: "lib:1|painting.png".to_string(),
+            },
+        );
+        assert_eq!(photo["ok"], json!(true));
+        assert_eq!(photo["source"], json!("content"));
+        let audio = dispatch(
+            &mut c,
+            Command::PosterImport {
+                key: "lib:2|track.mp3".to_string(),
+            },
+        );
+        assert_eq!(audio["ok"], json!(true));
+        assert_eq!(audio["source"], json!("sidecar"));
+        let sweep = dispatch(
+            &mut c,
+            Command::PosterSweep {
+                library: None,
+                limit: 0,
+            },
+        );
+        assert_eq!(sweep["imported"], json!(0));
+        assert_eq!(sweep["skipped_cached"], json!(2));
         std::env::remove_var("MAGPIECRAFT_PLEX_HOME");
         std::fs::remove_dir_all(&base).unwrap();
     }
