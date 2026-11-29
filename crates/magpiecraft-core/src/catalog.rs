@@ -980,6 +980,38 @@ impl Catalog {
         Ok(magpiecraft_tools::plex::sidecar_for(&abs))
     }
 
+    /// Fast poster layers only: cached file, own image content, sidecar.
+    /// No Plex database, no bundle walk, no ffmpeg. The app worker tries
+    /// this first so swept libraries and photos paint instantly; only a
+    /// miss graduates to the full chain with its Plex walk and frame grab.
+    /// Returns true when the cached JPEG exists afterwards.
+    pub fn import_poster_fast(&self, key: &str) -> MagpieResult<bool> {
+        let abs = self.item_abs_path(key)?;
+        let cache = self.poster_cache_for(key);
+        if cache.is_file() {
+            return Ok(true);
+        }
+        let found = if let Some(bytes) = Self::self_thumbnail(&abs)? {
+            Some(("content", bytes))
+        } else if let Some(path) = magpiecraft_tools::plex::sidecar_for(&abs) {
+            let bytes = std::fs::read(&path).map_err(|e| MagpieError::io(&path, e))?;
+            Some(("sidecar", bytes))
+        } else {
+            None
+        };
+        let Some((_source, bytes)) = found else {
+            return Ok(false);
+        };
+        crate::cover::render_poster(
+            &cache,
+            &bytes,
+            self.settings.cover_width,
+            self.settings.cover_height,
+            self.settings.cover_quality,
+        )?;
+        Ok(cache.is_file())
+    }
+
     /// Import the best available poster for one item into the cover cache.
     /// Layer order: the file itself for photos, Plex bundle art, sidecar,
     /// Plex preview thumb, ffmpeg frame.
