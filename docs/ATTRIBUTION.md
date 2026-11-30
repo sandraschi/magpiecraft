@@ -38,6 +38,12 @@ Rules that follow from the table:
 | 7-Zip | LGPL (unRAR restriction noted upstream) | Spawned to list or extract CBR/RAR (Tier 2) |
 | PdfCraft (`pdfcraft-cli`) | Craft app by Brandon Thomas / Storytold | `info` for page count, `render` for pages (Tier 2) |
 
+## Linked libraries (compiled in)
+
+| Crate | Licence | How it is used |
+|---|---|---|
+| Symphonia decoders (`symphonia-aac`, `symphonia-isomp4`, `symphonia-alac`, `symphonia-opus` via rodio) | MPL-2.0, file-level copyleft | Decode m4a/aac/alac/opus for in-app music playback. The combined work stays MIT/Apache: MPL covers only Symphonia's own files, whose source is on crates.io and pinned in `Cargo.lock`. Permissive decoders (minimp3, claxon, lewton, hound) handle mp3/flac/vorbis/wav. WMA has no Rust decoder we can link, so it goes through the ffmpeg subprocess above instead. |
+
 None of these are linked into MagpieCraft, so MagpieCraft stays MIT/Apache and each tool keeps its own
 licence. Their absence is reported as `not_configured`, never as an error that blocks the app.
 

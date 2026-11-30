@@ -506,7 +506,13 @@ impl MagpieApp {
         } else {
             format!("{}  ({})", item.title, item.library)
         };
-        self.audio.play(&path, &title, Duration::from_secs(start));
+        self.audio.play(
+            self.catalog.tools(),
+            &self.catalog.paths().covers_dir().to_path_buf(),
+            &path,
+            &title,
+            Duration::from_secs(start),
+        );
         if let Some(message) = self.audio.take_error() {
             self.status = format!("cannot play: {message}");
         } else {

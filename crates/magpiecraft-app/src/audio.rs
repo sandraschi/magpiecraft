@@ -1,23 +1,33 @@
-//! In-app audio playback through rodio (crates.io, MIT/Apache decoders only).
+//! In-app audio playback through rodio (crates.io).
 //!
 //! Video still hands off to VLC/mpv/OS by decision D8, but music was opening
 //! an empty VLC window, so tracks play here instead. The device handle lives
 //! in this struct: dropping it stops the sound, which is why playback state
 //! is owned by the app, not by a fire-and-forget call.
 //!
-//! Decoders are the permissive ones only (minimp3, claxon, lewton, hound):
-//! mp3, flac, vorbis and wav play; aac/m4a/wma report unsupported instead of
-//! failing silently. See `is_supported_name` for the exact list.
+//! Decoders: permissive crates (minimp3, claxon, lewton, hound) for mp3,
+//! flac, vorbis and wav; symphonia (MPL-2.0, file-level copyleft, see
+//! docs/ATTRIBUTION.md) for aac/m4a/alac/opus. WMA has no linkable Rust
+//! decoder, so it goes through the ffmpeg subprocess into memory, the same
+//! invoked-not-linked pattern the rest of the fleet uses for ffprobe/7-Zip.
+//! Anything else reports unsupported instead of stalling.
 
+use magpiecraft_tools::Toolchain;
 use rodio::source::Source;
 use rodio::{Decoder, DeviceSinkBuilder, MixerDeviceSink, Player};
 use std::fs::File;
+use std::io::Cursor;
 use std::path::Path;
 use std::time::Duration;
 
-/// Extensions the bundled decoders handle. Anything else is refused up
-/// front with a reason instead of stalling the worker.
-const SUPPORTED: &[&str] = &["mp3", "flac", "ogg", "oga", "opus", "wav", "aiff", "aif"];
+/// Extensions rodio decodes in-process (native or via symphonia). Opus is
+/// deliberately absent: no enabled decoder handles it, so it reports
+/// unsupported instead of failing mid-play.
+const NATIVE: &[&str] = &[
+    "mp3", "flac", "ogg", "oga", "wav", "aiff", "aif", "m4a", "aac",
+];
+/// Extensions that play through the ffmpeg subprocess instead.
+const TRANSCODED: &[&str] = &["wma"];
 
 /// Current track, kept while its player is alive.
 pub struct Track {
@@ -89,9 +99,17 @@ impl AudioPlayer {
     }
 
     pub fn is_supported_name(name: &str) -> bool {
-        name.rsplit('.')
-            .next()
-            .is_some_and(|ext| SUPPORTED.iter().any(|s| s.eq_ignore_ascii_case(ext)))
+        name.rsplit('.').next().is_some_and(|ext| {
+            NATIVE.iter().any(|s| s.eq_ignore_ascii_case(ext))
+                || TRANSCODED.iter().any(|s| s.eq_ignore_ascii_case(ext))
+        })
+    }
+
+    fn extension_of(path: &Path) -> String {
+        path.extension()
+            .and_then(|e| e.to_str())
+            .unwrap_or("")
+            .to_ascii_lowercase()
     }
 
     fn ensure_sink(&mut self) -> Result<(), String> {
@@ -103,10 +121,19 @@ impl AudioPlayer {
         Ok(())
     }
 
-    /// Play a file from `start`, replacing whatever is playing. Duration
-    /// comes from a header probe; files that hide it still play, they just
-    /// show position without a total.
-    pub fn play(&mut self, path: &Path, title: &str, start: Duration) {
+    /// Play a file from `start`, replacing whatever is playing. Native
+    /// formats decode straight from the file; WMA goes through ffmpeg into
+    /// memory first (the wav never touches the library). Duration comes
+    /// from a header probe; files that hide it still play, they just show
+    /// position without a total.
+    pub fn play(
+        &mut self,
+        tools: &Toolchain,
+        cache_dir: &Path,
+        path: &Path,
+        title: &str,
+        start: Duration,
+    ) {
         self.stop();
         let outcome: Result<(), String> = (|| {
             self.ensure_sink()?;
@@ -114,28 +141,62 @@ impl AudioPlayer {
                 .sink
                 .as_ref()
                 .ok_or_else(|| "no audio device".to_string())?;
-            let file =
-                File::open(path).map_err(|e| format!("cannot open {}: {e}", path.display()))?;
-            let duration = Decoder::try_from(
-                file.try_clone()
-                    .map_err(|e| format!("cannot open {}: {e}", path.display()))?,
-            )
-            .ok()
-            .and_then(|d| d.total_duration());
-            let source = Decoder::try_from(file)
-                .map_err(|e| format!("unsupported audio ({}): {e}", path.display()))?;
-            let player = Player::connect_new(handle.mixer());
-            player.append(source);
-            player.set_volume(self.volume);
-            if !start.is_zero() {
-                let _ = player.try_seek(start);
+            let ext = Self::extension_of(path);
+            let is_native = NATIVE.iter().any(|s| *s == ext);
+            let is_transcoded = TRANSCODED.iter().any(|s| *s == ext);
+            if !is_native && !is_transcoded {
+                return Err(format!(
+                    "unsupported audio ({}): needs mp3, flac, ogg, wav, aac, m4a or wma",
+                    path.display()
+                ));
             }
-            player.play();
-            self.player = Some(player);
-            self.current = Some(Track {
-                title: title.to_string(),
-                duration,
-            });
+            let player = Player::connect_new(handle.mixer());
+            if is_native {
+                let file =
+                    File::open(path).map_err(|e| format!("cannot open {}: {e}", path.display()))?;
+                let duration = Decoder::try_from(
+                    file.try_clone()
+                        .map_err(|e| format!("cannot open {}: {e}", path.display()))?,
+                )
+                .ok()
+                .and_then(|d| d.total_duration());
+                let source = Decoder::try_from(file)
+                    .map_err(|e| format!("unsupported audio ({}): {e}", path.display()))?;
+                player.append(source);
+                player.set_volume(self.volume);
+                if !start.is_zero() {
+                    let _ = player.try_seek(start);
+                }
+                player.play();
+                self.player = Some(player);
+                self.current = Some(Track {
+                    title: title.to_string(),
+                    duration,
+                });
+            } else {
+                let out = cache_dir.join("wma-play.wav");
+                magpiecraft_tools::audio_to_wav(tools, path, &out, 90)
+                    .map_err(|e| format!("cannot convert {}: {e}", path.display()))?;
+                let bytes = std::fs::read(&out)
+                    .map_err(|e| format!("cannot convert {}: {e}", path.display()))?;
+                let _ = std::fs::remove_file(&out);
+                let duration = Decoder::try_from(Cursor::new(bytes.clone()))
+                    .ok()
+                    .and_then(|d| d.total_duration());
+                let source = Decoder::try_from(Cursor::new(bytes))
+                    .map_err(|e| format!("unsupported audio ({}): {e}", path.display()))?;
+                player.append(source);
+                player.set_volume(self.volume);
+                if !start.is_zero() {
+                    let _ = player.try_seek(start);
+                }
+                player.play();
+                self.player = Some(player);
+                self.current = Some(Track {
+                    title: title.to_string(),
+                    duration,
+                });
+            }
             Ok(())
         })();
         if let Err(message) = outcome {
@@ -195,10 +256,13 @@ mod tests {
 
     #[test]
     fn supported_names_cover_the_bundled_decoders() {
-        for name in ["a.mp3", "b.FLAC", "c.ogg", "d.opus", "e.wav", "f.aiff"] {
+        for name in [
+            "a.mp3", "b.FLAC", "c.ogg", "d.wav", "e.aiff", "f.m4a", "g.aac",
+        ] {
             assert!(AudioPlayer::is_supported_name(name), "{name}");
         }
-        for name in ["a.m4a", "b.wma", "c.mkv", "noext"] {
+        assert!(AudioPlayer::is_supported_name("h.wma"), "wma via ffmpeg");
+        for name in ["i.opus", "j.mkv", "k.avi", "l.txt", "noext"] {
             assert!(!AudioPlayer::is_supported_name(name), "{name}");
         }
     }
