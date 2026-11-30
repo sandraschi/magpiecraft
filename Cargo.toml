@@ -31,6 +31,7 @@ chrono = { version = "0.4", features = ["serde"] }
 rusqlite = { version = "0.40", features = ["bundled"] }
 blake3 = "1.5"
 flate2 = "1"
+rodio = { version = "0.23", default-features = false, features = ["playback", "minimp3", "claxon", "lewton", "hound"] }
 zip = { version = "2", default-features = false, features = ["deflate"] }
 image = { version = "0.25", default-features = false, features = ["jpeg", "png", "gif", "webp", "bmp"] }
 eframe = { version = "0.37", default-features = false, features = ["default_fonts", "wgpu"] }

@@ -6,6 +6,7 @@
 //! page; the bottom is a status bar. Every menu item calls the same engine the CLI
 //! and MCP use, in process.
 
+use crate::audio::{fmt_time, AudioPlayer};
 use crate::chat::{ChatDock, ChatLine};
 use crate::covers::CoverCache;
 use crate::library::{self, BrowseState, Nav, Selection};
@@ -22,6 +23,7 @@ use std::sync::{
     mpsc::{channel, Receiver},
     Arc,
 };
+use std::time::Duration;
 
 /// Messages from the scan worker: progress about every 25 files, then done.
 enum ScanMsg {
@@ -199,6 +201,10 @@ pub struct MagpieApp {
     inspect_rows: Vec<(String, String)>,
     covers: CoverCache,
     posters: PosterCache,
+    /// In-app music player (rodio). Video still hands off to the player.
+    audio: AudioPlayer,
+    /// Slider drag position while scrubbing; None means follow the player.
+    scrub_pos: Option<f32>,
     reader: Option<ReaderView>,
     stats: Option<StatsView>,
     status: String,
@@ -308,6 +314,7 @@ impl MagpieApp {
         let settings = catalog.settings().clone();
         let skin = SkinId::parse(&settings.skin).unwrap_or_default();
         let zoom = settings.zoom.clamp(0.6, 2.5);
+        let volume = settings.volume;
         let left_open = settings.left_open;
         let right_open = settings.right_open;
         let right_tab = if settings.right_tab.trim().eq_ignore_ascii_case("inspector") {
@@ -341,6 +348,8 @@ impl MagpieApp {
             inspect_rows: Vec::new(),
             covers: CoverCache::new(),
             posters: PosterCache::new(catalog.paths().clone()),
+            audio: AudioPlayer::new(volume),
+            scrub_pos: None,
             reader: None,
             stats: None,
             status: String::new(),
@@ -459,6 +468,53 @@ impl MagpieApp {
         self.page = Page::Reader;
     }
 
+    /// Play a music track in the app instead of handing it to a player.
+    /// Unsupported containers and a missing audio device report a reason in
+    /// the status bar and never open anything.
+    fn play_audio(&mut self, key: &str) {
+        let item = match self.catalog.item(key) {
+            Ok(item) => item,
+            Err(e) => {
+                self.status = format!("cannot play: {e}");
+                return;
+            }
+        };
+        if !AudioPlayer::is_supported_name(&item.title)
+            && !AudioPlayer::is_supported_name(&item.key)
+        {
+            self.status = format!(
+                "cannot play: {} needs an mp3, flac, ogg or wav file",
+                item.title
+            );
+            return;
+        }
+        let path = match self.catalog.item_file(key) {
+            Ok(path) => path,
+            Err(e) => {
+                self.status = format!("cannot play: {e}");
+                return;
+            }
+        };
+        let start = item
+            .progress
+            .as_ref()
+            .and_then(|p| p.position_secs)
+            .map(|s| u64::try_from(s.max(0)).unwrap_or(0))
+            .unwrap_or(0);
+        let title = if item.library.is_empty() {
+            item.title.clone()
+        } else {
+            format!("{}  ({})", item.title, item.library)
+        };
+        self.audio.play(&path, &title, Duration::from_secs(start));
+        if let Some(message) = self.audio.take_error() {
+            self.status = format!("cannot play: {message}");
+        } else {
+            self.status = format!("playing {title}");
+            self.scrub_pos = None;
+        }
+    }
+
     /// Follow one navigation action from the grid, the tree, the search
     /// results or the Enter key. Selection never opens on its own; only this
     /// path and double-click do.
@@ -470,22 +526,34 @@ impl MagpieApp {
                 self.refresh();
             }
             Nav::Read(key) => self.open_reader(key),
-            Nav::Launch(key) => match self.catalog.open_item(&key) {
-                Ok(report) => {
-                    let player = report["player"].as_str().unwrap_or("player");
-                    let start = report["start_secs"].as_i64().unwrap_or(0);
-                    self.status = if start > 0 {
-                        format!(
-                            "opened in {player} at {}",
-                            magpiecraft_core::format_secs(u64::try_from(start).unwrap_or(0))
-                        )
-                    } else {
-                        format!("opened in {player}")
-                    };
-                    self.refresh();
+            Nav::Launch(key) => {
+                let is_audio = matches!(
+                    self.catalog.item(&key),
+                    Ok(item) if item.kind == MediaKind::Audio
+                );
+                if is_audio {
+                    self.play_audio(&key);
+                } else {
+                    match self.catalog.open_item(&key) {
+                        Ok(report) => {
+                            let player = report["player"].as_str().unwrap_or("player");
+                            let start = report["start_secs"].as_i64().unwrap_or(0);
+                            self.status = if start > 0 {
+                                format!(
+                                    "opened in {player} at {}",
+                                    magpiecraft_core::format_secs(
+                                        u64::try_from(start).unwrap_or(0)
+                                    )
+                                )
+                            } else {
+                                format!("opened in {player}")
+                            };
+                            self.refresh();
+                        }
+                        Err(e) => self.status = format!("cannot open: {e}"),
+                    }
                 }
-                Err(e) => self.status = format!("cannot open: {e}"),
-            },
+            }
             Nav::Select(sel) => {
                 self.selection = Some(sel);
                 // Single click shows the metadata in the right sidebar, so
@@ -496,6 +564,28 @@ impl MagpieApp {
                 self.right_tab = RightTab::Inspector;
             }
             Nav::None => {}
+        }
+    }
+
+    /// Watch the music player: surface errors, notice the natural end of a
+    /// track, and repaint while sound is playing so the position stays live.
+    fn poll_audio(&mut self, ctx: &egui::Context) {
+        if let Some(message) = self.audio.take_error() {
+            self.status = format!("cannot play: {message}");
+        }
+        if self.audio.finished() {
+            let title = self
+                .audio
+                .current()
+                .map(|t| t.title.clone())
+                .unwrap_or_default();
+            self.audio.stop();
+            self.scrub_pos = None;
+            if !title.is_empty() {
+                self.status = format!("finished {title}");
+            }
+        } else if self.audio.current().is_some() {
+            ctx.request_repaint();
         }
     }
 
@@ -1598,6 +1688,83 @@ impl MagpieApp {
                 ui.separator();
                 ui.label(egui::RichText::new(self.status.clone()).color(palette.accent));
             }
+        });
+    }
+
+    /// Now-playing bar above the status bar. Text buttons only, so the glyph
+    /// rule stays trivially satisfied; the whole card is already the click
+    /// target, this bar is transport.
+    fn audio_bar(&mut self, ui: &mut egui::Ui) {
+        let Some(title) = self.audio.current().map(|t| t.title.clone()) else {
+            return;
+        };
+        ui.horizontal(|ui| {
+            let playing = self.audio.is_playing();
+            if ui
+                .small_button(if playing { "Pause" } else { "Play" })
+                .clicked()
+            {
+                self.audio.toggle();
+            }
+            if ui.small_button("Stop").clicked() {
+                self.audio.stop();
+                self.scrub_pos = None;
+            }
+            let mut title = title;
+            if title.chars().count() > 64 {
+                title = format!("{}...", title.chars().take(61).collect::<String>());
+            }
+            ui.label(egui::RichText::new(title).strong());
+            let pos = self.audio.position();
+            let total = self.audio.duration();
+            match total {
+                Some(total) if total > Duration::ZERO => {
+                    let shown = self.scrub_pos.unwrap_or(pos.as_secs_f32());
+                    let mut value = shown.min(total.as_secs_f32());
+                    let response = ui.add_sized(
+                        egui::vec2(160.0, 18.0),
+                        egui::Slider::new(&mut value, 0.0..=total.as_secs_f32()).show_value(false),
+                    );
+                    if response.dragged() {
+                        self.scrub_pos = Some(value);
+                        self.audio.seek(Duration::from_secs_f32(value));
+                    } else {
+                        self.scrub_pos = None;
+                    }
+                    ui.label(
+                        egui::RichText::new(format!("{} / {}", fmt_time(pos), fmt_time(total)))
+                            .size(12.0)
+                            .color(theme::dim_text(ui)),
+                    );
+                }
+                _ => {
+                    ui.label(
+                        egui::RichText::new(fmt_time(pos))
+                            .size(12.0)
+                            .color(theme::dim_text(ui)),
+                    );
+                }
+            }
+            ui.separator();
+            ui.label("Vol");
+            let mut volume = self.audio.volume();
+            if ui
+                .add_sized(
+                    egui::vec2(70.0, 18.0),
+                    egui::Slider::new(&mut volume, 0.0..=1.0).show_value(false),
+                )
+                .changed()
+            {
+                self.audio.set_volume(volume);
+                self.settings.volume = self.audio.volume();
+                self.save_settings();
+            }
+            ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                if ui.small_button("X").clicked() {
+                    self.audio.stop();
+                    self.scrub_pos = None;
+                }
+            });
         });
     }
 
@@ -3686,6 +3853,7 @@ impl eframe::App for MagpieApp {
         self.covers.poll(ctx);
         let covers_dir = self.catalog.paths().covers_dir().to_path_buf();
         self.posters.poll(ctx, &covers_dir);
+        self.poll_audio(ctx);
     }
 
     fn ui(&mut self, ui: &mut egui::Ui, _frame: &mut eframe::Frame) {
@@ -3705,15 +3873,20 @@ impl eframe::App for MagpieApp {
 
         let window = ctx.content_rect();
         let status_height = 26.0;
+        let audio_height = if self.audio.current().is_some() {
+            30.0
+        } else {
+            0.0
+        };
         let content = egui::Rect::from_min_max(
             egui::pos2(window.left(), ui.cursor().top()),
             egui::pos2(
                 window.right(),
-                (window.bottom() - status_height).max(ui.cursor().top() + 80.0),
+                (window.bottom() - status_height - audio_height).max(ui.cursor().top() + 80.0),
             ),
         );
         let status = egui::Rect::from_min_max(
-            egui::pos2(window.left(), content.bottom()),
+            egui::pos2(window.left(), content.bottom() + audio_height),
             egui::pos2(window.right(), window.bottom()),
         );
 
@@ -3915,6 +4088,16 @@ impl eframe::App for MagpieApp {
                 }
             }
         });
+
+        if audio_height > 0.0 {
+            let bar = egui::Rect::from_min_max(
+                egui::pos2(content.left(), content.bottom()),
+                egui::pos2(content.right(), content.bottom() + audio_height),
+            );
+            ui.scope_builder(egui::UiBuilder::new().max_rect(bar), |ui| {
+                self.audio_bar(ui);
+            });
+        }
 
         ui.scope_builder(egui::UiBuilder::new().max_rect(status), |ui| {
             self.status_bar(ui, &mut actions);

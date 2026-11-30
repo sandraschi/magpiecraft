@@ -258,6 +258,13 @@ impl Catalog {
         Ok(self.store.items_in_library(library_id, limit)?)
     }
 
+    /// Absolute file path behind an item key (the first readable item when
+    /// the key is a folder). Used by playback and posters, which never touch
+    /// the catalogue beyond resolving the path.
+    pub fn item_file(&self, key: &str) -> MagpieResult<PathBuf> {
+        self.item_abs_path(key)
+    }
+
     /// Resolve an item key to its library row and item row.
     pub fn resolve_item(&self, key: &str) -> MagpieResult<(LibraryRow, ItemRow)> {
         let ik = ItemKey::parse(key)

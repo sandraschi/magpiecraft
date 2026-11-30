@@ -204,10 +204,18 @@ pub struct Settings {
     /// Right rail tab: "chat" or "inspector". Persisted with the rail.
     #[serde(default = "default_right_tab")]
     pub right_tab: String,
+    /// In-app music volume, 0.0 to 1.0. Old settings files predate it, so it
+    /// defaults to full rather than to serde's 0.0 (which would mute).
+    #[serde(default = "default_volume")]
+    pub volume: f32,
 }
 
 fn default_true() -> bool {
     true
+}
+
+fn default_volume() -> f32 {
+    1.0
 }
 
 fn default_right_tab() -> String {
@@ -238,6 +246,7 @@ impl Default for Settings {
             left_open: true,
             right_open: true,
             right_tab: "chat".to_string(),
+            volume: 1.0,
         }
     }
 }
@@ -257,6 +266,7 @@ impl Settings {
         self.render_cache_mb = self.render_cache_mb.clamp(64, 50_000);
         self.border_width = self.border_width.clamp(1.0, 3.0);
         self.backdrop_amount = self.backdrop_amount.clamp(0.0, 2.0);
+        self.volume = self.volume.clamp(0.0, 1.0);
         self.drive_roots = self
             .drive_roots
             .iter()

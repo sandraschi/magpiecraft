@@ -156,7 +156,7 @@ Status is `Implemented`, `Partial` or `Planned`. Nothing is implied by omission.
 | Reader: single page, spread with cover alone, half page, RTL, page jump, offset | Implemented |
 | Reader: CBR/RAR and PDF pages (7-Zip and PdfCraft) | Implemented |
 | Reader: prefetch and decode off the UI thread | Implemented |
-| Open with player: resume position, player discovery, continue row for films | Implemented |
+| Open with player: resume position, player discovery, continue row for films; music plays in-app | Implemented |
 | Video posters from Plex, sidecars, preview thumbs, ffmpeg frames; photos use their own image, audio uses artist and album art | Implemented |
 | Built-in decoder, subtitle rendering, transcoding, streaming server | Not built, by decision D8 |
 | Ctrl + wheel zoom; seven curated skins, Baroque Velvet trade dress by default | Implemented |
