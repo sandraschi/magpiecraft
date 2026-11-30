@@ -799,6 +799,52 @@ pub fn video_frame(
     ))
 }
 
+/// Transcode any audio file to WAV with ffmpeg, for formats no linked
+/// decoder handles (WMA has no Rust decoder we can link). The caller picks
+/// `out` inside the app cache, never the library, and deletes it when done.
+pub fn audio_to_wav(
+    tool: &Toolchain,
+    media: &Path,
+    out: &Path,
+    timeout_secs: u64,
+) -> ToolResult<PathBuf> {
+    let exe = tool
+        .ffmpeg
+        .as_ref()
+        .ok_or_else(|| ToolError::Missing("ffmpeg".to_string()))?;
+    if let Some(dir) = out.parent() {
+        if !dir.as_os_str().is_empty() {
+            std::fs::create_dir_all(dir).map_err(|e| ToolError::Io(e.to_string()))?;
+        }
+    }
+    let _ = std::fs::remove_file(out);
+    run_timeout(
+        exe,
+        &[
+            "-y",
+            "-loglevel",
+            "error",
+            "-i",
+            &media.display().to_string(),
+            "-vn",
+            "-acodec",
+            "pcm_s16le",
+            "-ar",
+            "44100",
+            &out.display().to_string(),
+        ],
+        timeout_secs,
+    )?;
+    if out.is_file() {
+        Ok(out.to_path_buf())
+    } else {
+        Err(ToolError::Failed(
+            "ffmpeg".to_string(),
+            format!("no audio decoded from {}", media.display()),
+        ))
+    }
+}
+
 // ---------------------------------------------------------------- PdfCraft#[derive(Debug, Clone, Default, Serialize, Deserialize)]
 pub struct PdfInfo {
     pub pages: u32,
