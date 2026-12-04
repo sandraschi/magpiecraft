@@ -12,7 +12,7 @@
 //! `MAGPIECRAFT_PLEX_HOME`, `MAGPIECRAFT_JELLYFIN_HOME`,
 //! `MAGPIECRAFT_JELLYFIN_URL`, `MAGPIECRAFT_CALIBRE`,
 //! `MAGPIECRAFT_CALIBRE_LIBRARY`, `MAGPIECRAFT_IMMICH_URL`,
-//! `MAGPIECRAFT_KOMGA_URL`, `MAGPIECRAFT_KAVITA_URL`.
+//! `MAGPIECRAFT_KOMGA_URL`, `MAGPIECRAFT_KAVITA_URL`, `MAGPIECRAFT_DIGIBIB5_URL`.
 
 use serde::{Deserialize, Serialize};
 use std::path::{Path, PathBuf};
@@ -574,12 +574,31 @@ pub fn detect_kavita() -> MediaApp {
     app
 }
 
-/// All six media apps, slowest (Plex count query) last. Read-only; safe to
+/// Digibib5: local Digitale Bibliothek 5 (.DKI) reader & REST API.
+pub fn detect_digibib5() -> MediaApp {
+    detect_server(
+        "digibib5",
+        "Digitale Bibliothek 5",
+        "http://127.0.0.1:14115",
+        "MAGPIECRAFT_DIGIBIB5_URL",
+        "/api/health",
+        "digibib5-mcp",
+        None,
+        &[
+            "76-volume German/world canon catalog",
+            "FTS5 search and chapter text",
+        ],
+        "run digibib5-mcp (default http://127.0.0.1:14115) or set MAGPIECRAFT_DIGIBIB5_URL",
+    )
+}
+
+/// All seven media apps, slowest (Plex count query) last. Read-only; safe to
 /// run on every onboarding open.
 pub fn media_apps() -> Vec<MediaApp> {
     vec![
         detect_jellyfin(),
         detect_calibre(),
+        detect_digibib5(),
         detect_immich(),
         detect_komga(),
         detect_kavita(),
@@ -789,11 +808,13 @@ mod tests {
         std::env::set_var("MAGPIECRAFT_KAVITA_URL", "http://127.0.0.1:9");
         std::env::set_var("MAGPIECRAFT_IMMICH_URL", "http://127.0.0.1:9");
         std::env::set_var("MAGPIECRAFT_JELLYFIN_URL", "http://127.0.0.1:9");
+        std::env::set_var("MAGPIECRAFT_DIGIBIB5_URL", "http://127.0.0.1:9");
         for app in [
             detect_komga(),
             detect_kavita(),
             detect_immich(),
             detect_jellyfin(),
+            detect_digibib5(),
         ] {
             assert_eq!(app.state, AppState::Absent, "{}", app.id);
         }
@@ -801,12 +822,13 @@ mod tests {
         std::env::remove_var("MAGPIECRAFT_KAVITA_URL");
         std::env::remove_var("MAGPIECRAFT_IMMICH_URL");
         std::env::remove_var("MAGPIECRAFT_JELLYFIN_URL");
+        std::env::remove_var("MAGPIECRAFT_DIGIBIB5_URL");
     }
 
     #[test]
     fn apps_report_counts_ready() {
         let report = apps_report();
-        assert_eq!(report["total"], serde_json::json!(6));
+        assert_eq!(report["total"], serde_json::json!(7));
         assert!(report["ready"].as_u64().is_some());
     }
 

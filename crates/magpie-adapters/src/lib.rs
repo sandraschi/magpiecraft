@@ -253,6 +253,139 @@ pub fn parse_jellyfin_items(json: &str) -> AdapterResult<Vec<RemoteItem>> {
     Ok(out)
 }
 
+// --------------------------------------------------------------- Digibib5
+/// A `digibib5-mcp` library (Digitale Bibliothek 5 `.DKI` volumes), read-only.
+#[derive(Debug, Clone)]
+pub struct DigibibLibrary {
+    pub base_url: String,
+}
+
+impl DigibibLibrary {
+    pub fn new(base_url: &str) -> Self {
+        DigibibLibrary {
+            base_url: base_url.trim_end_matches('/').to_string(),
+        }
+    }
+
+    pub fn catalog_url(&self) -> String {
+        format!("{}/api/catalog", self.base_url)
+    }
+
+    pub fn search_url(&self, query: &str, limit: usize) -> String {
+        format!(
+            "{}/api/search?q={}&limit={}",
+            self.base_url,
+            percent_encode(query),
+            limit
+        )
+    }
+
+    pub fn entries(&self, transport: &dyn Transport) -> AdapterResult<Vec<RemoteItem>> {
+        let body = transport.get_text(&self.catalog_url())?;
+        parse_digibib_catalog(&body, &self.base_url)
+    }
+
+    pub fn search(
+        &self,
+        transport: &dyn Transport,
+        query: &str,
+        limit: usize,
+    ) -> AdapterResult<Vec<RemoteItem>> {
+        let body = transport.get_text(&self.search_url(query, limit))?;
+        parse_digibib_search(&body, &self.base_url)
+    }
+}
+
+fn percent_encode(input: &str) -> String {
+    let mut out = String::with_capacity(input.len());
+    for b in input.bytes() {
+        if b.is_ascii_alphanumeric() || matches!(b, b'-' | b'_' | b'.' | b'~') {
+            out.push(b as char);
+        } else if b == b' ' {
+            out.push_str("%20");
+        } else {
+            out.push_str(&format!("%{b:02X}"));
+        }
+    }
+    out
+}
+
+/// Parse a `digibib5-mcp` `/api/catalog` JSON response into `RemoteItem`s.
+/// Only `installed: true` volumes are returned when the flag is present.
+pub fn parse_digibib_catalog(json: &str, base_url: &str) -> AdapterResult<Vec<RemoteItem>> {
+    let value: serde_json::Value =
+        serde_json::from_str(json).map_err(|e| AdapterError::Parse(e.to_string()))?;
+    let vols = value
+        .get("volumes")
+        .and_then(|v| v.as_array())
+        .ok_or_else(|| AdapterError::Parse("no volumes array in digibib5 response".to_string()))?;
+    let base = base_url.trim_end_matches('/');
+    let mut out = Vec::with_capacity(vols.len());
+    for v in vols {
+        if v.get("installed").and_then(|b| b.as_bool()) == Some(false) {
+            continue;
+        }
+        let id = v.get("id").and_then(|x| x.as_str()).unwrap_or("").to_string();
+        let title = v
+            .get("title")
+            .and_then(|x| x.as_str())
+            .unwrap_or("")
+            .to_string();
+        if id.is_empty() || title.is_empty() {
+            continue;
+        }
+        out.push(RemoteItem {
+            href: Some(format!("{base}/api/volume/{id}/toc")),
+            id,
+            title,
+            series: v
+                .get("category")
+                .and_then(|x| x.as_str())
+                .map(str::to_string),
+            year: None,
+            kind: RemoteKind::Book,
+            summary: v
+                .get("summary")
+                .and_then(|x| x.as_str())
+                .filter(|s| !s.is_empty())
+                .map(str::to_string),
+        });
+    }
+    Ok(out)
+}
+
+/// Parse a `digibib5-mcp` `/api/search` cross-volume FTS5 response.
+pub fn parse_digibib_search(json: &str, base_url: &str) -> AdapterResult<Vec<RemoteItem>> {
+    let value: serde_json::Value =
+        serde_json::from_str(json).map_err(|e| AdapterError::Parse(e.to_string()))?;
+    let hits = value
+        .get("results")
+        .and_then(|v| v.as_array())
+        .ok_or_else(|| AdapterError::Parse("no results array in digibib5 search".to_string()))?;
+    let base = base_url.trim_end_matches('/');
+    let mut out = Vec::with_capacity(hits.len());
+    for h in hits {
+        let vid = h.get("volume_id").and_then(|x| x.as_str()).unwrap_or("");
+        let rec = h.get("record").and_then(|x| x.as_i64()).unwrap_or(-1);
+        if vid.is_empty() || rec < 0 {
+            continue;
+        }
+        out.push(RemoteItem {
+            id: format!("{vid}:{rec}"),
+            title: format!("{vid} record #{rec}"),
+            series: Some(vid.to_string()),
+            year: None,
+            kind: RemoteKind::Book,
+            href: Some(format!("{base}/api/volume/{vid}/record/{rec}/text")),
+            summary: h
+                .get("snippet")
+                .and_then(|x| x.as_str())
+                .map(str::to_string),
+        });
+    }
+    Ok(out)
+}
+
 // ------------------------------------------------------------ tiny XML bits
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Link {
@@ -478,5 +611,36 @@ mod tests {
         assert!(attrs
             .iter()
             .any(|(k, v)| k == "rel" && v.contains("acquisition")));
+    }
+
+    #[test]
+    fn digibib_catalog_and_search_parse_offline() {
+        let catalog_json = r#"{"success":true,"count":2,"installed_count":1,"volumes":[
+            {"id":"DB008","title":"E.T.A. Hoffmann","category":"Literature","summary":"German Romanticism.","installed":true},
+            {"id":"DB999","title":"Not Installed","category":"Other","summary":"Skip me.","installed":false}
+        ]}"#;
+        let search_json = r#"{"success":true,"query":"Sandmann","indexed_volumes":1,"count":1,"results":[
+            {"volume_id":"DB008","record":2071,"snippet":"Nathanael an Lothar"}
+        ]}"#;
+        let lib = DigibibLibrary::new("http://127.0.0.1:14115/");
+        let t = MapTransport::new()
+            .with(&lib.catalog_url(), catalog_json)
+            .with(&lib.search_url("Der Sandmann", 10), search_json);
+
+        let items = lib.entries(&t).unwrap();
+        assert_eq!(items.len(), 1);
+        assert_eq!(items[0].id, "DB008");
+        assert_eq!(items[0].kind, RemoteKind::Book);
+        assert_eq!(items[0].series.as_deref(), Some("Literature"));
+        assert_eq!(
+            items[0].href.as_deref(),
+            Some("http://127.0.0.1:14115/api/volume/DB008/toc")
+        );
+
+        let hits = lib.search(&t, "Der Sandmann", 10).unwrap();
+        assert_eq!(hits.len(), 1);
+        assert_eq!(hits[0].id, "DB008:2071");
+        assert_eq!(hits[0].summary.as_deref(), Some("Nathanael an Lothar"));
+        assert!(parse_digibib_catalog("{}", "http://x").is_err());
     }
 }

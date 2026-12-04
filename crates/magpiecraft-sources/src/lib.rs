@@ -108,6 +108,16 @@ pub const SOURCES: &[SourceSpec] = &[
         note: "Reads metadata.db directly; book management stays in BookCraft.",
     },
     SourceSpec {
+        id: "digibib5",
+        name: "Digitale Bibliothek 5",
+        kinds: &["ebook"],
+        transport: Transport::Http,
+        self_hosted: true,
+        needs_credentials: false,
+        enabled_by_default: false,
+        note: "Local digibib5-mcp REST server (:14115) for Digitale Bibliothek .DKI volumes.",
+    },
+    SourceSpec {
         id: "audiobookshelf",
         name: "Audiobookshelf",
         kinds: &["audio"],
