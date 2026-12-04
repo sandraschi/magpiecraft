@@ -9,6 +9,9 @@
 
 use serde::{Deserialize, Serialize};
 
+pub mod plex;
+pub use plex::{parse_plex_items, parse_plex_sections, PlexLibrary, PlexSection};
+
 pub type AdapterResult<T> = Result<T, AdapterError>;
 
 #[derive(Debug, thiserror::Error)]
@@ -296,7 +299,7 @@ impl DigibibLibrary {
     }
 }
 
-fn percent_encode(input: &str) -> String {
+pub(crate) fn percent_encode(input: &str) -> String {
     let mut out = String::with_capacity(input.len());
     for b in input.bytes() {
         if b.is_ascii_alphanumeric() || matches!(b, b'-' | b'_' | b'.' | b'~') {
@@ -325,7 +328,11 @@ pub fn parse_digibib_catalog(json: &str, base_url: &str) -> AdapterResult<Vec<Re
         if v.get("installed").and_then(|b| b.as_bool()) == Some(false) {
             continue;
         }
-        let id = v.get("id").and_then(|x| x.as_str()).unwrap_or("").to_string();
+        let id = v
+            .get("id")
+            .and_then(|x| x.as_str())
+            .unwrap_or("")
+            .to_string();
         let title = v
             .get("title")
             .and_then(|x| x.as_str())

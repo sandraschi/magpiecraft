@@ -4,7 +4,7 @@ version.workspace = true
 edition.workspace = true
 license.workspace = true
 authors.workspace = true
-description = "Read-only adapters for self-hosted media servers (OPDS, Jellyfin). Builds standalone for reuse by HomeServeCraft."
+description = "Read-only adapters for self-hosted media servers (OPDS, Jellyfin, Plex, Digibib5). Builds standalone for reuse by HomeServeCraft."
 
 [lints]
 workspace = true
