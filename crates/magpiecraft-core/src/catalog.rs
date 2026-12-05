@@ -695,7 +695,7 @@ impl Catalog {
                             self.store.first_item_under(lib.id, "")?.map(|i| i.key()),
                         )
                     } else {
-                        (0, None)
+                        (self.store.count_items_under(lib.id, "")?, None)
                     };
                     folders.push(FolderView {
                         key: ItemKey::root(lib.id).as_string(),
@@ -752,6 +752,12 @@ impl Catalog {
                     });
                 }
                 let dir_rows = self.store.dirs_under(lib.id, &key.rel)?;
+                let child_counts = if enrich_child_folders {
+                    std::collections::HashMap::new()
+                } else {
+                    self.store
+                        .count_items_under_children(lib.id, &key.rel)?
+                };
                 let mut folders = Vec::with_capacity(dir_rows.len());
                 for dir in &dir_rows {
                     let (cover_key, items) = if enrich_child_folders {
@@ -762,7 +768,10 @@ impl Catalog {
                             self.store.count_items_under(lib.id, &dir.rel)?,
                         )
                     } else {
-                        (None, 0)
+                        (
+                            None,
+                            child_counts.get(&dir.rel).copied().unwrap_or(0),
+                        )
                     };
                     folders.push(FolderView {
                         key: ItemKey::new(lib.id, &dir.rel).as_string(),
@@ -1418,6 +1427,66 @@ impl Catalog {
             })
             .collect();
         Ok(json!({ "count": entries.len(), "entries": entries }))
+    }
+
+    /// Missing files and containers that could not be opened during scan.
+    pub fn library_problems(&self, limit: usize) -> MagpieResult<LibraryProblemsView> {
+        let limit = limit.max(1);
+        let half = limit / 2;
+        let libs = self.store.libraries()?;
+        let missing_rows = self.store.missing_items(None, half)?;
+        let unopened_rows = self.store.unopened_containers(None, half)?;
+        let mut problems = Vec::with_capacity(missing_rows.len() + unopened_rows.len());
+        for row in missing_rows {
+            let library = libs
+                .iter()
+                .find(|l| l.id == row.library_id)
+                .map(|l| l.name.clone())
+                .unwrap_or_default();
+            problems.push(LibraryProblem {
+                key: row.key(),
+                title: row.title.clone(),
+                library,
+                issue: "missing".to_string(),
+                detail: "not found on the last scan (offline drive or deleted file)".to_string(),
+            });
+        }
+        for row in unopened_rows {
+            let container = ContainerKind::parse(&row.container).unwrap_or(ContainerKind::File);
+            let library = libs
+                .iter()
+                .find(|l| l.id == row.library_id)
+                .map(|l| l.name.clone())
+                .unwrap_or_default();
+            let detail = if self.container_readable(container) {
+                "could not list pages during scan; the file may be corrupt".to_string()
+            } else {
+                match container {
+                    ContainerKind::Rar => "needs 7-Zip on PATH to read CBR/RAR pages".to_string(),
+                    ContainerKind::Pdf => "needs PdfCraft to read PDF pages".to_string(),
+                    ContainerKind::Zip => "archive could not be opened during scan".to_string(),
+                    ContainerKind::ImageFolder => {
+                        "image folder could not be counted during scan".to_string()
+                    }
+                    ContainerKind::File => "not readable in the reader".to_string(),
+                }
+            };
+            problems.push(LibraryProblem {
+                key: row.key(),
+                title: row.title.clone(),
+                library,
+                issue: "unopened".to_string(),
+                detail,
+            });
+        }
+        let truncated = problems.len() >= limit;
+        let cat = self.store.catalogue_stats()?;
+        Ok(LibraryProblemsView {
+            missing_total: cat.missing,
+            unopened_total: self.store.count_unopened_containers()?,
+            problems,
+            truncated,
+        })
     }
 
     // --------------------------------------------------------------- stats

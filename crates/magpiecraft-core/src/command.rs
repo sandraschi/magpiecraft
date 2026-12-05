@@ -108,6 +108,9 @@ pub enum Command {
         limit: usize,
     },
     Stats,
+    LibraryProblems {
+        limit: usize,
+    },
     Duplicates {
         library: Option<String>,
         limit: usize,
@@ -292,6 +295,7 @@ impl Command {
             Command::ProgressSet { .. } => "progress.set",
             Command::Continue { .. } => "continue",
             Command::Stats => "stats",
+            Command::LibraryProblems { .. } => "library.problems",
             Command::Duplicates { .. } => "duplicates",
             Command::Hash { .. } => "hash",
             Command::ManifestWrite { .. } => "manifest.write",
@@ -550,6 +554,10 @@ fn run(catalog: &mut Catalog, cmd: Command) -> MagpieResult<Value> {
         } => to_value(catalog.progress_set(&key, page, total, finished)?),
         Command::Continue { limit } => catalog.continue_reading(limit),
         Command::Stats => to_value(catalog.stats()?),
+        Command::LibraryProblems { limit } => {
+            let limit = if limit == 0 { 200 } else { limit };
+            to_value(catalog.library_problems(limit)?)
+        }
         Command::Duplicates { library, limit } => {
             to_value(catalog.duplicates(library.as_deref(), limit)?)
         }

@@ -137,8 +137,23 @@ pub fn parse_layout(
             }
         })
         .collect::<Vec<_>>();
+    let warnings = build_warnings(&drives, &volumes, &libraries);
+    DriveHealthReport {
+        drives,
+        volumes,
+        libraries,
+        warnings,
+        source: source.to_string(),
+    }
+}
+
+fn build_warnings(
+    drives: &[DriveInfo],
+    volumes: &[VolumeInfo],
+    libraries: &[LibraryDrive],
+) -> Vec<String> {
     let mut warnings = Vec::new();
-    for drive in &drives {
+    for drive in drives {
         if !drive.health.eq_ignore_ascii_case("healthy") || !drive.status.eq_ignore_ascii_case("OK")
         {
             warnings.push(format!(
@@ -170,7 +185,7 @@ pub fn parse_layout(
             }
         }
     }
-    for volume in &volumes {
+    for volume in volumes {
         if let (Some(size), Some(free)) = (volume.size_bytes, volume.free_bytes) {
             if let Some(pct) = free
                 .checked_mul(100)
@@ -202,13 +217,77 @@ pub fn parse_layout(
             lib.library, lib.root
         ));
     }
-    DriveHealthReport {
-        drives,
-        volumes,
-        libraries,
-        warnings,
-        source: source.to_string(),
+    warnings
+}
+
+fn smartctl_temp(json: &serde_json::Value) -> Option<i64> {
+    json.get("temperature")
+        .and_then(|t| t.get("current"))
+        .and_then(serde_json::Value::as_i64)
+        .or_else(|| {
+            json.get("nvme_smart_health_information_log")
+                .and_then(|n| n.get("temperature"))
+                .and_then(serde_json::Value::as_i64)
+        })
+}
+
+fn smartctl_hours(json: &serde_json::Value) -> Option<u64> {
+    json.get("power_on_time")
+        .and_then(|p| p.get("hours"))
+        .and_then(serde_json::Value::as_u64)
+}
+
+fn smartctl_wear(json: &serde_json::Value) -> Option<u64> {
+    json.get("nvme_smart_health_information_log")
+        .and_then(|n| n.get("percentage_used"))
+        .and_then(serde_json::Value::as_u64)
+        .or_else(|| {
+            json.get("ata_smart_attributes")
+                .and_then(|a| a.get("table"))
+                .and_then(serde_json::Value::as_array)
+                .and_then(|rows| {
+                    rows.iter().find_map(|row| {
+                        let name = row.get("name")?.as_str()?;
+                        if name.contains("Wear") || name.contains("Percent_Lifetime") {
+                            row.get("value")?.as_u64()
+                        } else {
+                            None
+                        }
+                    })
+                })
+        })
+}
+
+/// Fill unknown counters from smartctl when the storage API hid them (USB boxes).
+fn enrich_drive_smartctl(drive: &mut DriveInfo) -> bool {
+    let Ok(json) = magpiecraft_tools::smartctl_disk_json(&drive.id) else {
+        return false;
+    };
+    let mut touched = false;
+    if drive.temp_c.is_none() {
+        if let Some(temp) = smartctl_temp(&json) {
+            drive.temp_c = Some(temp);
+            touched = true;
+        }
     }
+    if drive.power_on_hours.is_none() {
+        if let Some(hours) = smartctl_hours(&json) {
+            drive.power_on_hours = Some(hours);
+            touched = true;
+        }
+    }
+    if drive.wear_percent.is_none() {
+        if let Some(wear) = smartctl_wear(&json) {
+            drive.wear_percent = Some(wear);
+            touched = true;
+        }
+    }
+    if touched {
+        drive.counters_known = drive.wear_percent.is_some()
+            || drive.temp_c.is_some()
+            || drive.power_on_hours.is_some();
+    }
+    touched
 }
 
 /// `E:\Media` to `E`. UNC paths and relative roots have no drive letter.
@@ -229,14 +308,30 @@ fn drive_letter(root: &str) -> Option<String> {
 pub fn drive_health(
     libraries: &[(String, String)],
 ) -> Result<DriveHealthReport, crate::HealthError> {
-    let source = if magpiecraft_tools::which("smartctl").is_some() {
-        "windows-storage-api (smartctl present, used in a later slice)"
-    } else {
-        "windows-storage-api (smartctl absent)"
-    };
+    let smartctl = magpiecraft_tools::which("smartctl").is_some();
     let layout = magpiecraft_tools::storage_layout()
         .map_err(|e| crate::HealthError::Manifest(format!("storage probe: {e}")))?;
-    Ok(parse_layout(&layout, libraries, source))
+    let mut report = parse_layout(
+        &layout,
+        libraries,
+        if smartctl {
+            "windows-storage-api+smartctl"
+        } else {
+            "windows-storage-api"
+        },
+    );
+    if smartctl {
+        let mut enriched = 0usize;
+        for drive in &mut report.drives {
+            if enrich_drive_smartctl(drive) {
+                enriched += 1;
+            }
+        }
+        if enriched > 0 {
+            report.warnings = build_warnings(&report.drives, &report.volumes, &report.libraries);
+        }
+    }
+    Ok(report)
 }
 
 #[cfg(test)]
@@ -301,6 +396,16 @@ mod tests {
         );
         assert!(report.libraries[0].drive.is_none());
         assert!(report.warnings.iter().any(|w| w.contains("Odd")));
+    }
+
+    #[test]
+    fn smartctl_json_parsers_read_temperature_and_hours() {
+        let json: serde_json::Value = serde_json::json!({
+            "temperature": { "current": 55 },
+            "power_on_time": { "hours": 4321 }
+        });
+        assert_eq!(smartctl_temp(&json), Some(55));
+        assert_eq!(smartctl_hours(&json), Some(4321));
     }
 
     #[test]

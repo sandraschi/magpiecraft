@@ -12,6 +12,7 @@
 //! quoting or escaping.
 
 pub mod smart;
+pub mod volume_snapshot;
 
 use serde::{Deserialize, Serialize};
 use std::io::Read;

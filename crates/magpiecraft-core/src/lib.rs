@@ -28,7 +28,8 @@ pub use config::{load_settings, save_settings, Paths, Settings, SkinId};
 pub use error::{MagpieError, MagpieResult};
 pub use model::{
     BrowseView, Crumb, DriveView, DupGroupView, DuplicatesView, FolderView, ItemKey, ItemView,
-    Library, LibraryStatsView, MediaKind, PageSetInfo, ProgressView, ScanItemReport,
+    Library, LibraryProblem, LibraryProblemsView, LibraryStatsView, MediaKind, PageSetInfo,
+    ProgressView, ScanItemReport,
     ScanReportView, SearchHit, SearchView, StatsView,
 };
 

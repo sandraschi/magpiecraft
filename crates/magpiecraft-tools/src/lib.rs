@@ -535,6 +535,21 @@ pub fn storage_layout() -> ToolResult<serde_json::Value> {
     serde_json::from_str(&stdout).map_err(|e| ToolError::Parse(e.to_string()))
 }
 
+/// Optional SMART dump for one Windows physical disk (`/dev/pd<id>`). Missing
+/// smartctl or an unreadable disk is an error so the caller can skip quietly.
+pub fn smartctl_disk_json(disk_id: &str) -> ToolResult<serde_json::Value> {
+    let id = disk_id.trim();
+    if id.is_empty() || !id.chars().all(|c| c.is_ascii_digit()) {
+        return Err(ToolError::Parse(format!("not a disk id: {disk_id:?}")));
+    }
+    let exe = which("smartctl").ok_or_else(|| {
+        ToolError::Missing("smartctl is not on PATH".to_string())
+    })?;
+    let device = format!("/dev/pd{id}");
+    let out = run_timeout(&exe, &["-a", "-j", &device], 20)?;
+    serde_json::from_str(&out).map_err(|e| ToolError::Parse(e.to_string()))
+}
+
 // ---------------------------------------------------------------- ffprobe
 #[derive(Debug, Clone, Default, Serialize, Deserialize)]
 pub struct StreamInfo {

@@ -80,6 +80,11 @@ impl Paths {
         self.home.join("manifests")
     }
 
+    /// Last recorded free bytes per drive letter for dashboard growth hints.
+    pub fn drive_snapshot_file(&self) -> PathBuf {
+        self.home.join("drive_snapshot.json")
+    }
+
     pub fn ensure(&self) -> MagpieResult<()> {
         for dir in [
             self.home.clone(),

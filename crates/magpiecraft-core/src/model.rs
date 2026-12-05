@@ -253,6 +253,25 @@ pub struct SearchView {
     pub hits: Vec<SearchHit>,
 }
 
+/// One catalogue row that needs attention: missing file or unreadable container.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct LibraryProblem {
+    pub key: String,
+    pub title: String,
+    pub library: String,
+    /// `missing` or `unopened`.
+    pub issue: String,
+    pub detail: String,
+}
+
+#[derive(Debug, Clone, Default, Serialize, Deserialize)]
+pub struct LibraryProblemsView {
+    pub missing_total: usize,
+    pub unopened_total: usize,
+    pub problems: Vec<LibraryProblem>,
+    pub truncated: bool,
+}
+
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct PageSetInfo {
     pub key: String,

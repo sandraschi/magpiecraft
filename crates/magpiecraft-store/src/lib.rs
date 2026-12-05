@@ -1386,6 +1386,118 @@ impl Store {
         Ok(usize::try_from(n).unwrap_or(usize::MAX))
     }
 
+    /// Item counts for every immediate child folder in one query (sidebar batch).
+    pub fn count_items_under_children(
+        &self,
+        library_id: i64,
+        parent: &str,
+    ) -> StoreResult<std::collections::HashMap<String, usize>> {
+        let sql = "SELECT d.rel,
+                          COUNT(i.id) AS n
+                   FROM dirs d
+                   LEFT JOIN items i ON i.library_id = d.library_id
+                     AND i.missing = 0
+                     AND (i.rel = d.rel OR i.rel LIKE REPLACE(REPLACE(d.rel, '\\', '\\\\'), '%', '\\%') || '/%' ESCAPE '\\')
+                   WHERE d.library_id = ?1 AND d.parent = ?2 AND d.volume = 0 AND d.rel <> ''
+                   GROUP BY d.rel";
+        let mut st = self.conn.prepare(sql).map_err(StoreError::sqlite)?;
+        let rows = st
+            .query_map(params![library_id, parent], |r| {
+                Ok((r.get::<_, String>(0)?, r.get::<_, i64>(1)?))
+            })
+            .map_err(StoreError::sqlite)?
+            .collect::<Result<Vec<_>, _>>()
+            .map_err(StoreError::sqlite)?;
+        let mut out = std::collections::HashMap::new();
+        for (rel, n) in rows {
+            out.insert(rel, usize::try_from(n).unwrap_or(usize::MAX));
+        }
+        Ok(out)
+    }
+
+    pub fn missing_items(&self, library_id: Option<i64>, limit: usize) -> StoreResult<Vec<ItemRow>> {
+        let limit = i64::try_from(limit.max(1)).unwrap_or(i64::MAX);
+        let map = Self::map_item;
+        if let Some(id) = library_id {
+            let sql = format!(
+                "{} WHERE i.missing = 1 AND i.library_id = ?1 ORDER BY i.updated_at DESC, i.rel LIMIT ?2",
+                Self::item_select()
+            );
+            let mut st = self.conn.prepare(&sql).map_err(StoreError::sqlite)?;
+            let rows = st
+                .query_map(params![id, limit], map)
+                .map_err(StoreError::sqlite)?
+                .collect::<Result<Vec<_>, _>>()
+                .map_err(StoreError::sqlite)?;
+            Ok(rows)
+        } else {
+            let sql = format!(
+                "{} WHERE i.missing = 1 ORDER BY i.updated_at DESC, i.rel LIMIT ?1",
+                Self::item_select()
+            );
+            let mut st = self.conn.prepare(&sql).map_err(StoreError::sqlite)?;
+            let rows = st
+                .query_map(params![limit], map)
+                .map_err(StoreError::sqlite)?
+                .collect::<Result<Vec<_>, _>>()
+                .map_err(StoreError::sqlite)?;
+            Ok(rows)
+        }
+    }
+
+    /// Comicish containers with no page count after scan (probe failed or not run yet).
+    pub fn unopened_containers(
+        &self,
+        library_id: Option<i64>,
+        limit: usize,
+    ) -> StoreResult<Vec<ItemRow>> {
+        let limit = i64::try_from(limit.max(1)).unwrap_or(i64::MAX);
+        let map = Self::map_item;
+        if let Some(id) = library_id {
+            let sql = format!(
+                "{} WHERE i.missing = 0 AND i.page_count IS NULL
+                 AND i.container IN ('zip', 'rar', 'pdf', 'image_folder')
+                 AND i.library_id = ?1 ORDER BY i.rel LIMIT ?2",
+                Self::item_select()
+            );
+            let mut st = self.conn.prepare(&sql).map_err(StoreError::sqlite)?;
+            let rows = st
+                .query_map(params![id, limit], map)
+                .map_err(StoreError::sqlite)?
+                .collect::<Result<Vec<_>, _>>()
+                .map_err(StoreError::sqlite)?;
+            Ok(rows)
+        } else {
+            let sql = format!(
+                "{} WHERE i.missing = 0 AND i.page_count IS NULL
+                 AND i.container IN ('zip', 'rar', 'pdf', 'image_folder')
+                 ORDER BY i.rel LIMIT ?1",
+                Self::item_select()
+            );
+            let mut st = self.conn.prepare(&sql).map_err(StoreError::sqlite)?;
+            let rows = st
+                .query_map(params![limit], map)
+                .map_err(StoreError::sqlite)?
+                .collect::<Result<Vec<_>, _>>()
+                .map_err(StoreError::sqlite)?;
+            Ok(rows)
+        }
+    }
+
+    pub fn count_unopened_containers(&self) -> StoreResult<usize> {
+        let n: i64 = self
+            .conn
+            .query_row(
+                "SELECT COUNT(*) FROM items
+                 WHERE missing = 0 AND page_count IS NULL
+                   AND container IN ('zip', 'rar', 'pdf', 'image_folder')",
+                [],
+                |r| r.get(0),
+            )
+            .map_err(StoreError::sqlite)?;
+        Ok(usize::try_from(n).unwrap_or(usize::MAX))
+    }
+
     pub fn item_count(&self) -> StoreResult<usize> {
         let n: i64 = self
             .conn
@@ -1716,5 +1828,21 @@ mod tests {
         );
         assert_eq!(s.count_items_under(1, "a").unwrap(), 1);
         assert_eq!(s.count_items_under(1, "three.cbz").unwrap(), 1);
+    }
+
+    #[test]
+    fn batch_child_counts_match_per_folder_queries() {
+        let mut s = store();
+        s.add_library("L", "D:/x", "comics", false, None).unwrap();
+        s.upsert_dir(1, "Series", "", "Series", false).unwrap();
+        s.upsert_dir(1, "Other", "", "Other", false).unwrap();
+        s.upsert_item(&item("Series/one.cbz", "one", 1)).unwrap();
+        s.upsert_item(&item("Series/two.cbz", "two", 2)).unwrap();
+        s.upsert_item(&item("Other/lone.cbz", "lone", 3)).unwrap();
+        let batch = s.count_items_under_children(1, "").unwrap();
+        assert_eq!(batch.get("Series").copied(), Some(2));
+        assert_eq!(batch.get("Other").copied(), Some(1));
+        assert_eq!(s.count_items_under(1, "Series").unwrap(), 2);
+        assert_eq!(s.count_items_under(1, "Other").unwrap(), 1);
     }
 }
