@@ -154,6 +154,11 @@ fn deleted_files_are_marked_missing_not_dropped() {
     let stats = c.stats().unwrap();
     assert_eq!(stats.items, 4);
     assert_eq!(stats.missing, 1);
+    let problems = c.library_problems(50).unwrap();
+    assert_eq!(problems.missing_total, 1);
+    assert_eq!(problems.problems.len(), 1);
+    assert_eq!(problems.problems[0].issue, "missing");
+    assert!(problems.problems[0].key.contains("Saga 055"));
     drop(c);
     std::fs::remove_dir_all(&home).unwrap();
     std::fs::remove_dir_all(&root).unwrap();

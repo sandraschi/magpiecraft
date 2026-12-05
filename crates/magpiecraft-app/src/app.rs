@@ -17,14 +17,18 @@ use crate::reader::{Action, ReaderView};
 use crate::skins::{BackdropStyle, CardDecorStyle, SkinId, SkinPalette};
 use crate::theme::{self, DashKpi};
 use magpiecraft_core::llm::{DiscoveredModel, LlmConfig, LlmProvider};
-use magpiecraft_core::{Catalog, MediaKind, Paths, Settings, StatsView};
+use magpiecraft_core::{
+    Catalog, LibraryProblemsView, MediaKind, Paths, Settings, StatsView,
+};
 use serde_json::{json, Value};
 use std::sync::{
     atomic::{AtomicBool, Ordering},
     mpsc::{channel, Receiver},
     Arc,
 };
-use std::time::Duration;
+use std::time::{Duration, Instant};
+
+const DRIVE_REPORT_STALE: Duration = Duration::from_secs(30 * 60);
 
 /// Messages from the scan worker: progress about every 25 files, then done.
 enum ScanMsg {
@@ -160,6 +164,11 @@ pub(crate) enum Act {
     ChatClear,
     ChatPrompt,
     CheckDrives,
+    FocusProblem {
+        key: String,
+        title: String,
+        subtitle: String,
+    },
     ScanDrives,
     ProposeAdd {
         name: String,
@@ -263,8 +272,12 @@ pub struct MagpieApp {
     chat: ChatDock,
     /// Last drive health report (live probe, never cached in the catalogue).
     drive_report: Option<Value>,
+    drive_report_at: Option<Instant>,
+    drive_growth_notes: Vec<String>,
     drive_busy: bool,
     drive_rx: Option<Receiver<Value>>,
+    /// Cached missing/unopened rows for the dashboard hygiene card.
+    library_problems: LibraryProblemsView,
     /// First-run onboarding probe (disks plus media apps).
     onboard: OnboardState,
 }
@@ -400,8 +413,11 @@ impl MagpieApp {
             llm_key_input: String::new(),
             chat: ChatDock::new(),
             drive_report: None,
+            drive_report_at: None,
+            drive_growth_notes: Vec::new(),
             drive_busy: false,
             drive_rx: None,
+            library_problems: LibraryProblemsView::default(),
             onboard: OnboardState::new(),
             catalog,
         };
@@ -486,6 +502,7 @@ impl MagpieApp {
             self.status = e;
         }
         self.stats = self.catalog.stats().ok();
+        self.library_problems = self.catalog.library_problems(200).unwrap_or_default();
         self.libraries = self.catalog.libraries().unwrap_or_default();
         self.tree_ui.kids.clear();
         self.tree_ui.errors.clear();
@@ -1122,12 +1139,59 @@ impl MagpieApp {
         self.refresh();
     }
 
+    fn drive_report_stale(&self) -> bool {
+        match self.drive_report_at {
+            None => true,
+            Some(at) => at.elapsed() >= DRIVE_REPORT_STALE,
+        }
+    }
+
+    fn ensure_drive_data_fresh(&mut self) {
+        if self.drive_busy {
+            return;
+        }
+        if self.drive_report.is_none() || self.drive_report_stale() {
+            self.start_drive_check();
+        }
+    }
+
+    fn json_vol_size_free(value: &Value) -> (Option<u64>, Option<u64>) {
+        let size = value
+            .get("size_bytes")
+            .and_then(Value::as_u64)
+            .or_else(|| value.get("size").and_then(Value::as_u64));
+        let free = value
+            .get("free_bytes")
+            .and_then(Value::as_u64)
+            .or_else(|| value.get("free").and_then(Value::as_u64));
+        (size, free)
+    }
+
+    fn on_drive_report(&mut self, report: Value) {
+        if report.get("ok").and_then(Value::as_bool) != Some(false) {
+            if let Some(volumes) = report
+                .get("volumes")
+                .and_then(|v| serde_json::from_value::<Vec<magpiecraft_health::smart::VolumeInfo>>(v.clone()).ok())
+            {
+                let snap_path = self.catalog.paths().drive_snapshot_file();
+                let prev = magpiecraft_health::volume_snapshot::load(&snap_path);
+                self.drive_growth_notes =
+                    magpiecraft_health::volume_snapshot::growth_notes(&volumes, &prev);
+                let mut next = prev;
+                magpiecraft_health::volume_snapshot::refresh(&mut next, &volumes);
+                let _ = magpiecraft_health::volume_snapshot::save(&snap_path, &next);
+            }
+        }
+        self.drive_report = Some(report);
+        self.drive_report_at = Some(Instant::now());
+    }
+
     fn poll_drives(&mut self, ctx: &egui::Context) {
         let mut busy = false;
         if let Some(rx) = &self.drive_rx {
             match rx.try_recv() {
                 Ok(report) => {
-                    self.drive_report = Some(report);
+                    self.on_drive_report(report);
                     self.drive_busy = false;
                     self.drive_rx = None;
                 }
@@ -1299,6 +1363,34 @@ impl MagpieApp {
                     self.chat.show_prompt = !self.chat.show_prompt;
                 }
                 Act::CheckDrives => self.start_drive_check(),
+                Act::FocusProblem {
+                    key,
+                    title,
+                    subtitle,
+                } => {
+                    let open = self
+                        .catalog
+                        .item(&key)
+                        .map(|item| {
+                            if item.kind.is_comicish() {
+                                library::SelOpen::Read
+                            } else {
+                                library::SelOpen::Launch
+                            }
+                        })
+                        .unwrap_or(library::SelOpen::Read);
+                    self.selection = Some(Selection {
+                        open,
+                        key,
+                        title,
+                        subtitle,
+                        library: None,
+                    });
+                    self.right_open = true;
+                    self.right_tab = RightTab::Inspector;
+                    self.inspect_key = None;
+                    self.refresh_inspector();
+                }
                 Act::ScanDrives => self.start_propose(),
                 Act::ProposeAdd { name, root, kind } => self.confirm_proposal(name, root, kind),
                 Act::ProposeAddAll => self.confirm_all_proposals(),
@@ -3071,8 +3163,198 @@ impl MagpieApp {
         "item".to_string()
     }
 
+    fn paint_drive_health_card(
+        &self,
+        ui: &mut egui::Ui,
+        palette: &SkinPalette,
+        actions: &mut Vec<Act>,
+        title: &str,
+        subtitle: Option<&str>,
+    ) {
+        ui.horizontal(|ui| {
+            ui.label(egui::RichText::new(title).size(16.0).strong());
+            if ui
+                .small_button(if self.drive_busy {
+                    "Checking..."
+                } else {
+                    "Check drives"
+                })
+                .clicked()
+            {
+                actions.push(Act::CheckDrives);
+            }
+        });
+        if let Some(text) = subtitle {
+            ui.label(
+                egui::RichText::new(text)
+                    .size(12.0)
+                    .color(theme::dim_text(ui)),
+            );
+        }
+        let Some(report) = self.drive_report.clone() else {
+            ui.label(
+                egui::RichText::new(
+                    "Live probe: physical disk health, free space, and library mapping.",
+                )
+                .color(theme::dim_text(ui)),
+            );
+            if self.drive_busy {
+                ui.spinner();
+                ui.label("Checking drives...");
+            }
+            return;
+        };
+        if report.get("ok").and_then(Value::as_bool) == Some(false) {
+            ui.label(
+                egui::RichText::new(format!(
+                    "Drive check failed: {}",
+                    report
+                        .get("error")
+                        .and_then(Value::as_str)
+                        .unwrap_or("unknown")
+                ))
+                .color(palette.accent),
+            );
+            return;
+        }
+        if let Some(source) = report.get("source").and_then(Value::as_str) {
+            ui.label(
+                egui::RichText::new(format!("Source: {source}"))
+                    .size(11.0)
+                    .color(theme::dim_text(ui)),
+            );
+        }
+        let drives = report
+            .get("drives")
+            .and_then(Value::as_array)
+            .cloned()
+            .unwrap_or_default();
+        let volumes = report
+            .get("volumes")
+            .and_then(Value::as_array)
+            .cloned()
+            .unwrap_or_default();
+        let gb = 1024.0 * 1024.0 * 1024.0;
+        for drive in &drives {
+            let name = drive.get("name").and_then(Value::as_str).unwrap_or("?");
+            let health = drive
+                .get("health")
+                .and_then(Value::as_str)
+                .unwrap_or("?");
+            let id = drive.get("id").and_then(|v| {
+                v.as_str()
+                    .map(str::to_string)
+                    .or_else(|| v.as_u64().map(|n| n.to_string()))
+            });
+            let counters = drive
+                .get("counters_known")
+                .and_then(Value::as_bool)
+                .unwrap_or(false);
+            let detail = if counters {
+                format!(
+                    " wear {}%  temp {}C  hours {}",
+                    drive
+                        .get("wear_percent")
+                        .and_then(Value::as_u64)
+                        .map(|w| w.to_string())
+                        .unwrap_or_else(|| "?".to_string()),
+                    drive
+                        .get("temp_c")
+                        .and_then(Value::as_i64)
+                        .map(|t| t.to_string())
+                        .unwrap_or_else(|| "?".to_string()),
+                    drive
+                        .get("power_on_hours")
+                        .and_then(Value::as_u64)
+                        .map(|h| h.to_string())
+                        .unwrap_or_else(|| "?".to_string())
+                )
+            } else {
+                " counters unknown".to_string()
+            };
+            let line = format!("{name}  {health}{detail}");
+            ui.label(if health.eq_ignore_ascii_case("healthy") {
+                egui::RichText::new(line)
+            } else {
+                egui::RichText::new(format!("! {line}"))
+                    .strong()
+                    .color(palette.accent)
+            });
+            for vol in volumes.iter().filter(|v| {
+                id.as_ref().is_some_and(|d| {
+                    v.get("disk").and_then(|x| {
+                        x.as_str()
+                            .map(str::to_string)
+                            .or_else(|| x.as_u64().map(|n| n.to_string()))
+                    }) == Some(d.clone())
+                })
+            }) {
+                let label = vol
+                    .get("label")
+                    .and_then(Value::as_str)
+                    .filter(|s| !s.is_empty())
+                    .map(str::to_string)
+                    .or_else(|| {
+                        vol.get("letter")
+                            .and_then(Value::as_str)
+                            .map(|l| format!("drive {l}"))
+                    })
+                    .unwrap_or_else(|| "volume".to_string());
+                let (size, free) = Self::json_vol_size_free(vol);
+                if let (Some(size), Some(free)) = (size, free) {
+                    if size > 0 {
+                        let used = 1.0 - free as f32 / size as f32;
+                        ui.horizontal(|ui| {
+                            ui.label(format!(
+                                "{}  {:.1} GB free of {:.1} GB",
+                                label,
+                                free as f32 / gb,
+                                size as f32 / gb
+                            ));
+                            ui.add(
+                                egui::ProgressBar::new(used.clamp(0.0, 1.0)).desired_width(140.0),
+                            );
+                        });
+                    }
+                } else {
+                    ui.label(label);
+                }
+            }
+        }
+        for note in &self.drive_growth_notes {
+            ui.label(
+                egui::RichText::new(format!("! {note}"))
+                    .size(12.0)
+                    .color(palette.accent),
+            );
+        }
+        if let Some(warnings) = report.get("warnings").and_then(Value::as_array) {
+            if warnings.is_empty() && self.drive_growth_notes.is_empty() {
+                ui.label("No drive warnings.");
+            }
+            for w in warnings.iter().filter_map(Value::as_str) {
+                ui.label(egui::RichText::new(format!("! {w}")).color(palette.accent));
+            }
+        }
+        if let Some(libraries) = report.get("libraries").and_then(Value::as_array) {
+            for lib in libraries.iter().take(6) {
+                let name = lib.get("library").and_then(Value::as_str).unwrap_or("?");
+                let drive = lib
+                    .get("drive")
+                    .and_then(Value::as_str)
+                    .unwrap_or("unmapped");
+                ui.label(
+                    egui::RichText::new(format!("{name} -> {drive}"))
+                        .size(11.0)
+                        .color(theme::dim_text(ui)),
+                );
+            }
+        }
+    }
+
     /// Global overview: hero numbers, drives, the curation pipeline and warnings.
     fn dashboard_page(&mut self, ui: &mut egui::Ui, palette: &SkinPalette, actions: &mut Vec<Act>) {
+        self.ensure_drive_data_fresh();
         let stats = self.stats.clone().unwrap_or_default();
         let loc = self.locale();
         let decor = self.decor();
@@ -3164,114 +3446,103 @@ impl MagpieApp {
             ui.add_space(8.0);
         }
 
-        theme::card(ui, palette, None, &self.decor(), |ui| {
-            ui.horizontal(|ui| {
-                ui.label(egui::RichText::new("Drives").size(16.0).strong());
-                if ui.small_button("Check drives").clicked() {
-                    actions.push(Act::CheckDrives);
-                }
-            });
-            if let Some(report) = self.drive_report.clone() {
-                let warnings = report
-                    .get("warnings")
-                    .and_then(serde_json::Value::as_array)
-                    .cloned()
-                    .unwrap_or_default();
-                let drives = report
-                    .get("drives")
-                    .and_then(serde_json::Value::as_array)
-                    .cloned()
-                    .unwrap_or_default();
-                let volumes = report
-                    .get("volumes")
-                    .and_then(serde_json::Value::as_array)
-                    .cloned()
-                    .unwrap_or_default();
-                for drive in &drives {
-                    let name = drive
-                        .get("name")
-                        .and_then(serde_json::Value::as_str)
-                        .unwrap_or("?");
-                    let health = drive
-                        .get("health")
-                        .and_then(serde_json::Value::as_str)
-                        .unwrap_or("?");
-                    let id = drive.get("id").and_then(|v| {
-                        v.as_str()
-                            .map(str::to_string)
-                            .or_else(|| v.as_u64().map(|n| n.to_string()))
-                    });
-                    let mut line = format!("{name}  {health}");
-                    if !health.eq_ignore_ascii_case("healthy") {
-                        line = format!("! {line}");
+        let alert_count = self
+            .drive_report
+            .as_ref()
+            .and_then(|r| r.get("warnings"))
+            .and_then(Value::as_array)
+            .map(|a| a.len())
+            .unwrap_or(0)
+            + self.drive_growth_notes.len();
+        let problems = &self.library_problems;
+        let problem_total = problems.missing_total + problems.unopened_total;
+        if problem_total > 0 {
+            theme::card(ui, palette, Some(palette.accent), &decor, |ui| {
+                ui.horizontal(|ui| {
+                    ui.label(
+                        egui::RichText::new(format!(
+                            "Library hygiene ({} missing, {} unopened)",
+                            problems.missing_total, problems.unopened_total
+                        ))
+                        .strong()
+                        .color(palette.accent),
+                    );
+                    if ui.small_button("Open Organise").clicked() {
+                        actions.push(Act::GoOrganise);
                     }
-                    ui.label(if health.eq_ignore_ascii_case("healthy") {
-                        egui::RichText::new(line)
-                    } else {
-                        egui::RichText::new(line).strong().color(palette.accent)
-                    });
-                    for vol in volumes.iter().filter(|v| {
-                        id.as_ref().is_some_and(|d| {
-                            v.get("disk").and_then(|x| {
-                                x.as_str()
-                                    .map(str::to_string)
-                                    .or_else(|| x.as_u64().map(|n| n.to_string()))
-                            }) == Some(d.clone())
-                        })
-                    }) {
-                        let label = vol
-                            .get("label")
-                            .and_then(serde_json::Value::as_str)
-                            .filter(|s| !s.is_empty())
-                            .map(str::to_string)
-                            .or_else(|| {
-                                vol.get("letter")
-                                    .and_then(serde_json::Value::as_str)
-                                    .map(|l| format!("drive {l}"))
-                            })
-                            .unwrap_or_else(|| "volume".to_string());
-                        let size = vol.get("size").and_then(serde_json::Value::as_u64);
-                        let free = vol.get("free").and_then(serde_json::Value::as_u64);
-                        if let (Some(size), Some(free)) = (size, free) {
-                            if size > 0 {
-                                let used = 1.0 - free as f32 / size as f32;
-                                let gb = 1024.0 * 1024.0 * 1024.0;
-                                ui.horizontal(|ui| {
-                                    ui.label(format!(
-                                        "{}  {:.1} GB free of {:.1} GB",
-                                        label,
-                                        free as f32 / gb,
-                                        size as f32 / gb
-                                    ));
-                                    ui.add(
-                                        egui::ProgressBar::new(used.clamp(0.0, 1.0))
-                                            .desired_width(120.0),
-                                    );
+                });
+                ui.label(
+                    egui::RichText::new("Click a row for the inspector. Run Scan after fixing paths.")
+                        .size(12.0)
+                        .color(theme::dim_text(ui)),
+                );
+                egui::ScrollArea::vertical()
+                    .max_height(160.0)
+                    .auto_shrink([false, false])
+                    .show(ui, |ui| {
+                        for p in problems.problems.iter().take(40) {
+                            let label = format!(
+                                "[{}] {} - {} ({})",
+                                p.issue, p.title, p.library, p.detail
+                            );
+                            if ui
+                                .selectable_label(false, egui::RichText::new(label).small())
+                                .clicked()
+                            {
+                                actions.push(Act::FocusProblem {
+                                    key: p.key.clone(),
+                                    title: p.title.clone(),
+                                    subtitle: p.detail.clone(),
                                 });
                             }
-                        } else {
-                            ui.label(label);
                         }
-                    }
+                        if problems.truncated {
+                            ui.label(
+                                egui::RichText::new("(list truncated; use library.problems via MCP)")
+                                    .size(11.0)
+                                    .color(theme::dim_text(ui)),
+                            );
+                        }
+                    });
+            });
+            ui.add_space(8.0);
+        }
+
+        if alert_count > 0 {
+            theme::card(ui, palette, Some(palette.accent), &decor, |ui| {
+                ui.label(
+                    egui::RichText::new(format!("Drive alerts ({alert_count})"))
+                        .strong()
+                        .color(palette.accent),
+                );
+                for note in &self.drive_growth_notes {
+                    ui.label(egui::RichText::new(format!("! {note}")).color(palette.accent));
                 }
-                if warnings.is_empty() {
-                    ui.label("No drive warnings.");
-                } else {
-                    for w in warnings.iter().filter_map(serde_json::Value::as_str) {
+                if let Some(warnings) = self
+                    .drive_report
+                    .as_ref()
+                    .and_then(|r| r.get("warnings"))
+                    .and_then(Value::as_array)
+                {
+                    for w in warnings.iter().filter_map(Value::as_str) {
                         ui.label(egui::RichText::new(format!("! {w}")).color(palette.accent));
                     }
                 }
-            } else {
-                ui.label(
-                    egui::RichText::new(
-                        "No live drive data yet. The check reads SMART counters and free space.",
-                    )
-                    .color(theme::dim_text(ui)),
-                );
-                if self.drive_busy {
-                    ui.label("Checking drives...");
-                }
-            }
+            });
+            ui.add_space(8.0);
+        }
+
+        theme::card(ui, palette, None, &self.decor(), |ui| {
+            self.paint_drive_health_card(
+                ui,
+                palette,
+                actions,
+                "Drives",
+                Some(
+                    "Refreshes automatically on the dashboard every 30 minutes. \
+                     USB disks may hide counters until smartctl fills them in.",
+                ),
+            );
         });
         ui.add_space(8.0);
 
@@ -3377,6 +3648,31 @@ impl MagpieApp {
                     human_bytes(drive.bytes),
                     drive.libraries.join(", ")
                 ));
+                if let Some(volumes) = self
+                    .drive_report
+                    .as_ref()
+                    .and_then(|r| r.get("volumes"))
+                    .and_then(Value::as_array)
+                {
+                    for vol in volumes.iter().filter(|v| {
+                        v.get("letter")
+                            .and_then(Value::as_str)
+                            .is_some_and(|l| l.eq_ignore_ascii_case(&drive.volume))
+                    }) {
+                        let (size, free) = Self::json_vol_size_free(vol);
+                        if let (Some(size), Some(free)) = (size, free) {
+                            if size > 0 {
+                                let gb = 1024.0 * 1024.0 * 1024.0;
+                                ui.label(format!(
+                                    "{:.1} GB free of {:.1} GB ({:.0}% used)",
+                                    free as f32 / gb,
+                                    size as f32 / gb,
+                                    (1.0 - free as f32 / size as f32) * 100.0
+                                ));
+                            }
+                        }
+                    }
+                }
             });
             ui.add_space(4.0);
         }
@@ -3408,100 +3704,18 @@ impl MagpieApp {
     /// SMART and space report for the disks behind the libraries. The probe
     /// runs on a worker thread; this card shows the last report.
     fn drives_card(&mut self, ui: &mut egui::Ui, palette: &SkinPalette, actions: &mut Vec<Act>) {
+        self.ensure_drive_data_fresh();
         theme::card(ui, palette, None, &self.decor(), |ui| {
-            ui.horizontal(|ui| {
-                ui.label(egui::RichText::new("Drive health").strong());
-                if ui
-                    .small_button(if self.drive_busy {
-                        "Checking..."
-                    } else {
-                        "Check drives now"
-                    })
-                    .clicked()
-                {
-                    actions.push(Act::CheckDrives);
-                }
-            });
-            ui.label(
-                egui::RichText::new(
-                    "Windows Storage API; USB enclosures report no counters, shown as unknown. \
-                     smartctl is used when present.",
-                )
-                .size(12.0)
-                .color(theme::dim_text(ui)),
+            self.paint_drive_health_card(
+                ui,
+                palette,
+                actions,
+                "Drive health",
+                Some(
+                    "Windows Storage API plus smartctl when installed. \
+                     USB enclosures often need smartctl for counters.",
+                ),
             );
-            let Some(report) = self.drive_report.clone() else {
-                if !self.drive_busy {
-                    ui.label("No check yet. The probe takes a few seconds.");
-                }
-                return;
-            };
-            if report.get("ok").and_then(Value::as_bool) == Some(false) {
-                ui.label(
-                    egui::RichText::new(format!(
-                        "drive check failed: {}",
-                        report
-                            .get("error")
-                            .and_then(Value::as_str)
-                            .unwrap_or("unknown")
-                    ))
-                    .color(palette.accent),
-                );
-                return;
-            }
-            if let Some(drives) = report.get("drives").and_then(Value::as_array) {
-                for d in drives {
-                    let name = d.get("name").and_then(Value::as_str).unwrap_or("?");
-                    let health = d.get("health").and_then(Value::as_str).unwrap_or("?");
-                    let detail = if d.get("counters_known").and_then(Value::as_bool) == Some(true) {
-                        format!(
-                            " wear {}% temp {}C hours {}",
-                            d.get("wear_percent")
-                                .and_then(Value::as_u64)
-                                .map(|w| w.to_string())
-                                .unwrap_or("?".to_string()),
-                            d.get("temp_c")
-                                .and_then(Value::as_i64)
-                                .map(|t| t.to_string())
-                                .unwrap_or("?".to_string()),
-                            d.get("power_on_hours")
-                                .and_then(Value::as_u64)
-                                .map(|h| h.to_string())
-                                .unwrap_or("?".to_string())
-                        )
-                    } else {
-                        " counters unknown".to_string()
-                    };
-                    let line = format!("{name}: {health}{detail}");
-                    if health.eq_ignore_ascii_case("healthy") {
-                        ui.label(&line);
-                    } else {
-                        ui.label(egui::RichText::new(&line).color(palette.accent));
-                    }
-                }
-            }
-            if let Some(warnings) = report.get("warnings").and_then(Value::as_array) {
-                if warnings.is_empty() {
-                    ui.label("No warnings.");
-                }
-                for w in warnings.iter().filter_map(Value::as_str) {
-                    ui.label(egui::RichText::new(format!("! {w}")).color(palette.accent));
-                }
-            }
-            if let Some(libraries) = report.get("libraries").and_then(Value::as_array) {
-                for lib in libraries {
-                    let name = lib.get("library").and_then(Value::as_str).unwrap_or("?");
-                    let drive = lib
-                        .get("drive")
-                        .and_then(Value::as_str)
-                        .unwrap_or("outside known drives");
-                    ui.label(
-                        egui::RichText::new(format!("{name} -> {drive}"))
-                            .size(12.0)
-                            .color(theme::dim_text(ui)),
-                    );
-                }
-            }
         });
     }
 
@@ -3575,7 +3789,7 @@ impl MagpieApp {
                 "Playback handoff: films, tracks, books and photos launch in VLC, mpv or the system handler with resume positions. No decoder lives here.",
                 "Organise: film and TV naming presets, rename plans with diff, journal and undo, quarantine instead of delete, review queue.",
                 "Verify: BLAKE3 manifests, duplicate and near-duplicate grouping, verification schedule, backup status and verified copies.",
-                "Drives: physical disks behind the libraries with health warnings (Stats page).",
+                "Drives: dashboard auto-checks disks, free space, and growth; Stats shows the same report.",
                 "Drive scan: one proposed library per level-2 folder (Settings).",
                 "Subtitles: list, shift, convert, extract and locally generate (whisperx/whisper) sidecar files next to your films.",
                 "Convert plans: FFmpeg presets turned into reviewable plans, applied through the same journal as renames.",
@@ -3680,7 +3894,7 @@ impl MagpieApp {
             palette,
             "Planned extensions",
             &[
-                "SMART drive health: read the disks your libraries sit on and warn before they fail.",
+                "SMART drive health: dashboard auto-checks disks, free space, and growth since the last snapshot.",
                 "Local subtitle generation with a Rust engine, no cloud service.",
                 "Undecided: an OPDS listener for e-readers. It would be the only network port in the product, so it stays undecided until the rest is solid.",
             ],

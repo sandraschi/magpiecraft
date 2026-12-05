@@ -624,6 +624,27 @@ pub fn print(command: &str, value: &Value) {
                 }
             }
         }
+        "library.problems" => {
+            println!(
+                "{} missing on disk, {} unopened containers",
+                n(value, "missing_total"),
+                n(value, "unopened_total")
+            );
+            if let Some(list) = value.get("problems").and_then(Value::as_array) {
+                for p in list {
+                    println!(
+                        "[{}] {} - {} ({})",
+                        s(p, "issue"),
+                        s(p, "title"),
+                        s(p, "library"),
+                        s(p, "detail")
+                    );
+                }
+            }
+            if value.get("truncated").and_then(Value::as_bool) == Some(true) {
+                println!("(list truncated; raise limit)");
+            }
+        }
         "stats" => {
             println!(
                 "{} libraries, {} items, {} pages, {}",

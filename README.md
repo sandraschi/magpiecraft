@@ -112,7 +112,7 @@ Status is `Implemented`, `Partial` or `Planned`. Nothing is implied by omission.
 | ffmpeg presets: remux, MP4 compat, loudness, strip metadata | Implemented | Planned per item with `plan-convert`, encoded on apply, output verified, undo deletes it |
 | Drive health (SMART) | Planned | Needs a Windows API pass |
 | FTS5 search | Implemented | Prefix tokens, diacritics folded, substring fallback |
-| Offline drive catalogue | Partial | Per-volume item counts and online state; free space and growth need a Tier 3 pass |
+| Offline drive catalogue | Partial | Per-volume item counts and online state; dashboard probes free space and growth between checks |
 | Technical inspection (ffprobe) | Implemented | Video and audio files; ffprobe is optional |
 | Broken-file detection | Partial | A corrupt archive reports an unreadable page list; decode checks are Tier 3 |
 | Statistics and reports | Partial | Sizes, pages, kinds, drives; decades, languages and gaps are Tier 3+ |
@@ -165,7 +165,7 @@ Status is `Implemented`, `Partial` or `Planned`. Nothing is implied by omission.
 | CLI with `--json` | Implemented |
 | MCP stdio server with tool calls, skill resources, and a redacted LLM surface | Implemented |
 | OPDS server, static site export | Planned (Tier 2/3) |
-| Versioned release exes on GitHub (`magpiecraft-0.9.1.exe`, `magpiecraft-mcp-0.9.1.exe`) | Implemented |
+| Versioned release exes on GitHub (`magpiecraft-0.10.1.exe`, `magpiecraft-mcp-0.10.1.exe`) | Implemented |
 | Installer, .mcpb bundle | Planned (release tier) |
 
 ## Download

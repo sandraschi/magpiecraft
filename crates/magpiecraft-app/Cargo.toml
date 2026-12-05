@@ -15,6 +15,7 @@ path = "src/main.rs"
 
 [dependencies]
 magpiecraft-core = { path = "../magpiecraft-core" }
+magpiecraft-health = { path = "../magpiecraft-health" }
 magpiecraft-tools = { path = "../magpiecraft-tools" }
 rodio.workspace = true
 serde.workspace = true

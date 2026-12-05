@@ -2,6 +2,24 @@
 
 All notable changes to MagpieCraft. Newest first. Dates are the day the work landed.
 
+## 0.10.1 - 2026-12-05 (drive health, library hygiene, sidebar counts)
+
+Added:
+
+- **Dashboard drive probe:** refreshes automatically when you open the dashboard (and every 30
+  minutes while the app runs); Stats reuses the same report.
+- **Free-space bars fixed:** volume rows use the correct `size_bytes` / `free_bytes` fields from the
+  health report (progress bars and GB lines work again).
+- **Growth hints:** `drive_snapshot.json` in the app data folder records free space per letter;
+  the dashboard warns when a volume shrinks by 0.5 GB or more since the last check.
+- **smartctl enrichment:** when `smartctl` is on PATH, unknown USB/NVMe counters are filled from
+  `smartctl -a -j /dev/pdN` and warnings are recomputed.
+- **Library hygiene:** `library_problems` lists missing files and containers that did not open during
+  scan; dashboard card with click-through to the inspector; MCP `media_catalog` operation
+  `library_problems`.
+- **Sidebar folder counts:** batch SQL for immediate child folders (`count_items_under_children`) so
+  huge trees show `N items` without N separate queries.
+
 ## 0.9.1 - 2026-12-05 (left library tree)
 
 Added:

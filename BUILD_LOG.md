@@ -2,6 +2,13 @@
 
 Launch-and-capture proof for shipped executables (Class C release standard).
 
+## v0.10.1 (2026-12-05)
+
+**Tree:** dashboard drive health (snapshot, smartctl), library hygiene, sidebar batch folder counts.
+
+**Gates:** `cargo test --workspace` green; `cargo build --release -p magpiecraft-app -p magpiecraft-mcp`;
+`magpiecraft.exe --smoke` exit 0.
+
 ## v0.9.1 (2026-12-05)
 
 **Tree:** left sidebar resize, truncated labels, parent-prefix scrub, async `browse_sidebar` loads.

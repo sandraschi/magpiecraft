@@ -41,7 +41,7 @@ pub fn tools() -> Value {
              Scanning is read-only on the collection. Nothing is ever downloaded.",
             json!({
                 "operation": ops(&[
-                    "status", "libraries", "browse", "stats", "scan", "series", "continue",
+                    "status", "libraries", "browse", "stats", "library_problems", "scan", "series", "continue",
                     "library_add", "library_remove", "settings", "settings_set", "sources", "tools"
                 ]),
                 "key": { "type": "string", "description": "Folder key for browse, e.g. lib:1|Manga" },
@@ -55,7 +55,7 @@ pub fn tools() -> Value {
                 "mature": { "type": "boolean", "description": "library_add: flag the library as mature (hidden by default)" },
                 "rtl": { "type": ["boolean", "null"], "description": "library_add: force reading direction" },
                 "confirm": { "type": "boolean", "description": "library_remove: must be true, removes index rows only" },
-                "limit": { "type": "integer", "description": "continue: how many entries (default 12)" },
+                "limit": { "type": "integer", "description": "continue: how many entries (default 12); library_problems: max rows (default 200)" },
                 "mature_visible": { "type": "boolean", "description": "settings_set: show mature libraries" },
                 "imgdir_min_pages": { "type": "integer", "description": "settings_set: images needed for a page folder to be a volume" },
                 "theme": { "type": "string", "description": "settings_set: legacy, maps dark/light to the default skin of that mode" },
@@ -346,6 +346,9 @@ pub fn to_command(name: &str, args: &Value) -> Result<Command, String> {
                 key: opt_str(args, "key"),
             },
             "stats" => Command::Stats,
+            "library_problems" | "library.problems" => Command::LibraryProblems {
+                limit: opt_usize(args, "limit").unwrap_or(200),
+            },
             "scan" => Command::Scan {
                 library: opt_str(args, "library"),
                 full: opt_bool(args, "full").unwrap_or(false),
