@@ -189,7 +189,10 @@ pub struct MagpieApp {
     selection: Option<Selection>,
     /// Hideable library tree on the left, with its filter/page/sort state.
     left_open: bool,
+    left_width: f32,
     tree_ui: crate::tree::TreeUi,
+    tree_browse_tx: Option<std::sync::mpsc::Sender<(String, Result<magpiecraft_core::BrowseView, String>)>>,
+    tree_browse_rx: Option<Receiver<(String, Result<magpiecraft_core::BrowseView, String>)>>,
     /// Libraries list for the tree, refreshed with everything else.
     libraries: Vec<magpiecraft_core::Library>,
     /// Right rail visibility and tab. The rail shows chat or the inspector.
@@ -320,6 +323,7 @@ impl MagpieApp {
         let zoom = settings.zoom.clamp(0.6, 2.5);
         let volume = settings.volume;
         let left_open = settings.left_open;
+        let left_width = settings.left_width;
         let right_open = settings.right_open;
         let right_tab = if settings.right_tab.trim().eq_ignore_ascii_case("inspector") {
             RightTab::Inspector
@@ -341,7 +345,10 @@ impl MagpieApp {
             browse_key: start_key.clone(),
             selection: None,
             left_open,
+            left_width,
             tree_ui: crate::tree::TreeUi::default(),
+            tree_browse_tx: None,
+            tree_browse_rx: None,
             libraries: Vec::new(),
             right_open,
             right_tab,
@@ -482,6 +489,7 @@ impl MagpieApp {
         self.libraries = self.catalog.libraries().unwrap_or_default();
         self.tree_ui.kids.clear();
         self.tree_ui.errors.clear();
+        self.tree_ui.browse_pending.clear();
     }
 
     fn open_reader(&mut self, key: String) {
@@ -1435,6 +1443,7 @@ impl MagpieApp {
 
     fn persist_shell(&mut self) {
         self.settings.left_open = self.left_open;
+        self.settings.left_width = self.left_width.clamp(160.0, 520.0);
         self.settings.right_open = self.right_open;
         self.settings.right_tab = if self.right_tab == RightTab::Inspector {
             "inspector".to_string()
@@ -3892,6 +3901,71 @@ impl MagpieApp {
         }
     }
 
+    fn ensure_tree_browse_channel(
+        &mut self,
+    ) -> std::sync::mpsc::Sender<(String, Result<magpiecraft_core::BrowseView, String>)> {
+        if self.tree_browse_tx.is_none() {
+            let (tx, rx) = channel();
+            self.tree_browse_tx = Some(tx.clone());
+            self.tree_browse_rx = Some(rx);
+        }
+        self.tree_browse_tx.as_ref().expect("tree browse channel").clone()
+    }
+
+    fn drain_tree_browse_queue(&mut self) {
+        let keys: Vec<String> = self.tree_ui.browse_queue.drain(..).collect();
+        if keys.is_empty() {
+            return;
+        }
+        let tx = self.ensure_tree_browse_channel();
+        for key in keys {
+            let paths = self.catalog.paths().clone();
+            let tx = tx.clone();
+            std::thread::spawn(move || {
+                let result = match magpiecraft_core::Catalog::open(paths) {
+                    Ok(catalog) => catalog
+                        .browse_sidebar(Some(&key))
+                        .map_err(|e| e.to_string()),
+                    Err(e) => Err(e.to_string()),
+                };
+                let _ = tx.send((key, result));
+            });
+        }
+    }
+
+    fn poll_tree_browse(&mut self, ctx: &egui::Context) {
+        let mut touched = false;
+        if let Some(rx) = self.tree_browse_rx.as_ref() {
+            loop {
+                match rx.try_recv() {
+                    Ok((key, Ok(view))) => {
+                        self.tree_ui.errors.remove(&key);
+                        self.tree_ui.kids.insert(key.clone(), view);
+                        self.tree_ui.browse_pending.remove(&key);
+                        touched = true;
+                    }
+                    Ok((key, Err(err))) => {
+                        self.tree_ui.errors.insert(key.clone(), err);
+                        self.tree_ui.kids.insert(key.clone(), empty_browse());
+                        self.tree_ui.browse_pending.remove(&key);
+                        touched = true;
+                    }
+                    Err(std::sync::mpsc::TryRecvError::Empty) => break,
+                    Err(std::sync::mpsc::TryRecvError::Disconnected) => {
+                        self.tree_browse_rx = None;
+                        self.tree_browse_tx = None;
+                        break;
+                    }
+                }
+            }
+        }
+        if touched {
+            ctx.request_repaint();
+        } else if !self.tree_ui.browse_pending.is_empty() {
+            ctx.request_repaint();
+        }
+    }
+
     fn poll_scan(&mut self, ctx: &egui::Context) {
         let mut done: Option<String> = None;
         let mut disconnected = false;
@@ -4033,6 +4107,7 @@ impl eframe::App for MagpieApp {
             }
         }
         self.poll_scan(ctx);
+        self.poll_tree_browse(ctx);
         self.poll_llm(ctx);
         self.poll_drives(ctx);
         self.poll_propose(ctx);
@@ -4107,7 +4182,11 @@ impl eframe::App for MagpieApp {
             } else {
                 let mut rest = content;
                 if show_left && content.width() > 620.0 {
-                    let left_w = 250.0f32.clamp(200.0, 320.0).min(content.width() * 0.3);
+                    const SPLITTER_W: f32 = 6.0;
+                    let left_w = self
+                        .left_width
+                        .clamp(160.0, 520.0)
+                        .min(content.width() * 0.5);
                     let left_rect = egui::Rect::from_min_max(
                         content.min,
                         egui::pos2(content.left() + left_w, content.bottom()),
@@ -4118,13 +4197,14 @@ impl eframe::App for MagpieApp {
                             crate::tree::show_tree(
                                 ui,
                                 &palette,
-                                &mut self.catalog,
+                                &self.catalog,
                                 &self.libraries,
                                 &mut self.tree_ui,
                                 &self.browse_key,
                                 sel_key,
                             )
                         });
+                    self.drain_tree_browse_queue();
                     match tree_out.inner {
                         crate::tree::TreeOut::None => {}
                         crate::tree::TreeOut::Open { key, select } => {
@@ -4142,15 +4222,42 @@ impl eframe::App for MagpieApp {
                             self.right_tab = RightTab::Inspector;
                         }
                     }
+                    let split_x = left_rect.right();
+                    let splitter_rect = egui::Rect::from_min_max(
+                        egui::pos2(split_x, content.top()),
+                        egui::pos2(split_x + SPLITTER_W, content.bottom()),
+                    );
+                    let split_id = ui.scope_id().with("left_tree_splitter");
+                    let split_resp =
+                        ui.interact(splitter_rect, split_id, egui::Sense::drag());
+                    if split_resp.dragged() {
+                        self.left_width = (self.left_width + split_resp.drag_delta().x)
+                            .clamp(160.0, 520.0)
+                            .min(content.width() * 0.5);
+                    }
+                    if split_resp.drag_stopped() {
+                        self.persist_shell();
+                    }
+                    if split_resp.hovered() || split_resp.dragged() {
+                        ui.ctx()
+                            .set_cursor_icon(egui::CursorIcon::ResizeHorizontal);
+                    }
                     ui.painter().line_segment(
                         [
-                            egui::pos2(content.left() + left_w + 4.0, content.top()),
-                            egui::pos2(content.left() + left_w + 4.0, content.bottom()),
+                            egui::pos2(split_x + SPLITTER_W * 0.5, content.top()),
+                            egui::pos2(split_x + SPLITTER_W * 0.5, content.bottom()),
                         ],
-                        egui::Stroke::new(1.0, palette.border),
+                        egui::Stroke::new(
+                            if split_resp.hovered() || split_resp.dragged() {
+                                2.0
+                            } else {
+                                1.0
+                            },
+                            palette.border,
+                        ),
                     );
                     rest = egui::Rect::from_min_max(
-                        egui::pos2(content.left() + left_w + 8.0, content.top()),
+                        egui::pos2(split_x + SPLITTER_W + 2.0, content.top()),
                         content.right_bottom(),
                     );
                 }

@@ -2,6 +2,18 @@
 
 All notable changes to MagpieCraft. Newest first. Dates are the day the work landed.
 
+## 0.9.1 - 2026-12-05 (left library tree)
+
+Added:
+
+- **Draggable left sidebar:** drag the splitter between the tree and the browse grid; width persists
+  in settings (`left_width`).
+- **Truncated tree labels:** long folder and item names clip inside the sidebar instead of spilling out.
+- **Shorter child names:** when a child repeats the parent prefix (e.g. `Rachmaninov - Concerto`
+  under folder `Rachmaninov`), the tree shows the suffix only.
+- **Non-blocking tree loads:** expanding huge folders uses `browse_sidebar` on a background thread
+  (spinner while loading) instead of freezing the UI on per-folder SQL.
+
 ## 0.9.0 - 2026-12-05 (reader input and playback paths)
 
 Added:

@@ -165,7 +165,7 @@ Status is `Implemented`, `Partial` or `Planned`. Nothing is implied by omission.
 | CLI with `--json` | Implemented |
 | MCP stdio server with tool calls, skill resources, and a redacted LLM surface | Implemented |
 | OPDS server, static site export | Planned (Tier 2/3) |
-| Versioned release exes on GitHub (`magpiecraft-0.9.0.exe`, `magpiecraft-mcp-0.9.0.exe`) | Implemented |
+| Versioned release exes on GitHub (`magpiecraft-0.9.1.exe`, `magpiecraft-mcp-0.9.1.exe`) | Implemented |
 | Installer, .mcpb bundle | Planned (release tier) |
 
 ## Download

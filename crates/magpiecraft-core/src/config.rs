@@ -198,6 +198,9 @@ pub struct Settings {
     /// Left tree open. Persisted so Ctrl+B survives a restart.
     #[serde(default = "default_true")]
     pub left_open: bool,
+    /// Left tree width in points. Drag the splitter between tree and grid.
+    #[serde(default = "default_left_width")]
+    pub left_width: f32,
     /// Right rail open. Persisted so chat/inspector stay where left.
     #[serde(default = "default_true")]
     pub right_open: bool,
@@ -237,6 +240,10 @@ fn default_right_tab() -> String {
     "chat".to_string()
 }
 
+fn default_left_width() -> f32 {
+    250.0
+}
+
 impl Default for Settings {
     fn default() -> Self {
         Settings {
@@ -259,6 +266,7 @@ impl Default for Settings {
             drive_roots: Vec::new(),
             media_folder: "Multimedia Files".to_string(),
             left_open: true,
+            left_width: default_left_width(),
             right_open: true,
             right_tab: "chat".to_string(),
             volume: 1.0,
@@ -285,6 +293,7 @@ impl Settings {
         self.border_width = self.border_width.clamp(1.0, 3.0);
         self.backdrop_amount = self.backdrop_amount.clamp(0.0, 2.0);
         self.volume = self.volume.clamp(0.0, 1.0);
+        self.left_width = self.left_width.clamp(160.0, 520.0);
         if self.locale != "de" {
             self.locale = "en".to_string();
         }

@@ -2,6 +2,13 @@
 
 Launch-and-capture proof for shipped executables (Class C release standard).
 
+## v0.9.1 (2026-12-05)
+
+**Tree:** left sidebar resize, truncated labels, parent-prefix scrub, async `browse_sidebar` loads.
+
+**Gates:** `cargo test --workspace`, `cargo build --release -p magpiecraft-app -p magpiecraft-mcp`,
+`magpiecraft.exe --smoke` exit 0.
+
 ## v0.9.0 (2026-12-05)
 
 **Tree:** release commit on `main` after reader fit-width wheel/pan/zoom, Windows playback path

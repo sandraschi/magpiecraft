@@ -673,14 +673,30 @@ impl Catalog {
 
     // -------------------------------------------------------------- browse
     pub fn browse(&self, key: Option<&str>) -> MagpieResult<BrowseView> {
+        self.browse_inner(key, true)
+    }
+
+    /// Left-tree listing: one query for child dirs plus items at this level only.
+    /// Skips per-subfolder cover and volume counts so huge folders do not freeze the UI.
+    pub fn browse_sidebar(&self, key: Option<&str>) -> MagpieResult<BrowseView> {
+        self.browse_inner(key, false)
+    }
+
+    fn browse_inner(&self, key: Option<&str>, enrich_child_folders: bool) -> MagpieResult<BrowseView> {
         let mature_visible = self.settings.mature_visible;
         match key {
             None => {
                 let libs = self.store.libraries()?;
                 let mut folders = Vec::new();
                 for lib in libs.iter().filter(|l| mature_visible || !l.mature) {
-                    let items = self.store.count_items_under(lib.id, "")?;
-                    let cover = self.store.first_item_under(lib.id, "")?.map(|i| i.key());
+                    let (items, cover) = if enrich_child_folders {
+                        (
+                            self.store.count_items_under(lib.id, "")?,
+                            self.store.first_item_under(lib.id, "")?.map(|i| i.key()),
+                        )
+                    } else {
+                        (0, None)
+                    };
                     folders.push(FolderView {
                         key: ItemKey::root(lib.id).as_string(),
                         library_id: lib.id,
@@ -738,16 +754,23 @@ impl Catalog {
                 let dir_rows = self.store.dirs_under(lib.id, &key.rel)?;
                 let mut folders = Vec::with_capacity(dir_rows.len());
                 for dir in &dir_rows {
+                    let (cover_key, items) = if enrich_child_folders {
+                        (
+                            self.store
+                                .first_item_under(lib.id, &dir.rel)?
+                                .map(|i| i.key()),
+                            self.store.count_items_under(lib.id, &dir.rel)?,
+                        )
+                    } else {
+                        (None, 0)
+                    };
                     folders.push(FolderView {
                         key: ItemKey::new(lib.id, &dir.rel).as_string(),
                         library_id: lib.id,
                         rel: dir.rel.clone(),
                         name: dir.name.clone(),
-                        cover_key: self
-                            .store
-                            .first_item_under(lib.id, &dir.rel)?
-                            .map(|i| i.key()),
-                        items: self.store.count_items_under(lib.id, &dir.rel)?,
+                        cover_key,
+                        items,
                     });
                 }
                 let item_rows = self.store.items_under(lib.id, &key.rel)?;
