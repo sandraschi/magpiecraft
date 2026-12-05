@@ -2,6 +2,18 @@
 
 All notable changes to MagpieCraft. Newest first. Dates are the day the work landed.
 
+## 0.9.0 - 2026-12-05 (reader input and playback paths)
+
+Added:
+
+- **Fit width wheel behaviour:** over the reader canvas, the mouse wheel pans vertically inside the
+  page instead of turning pages; Ctrl + wheel zooms the page (0.5x to 3.0x). Fit page mode is unchanged:
+  wheel turns pages, Ctrl + wheel still zooms the whole window.
+- **Playback path handoff:** library roots and item paths are normalised on Windows before VLC/mpv
+  (drive-relative `E:folder`, strip `\\?\` from `canonicalize`, spawn with native path arguments).
+
+Docs: `docs/READER_PARITY.md` (R25-R28), `docs/ARCHITECTURE.md`, `HELP.md`.
+
 ## 0.9.0 - 2026-11-25 (Tier 3: ffmpeg presets)
 
 Added:

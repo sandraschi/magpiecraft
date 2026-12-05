@@ -51,14 +51,17 @@ Each row is a scenario from the prototype. "Where" says which test locks it.
 | R22 | Prefetch | Next three pages requested before they are shown | Matches | `reader::tests::prefetch_skips_what_is_on_screen` |
 | R23 | Progress saved per page change | Closing and reopening resumes | Matches | `progress_roundtrip_and_continue_row` |
 | R24 | Position label | "7 / 220", "8-9 / 220", "7 / 220 bottom" | Matches | `position_label` and its tests |
-| R25 | Ctrl + wheel zoom | Zooms the whole window, persisted | Matches | `theme::handle_ctrl_wheel`, `Settings.zoom` |
+| R25 | Fit page: mouse wheel | Over the canvas, wheel turns pages (RTL-aware); no Ctrl | Matches | `magpiecraft-app::reader::wheel_step`, `wheel_*` tests |
+| R26 | Fit page: Ctrl + wheel | Zooms the whole window, persisted (`Settings.zoom`) | Matches | `theme::handle_ctrl_wheel` |
+| R27 | Fit width: mouse wheel | Vertical pan inside the tall page; does not turn pages | Matches | `ReaderView::wheel_hook`, `vertical_pan_clamps_to_content` |
+| R28 | Fit width: Ctrl + wheel | In-page zoom 0.5x to 3.0x on the canvas (not window zoom) | Matches | `page_zoom_step`, `blocks_window_ctrl_wheel` |
 
 ## Deliberate differences
 
 | # | Prototype | MagpieCraft | Why |
 |---|---|---|---|
 | D1 | Any folder with 2+ images is a volume, even if it has volume subfolders | A folder is a volume only if it has N images (default 3) and no volume subfolder | Stops a series folder with a few scans from being indexed on top of its own volumes; the threshold matches the PRD |
-| D2 | Fits any container with `object-fit: contain` only | Adds "Fit: width" to fill the width and clip the height | Small lettering in scans is a real need; the default is still contain |
+| D2 | Fits any container with `object-fit: contain` only | Adds "Fit: width" (width-filled, tall pages pan with the wheel; Ctrl + wheel zooms the page) | Small lettering in scans is a real need; the default opening fit is still "Fit: page" |
 | D3 | Covers cached as WebP under `data/proto` | JPEG under the app data home | No WebP encoder in the blessed stack; the path is outside the collection either way |
 | D4 | Search is a linear scan over an in-memory index | FTS5 first, `LIKE` fallback | Same results for the common case, faster at 100,000 items |
 | D5 | Libraries are hardcoded in the Python file | Libraries are configured (`library-add`, `File > Add library...`) | The app ships to other machines |
@@ -69,5 +72,5 @@ Each row is a scenario from the prototype. "Where" says which test locks it.
 |---|---|
 | T2-1 | CBR/RAR page reading via the 7-Zip subprocess |
 | T2-2 | PDF pages via `pdfcraft-cli render`, cached like other pages |
-| T2-3 | Vertical drag when "Fit: width" overflows the window |
+| ~~T2-3~~ | ~~Vertical pan when "Fit: width" overflows the window~~ - done: wheel pan on the canvas (R27); see ARCHITECTURE.md for zoom |
 | T2-4 | Two-page spread for landscape pages that were scanned as one image |

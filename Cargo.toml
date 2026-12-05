@@ -17,11 +17,8 @@ members = [
 [workspace.package]
 version = "0.9.0"
 edition = "2021"
-rust-version = "1.82"
 license = "MIT OR Apache-2.0"
 authors = ["Sandra Schipal"]
-repository = "https://github.com/sandraschi/magpiecraft"
-description = "MagpieCraft: inventory, read and curate a media collection you already own"
 
 [workspace.dependencies]
 serde = { version = "1", features = ["derive"] }

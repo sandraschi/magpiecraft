@@ -16,7 +16,42 @@ use std::sync::mpsc::{channel, Receiver, Sender};
 
 pub enum Action {
     Back,
+    ToggleFullscreen,
     None,
+}
+
+/// In-page zoom limits for fit-width mode (Ctrl + wheel on the canvas).
+pub const PAGE_ZOOM_MIN: f32 = 0.5;
+pub const PAGE_ZOOM_MAX: f32 = 3.0;
+
+/// Map a vertical wheel delta to a page step when fit-height paging is active.
+pub fn wheel_step(scroll_y: f32, rtl: bool) -> magpiecraft_core::Step {
+    let forward = scroll_y < 0.0;
+    if rtl {
+        if forward {
+            magpiecraft_core::Step::Backward
+        } else {
+            magpiecraft_core::Step::Forward
+        }
+    } else if forward {
+        magpiecraft_core::Step::Forward
+    } else {
+        magpiecraft_core::Step::Backward
+    }
+}
+
+/// Ctrl + wheel zoom step for fit-width mode.
+pub fn page_zoom_step(scroll_y: f32, current: f32) -> f32 {
+    if scroll_y.abs() < 0.5 {
+        return current;
+    }
+    let factor = if scroll_y > 0.0 { 1.0 / 1.1 } else { 1.1 };
+    (current * factor).clamp(PAGE_ZOOM_MIN, PAGE_ZOOM_MAX)
+}
+
+pub fn clamp_vertical_pan(pan_y: f32, draw_h: f32, view_h: f32) -> f32 {
+    let max_pan = (draw_h - view_h).max(0.0);
+    pan_y.clamp(0.0, max_pan)
 }
 
 struct PageRequest {
@@ -147,6 +182,11 @@ pub struct ReaderView {
     prefetch: usize,
     status: String,
     escape_requested: bool,
+    /// Fit-width: zoom around full width (1.0 = slot width).
+    page_zoom: f32,
+    /// Fit-width: vertical pan in points when the scaled page is taller than the slot.
+    pan_y: f32,
+    view_canvas: Option<egui::Rect>,
 }
 
 impl ReaderView {
@@ -168,6 +208,9 @@ impl ReaderView {
                     prefetch: catalog.settings().prefetch_pages,
                     status: String::new(),
                     escape_requested: false,
+                    page_zoom: 1.0,
+                    pan_y: 0.0,
+                    view_canvas: None,
                 };
             }
         };
@@ -202,6 +245,20 @@ impl ReaderView {
             prefetch: catalog.settings().prefetch_pages,
             status: String::new(),
             escape_requested: false,
+            page_zoom: 1.0,
+            pan_y: 0.0,
+            view_canvas: None,
+        }
+    }
+
+    /// Fit-width over the canvas uses Ctrl + wheel for in-page zoom, not window zoom.
+    pub fn blocks_window_ctrl_wheel(&self, ctx: &egui::Context) -> bool {
+        if self.reader.settings().fit != FitMode::Width {
+            return false;
+        }
+        match (self.view_canvas, ctx.pointer_latest_pos()) {
+            (Some(rect), Some(pos)) => rect.contains(pos),
+            _ => false,
         }
     }
 
@@ -210,7 +267,43 @@ impl ReaderView {
     }
 
     fn apply(&mut self, settings: ReaderSettings) {
+        let fit_changed = self.reader.settings().fit != settings.fit;
         self.reader.set_settings(settings);
+        if fit_changed {
+            self.page_zoom = 1.0;
+            self.pan_y = 0.0;
+        }
+    }
+
+    fn reset_page_view(&mut self) {
+        self.page_zoom = 1.0;
+        self.pan_y = 0.0;
+    }
+
+    fn max_draw_height_in_canvas(&self, column_w: f32, column_h: f32) -> f32 {
+        let loader = match self.loader.as_ref() {
+            Some(l) => l,
+            None => return 0.0,
+        };
+        let fit = self.reader.settings().fit;
+        if fit != FitMode::Width {
+            return column_h;
+        }
+        self.reader
+            .slots()
+            .iter()
+            .filter_map(|slot| {
+                let tex = loader.texture(slot.page)?;
+                let size = tex.size_vec2();
+                if size.x <= 0.0 || size.y <= 0.0 {
+                    return None;
+                }
+                let (top, bottom) = slot.crop.source_range();
+                let visible_h = size.y * (bottom - top);
+                let scale = (column_w / size.x) * self.page_zoom;
+                Some(visible_h * scale)
+            })
+            .fold(0.0_f32, f32::max)
     }
 
     pub fn show(
@@ -219,12 +312,13 @@ impl ReaderView {
         catalog: &mut Catalog,
         viewport: egui::Rect,
         palette: &SkinPalette,
+        reader_fullscreen: bool,
     ) -> Action {
         let mut action = Action::None;
         if let Some(loader) = self.loader.as_mut() {
             loader.poll(ui.ctx());
         }
-        self.toolbar(ui, catalog, palette, &mut action);
+        self.toolbar(ui, catalog, palette, &mut action, reader_fullscreen);
         self.progress_bar(ui, palette);
 
         if let Some(error) = self.error.clone() {
@@ -277,6 +371,11 @@ impl ReaderView {
         let gap = 6.0;
         let n = slots.len().max(1) as f32;
         let column = ((avail.x - gap * (n - 1.0)) / n).max(40.0);
+        self.view_canvas = Some(canvas);
+        let max_draw_h = self.max_draw_height_in_canvas(column, canvas.height());
+        self.pan_y = clamp_vertical_pan(self.pan_y, max_draw_h, canvas.height());
+        self.wheel_hook(ui, canvas, column, max_draw_h);
+
         let mut x = canvas.left();
         for slot in &slots {
             let slot_rect = egui::Rect::from_min_size(
@@ -291,6 +390,7 @@ impl ReaderView {
         let page = self.reader.page();
         if page != self.last_saved {
             self.last_saved = page;
+            self.reset_page_view();
             let total = Some(self.count);
             if let Err(e) = catalog.progress_set(&self.key, page, total, false) {
                 self.status = format!("progress not saved: {e}");
@@ -327,6 +427,41 @@ impl ReaderView {
         }
     }
 
+    /// Fit height: wheel turns pages (Ctrl + wheel is window zoom).
+    /// Fit width over the canvas: wheel pans vertically; Ctrl + wheel zooms the page.
+    fn wheel_hook(&mut self, ui: &egui::Ui, canvas: egui::Rect, _column_w: f32, max_draw_h: f32) {
+        let typing = ui.ctx().memory(|m| m.focused().is_some());
+        if typing {
+            return;
+        }
+        if !ui.rect_contains_pointer(canvas) {
+            return;
+        }
+        let (scroll, ctrl) = ui.input(|i| {
+            (
+                i.smooth_scroll_delta.y,
+                i.modifiers.ctrl || i.modifiers.command,
+            )
+        });
+        if scroll.abs() < 0.5 {
+            return;
+        }
+        if self.reader.settings().fit == FitMode::Width {
+            if ctrl {
+                self.page_zoom = page_zoom_step(scroll, self.page_zoom);
+                self.pan_y = clamp_vertical_pan(self.pan_y, max_draw_h, canvas.height());
+            } else {
+                self.pan_y = clamp_vertical_pan(self.pan_y + scroll, max_draw_h, canvas.height());
+            }
+            return;
+        }
+        if ctrl {
+            return;
+        }
+        let rtl = self.reader.settings().rtl;
+        self.reader.step(wheel_step(scroll, rtl));
+    }
+
     fn draw_slot(
         &self,
         ui: &egui::Ui,
@@ -350,12 +485,16 @@ impl ReaderView {
                 let fit = self.reader.settings().fit;
                 let scale = match fit {
                     FitMode::Height => (rect.width() / size.x).min(rect.height() / visible_h),
-                    FitMode::Width => rect.width() / size.x,
+                    FitMode::Width => (rect.width() / size.x) * self.page_zoom,
                 };
                 let draw_w = size.x * scale;
                 let draw_h = visible_h * scale;
                 let centre_x = rect.center().x;
-                let top_y = rect.top() + ((rect.height() - draw_h) * 0.5).max(0.0);
+                let top_y = if fit == FitMode::Width && draw_h > rect.height() {
+                    rect.top() - self.pan_y
+                } else {
+                    rect.top() + ((rect.height() - draw_h) * 0.5).max(0.0)
+                };
                 let target = egui::Rect::from_min_size(
                     egui::pos2(centre_x - draw_w * 0.5, top_y),
                     egui::vec2(draw_w, draw_h),
@@ -387,6 +526,7 @@ impl ReaderView {
         catalog: &mut Catalog,
         palette: &SkinPalette,
         action: &mut Action,
+        reader_fullscreen: bool,
     ) {
         let mut s = self.settings_snapshot();
         let mut changed = false;
@@ -395,6 +535,18 @@ impl ReaderView {
         ui.horizontal_wrapped(|ui| {
             if ui.button("< Library").clicked() {
                 *action = Action::Back;
+            }
+            let fs_label = if reader_fullscreen {
+                "Exit fullscreen"
+            } else {
+                "Fullscreen"
+            };
+            if ui
+                .button(fs_label)
+                .on_hover_text("F11")
+                .clicked()
+            {
+                *action = Action::ToggleFullscreen;
             }
             ui.label(
                 egui::RichText::new(if self.title.is_empty() {
@@ -459,7 +611,9 @@ impl ReaderView {
             };
             if ui
                 .selectable_label(s.fit == FitMode::Width, fit_label)
-                .on_hover_text("Fit the whole page, or fill the width and clip the height")
+                .on_hover_text(
+                    "Fit page: wheel turns pages. Fit width: wheel pans vertically; Ctrl + wheel zooms the page.",
+                )
                 .clicked()
             {
                 s.fit = match s.fit {
@@ -648,5 +802,42 @@ impl ReaderView {
 
     pub fn key(&self) -> &str {
         &self.key
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use magpiecraft_core::Step;
+
+    #[test]
+    fn wheel_down_advances_ltr() {
+        assert_eq!(
+            wheel_step(-6.0, false),
+            Step::Forward,
+            "wheel down (negative delta) is the next page in LTR"
+        );
+        assert_eq!(wheel_step(6.0, false), Step::Backward);
+    }
+
+    #[test]
+    fn wheel_respects_rtl() {
+        assert_eq!(wheel_step(-6.0, true), Step::Backward);
+        assert_eq!(wheel_step(6.0, true), Step::Forward);
+    }
+
+    #[test]
+    fn page_zoom_clamps_and_steps() {
+        assert_eq!(page_zoom_step(0.0, 1.0), 1.0);
+        assert!((page_zoom_step(-10.0, 1.0) - 1.1).abs() < 0.001);
+        assert_eq!(page_zoom_step(10.0, PAGE_ZOOM_MIN), PAGE_ZOOM_MIN);
+        assert_eq!(page_zoom_step(-10.0, PAGE_ZOOM_MAX), PAGE_ZOOM_MAX);
+    }
+
+    #[test]
+    fn vertical_pan_clamps_to_content() {
+        assert_eq!(clamp_vertical_pan(50.0, 400.0, 300.0), 50.0);
+        assert_eq!(clamp_vertical_pan(200.0, 400.0, 300.0), 100.0);
+        assert_eq!(clamp_vertical_pan(10.0, 200.0, 300.0), 0.0);
     }
 }

@@ -8,6 +8,7 @@
 //! unkinded for the AI pass or the user's own correction. Nothing here writes
 //! anything: proposals are data until the user confirms them into libraries.
 
+use crate::paths::normalize_library_root;
 use crate::MediaKind;
 use serde::{Deserialize, Serialize};
 
@@ -172,7 +173,8 @@ pub fn propose_libraries(roots: &[String], media_folder: &str) -> DriveScan {
         media_folder
     };
     for root in roots {
-        let base = std::path::Path::new(root.trim()).join(media_folder);
+        let root_text = normalize_library_root(root.trim());
+        let base = std::path::Path::new(&root_text).join(media_folder);
         let entries = match std::fs::read_dir(&base) {
             Ok(entries) => entries,
             Err(_) => {

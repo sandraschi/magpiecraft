@@ -208,6 +208,21 @@ pub struct Settings {
     /// defaults to full rather than to serde's 0.0 (which would mute).
     #[serde(default = "default_volume")]
     pub volume: f32,
+    /// UI language: `en` or `de`.
+    #[serde(default = "default_locale")]
+    pub locale: String,
+    /// Card decor override (`drop-shadow`, `neon-glow`, `double-frame`). Empty
+    /// keeps the active skin default.
+    #[serde(default)]
+    pub card_decor: String,
+    /// Backdrop override (`solid`, `weave`, `dots`, `damask`). Empty keeps the
+    /// active skin default.
+    #[serde(default)]
+    pub backdrop: String,
+}
+
+fn default_locale() -> String {
+    "en".to_string()
 }
 
 fn default_true() -> bool {
@@ -247,6 +262,9 @@ impl Default for Settings {
             right_open: true,
             right_tab: "chat".to_string(),
             volume: 1.0,
+            locale: default_locale(),
+            card_decor: String::new(),
+            backdrop: String::new(),
         }
     }
 }
@@ -267,6 +285,11 @@ impl Settings {
         self.border_width = self.border_width.clamp(1.0, 3.0);
         self.backdrop_amount = self.backdrop_amount.clamp(0.0, 2.0);
         self.volume = self.volume.clamp(0.0, 1.0);
+        if self.locale != "de" {
+            self.locale = "en".to_string();
+        }
+        self.card_decor = self.card_decor.trim().to_ascii_lowercase();
+        self.backdrop = self.backdrop.trim().to_ascii_lowercase();
         self.drive_roots = self
             .drive_roots
             .iter()

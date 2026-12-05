@@ -101,7 +101,7 @@ pub fn card(
     accent: Option<Color32>,
     decor: &DecorOpts,
     add: impl FnOnce(&mut egui::Ui),
-) {
+) -> egui::Response {
     let corner = CornerRadius::same(8);
     let shadow = match palette.decor {
         CardDecorStyle::DropShadow => Shadow {
@@ -164,6 +164,7 @@ pub fn card(
             StrokeKind::Inside,
         );
     }
+    response.response
 }
 
 /// Paint the skin backdrop over one rect. The caller passes the page area, never
@@ -279,6 +280,79 @@ fn pattern_line(palette: &SkinPalette, amount: f32) -> Color32 {
     let base = if palette.is_light { 16 } else { 20 };
     let alpha = ((base as f32 * amount).round() as i32).clamp(0, 255) as u8;
     Color32::from_rgba_unmultiplied(r, g, b, alpha)
+}
+
+/// One dashboard KPI tile with accent stripe and optional click-through.
+pub struct DashKpi<'a> {
+    pub label: &'a str,
+    pub value: String,
+    pub sub: String,
+    pub accent: Color32,
+}
+
+const KPI_MIN_WIDTH: f32 = 148.0;
+
+fn kpi_columns(available: f32, gap: f32) -> usize {
+    let fit = ((available + gap) / (KPI_MIN_WIDTH + gap)).floor();
+    (fit as usize).clamp(1, 4)
+}
+
+/// Luminous KPI row in the devcraft style. Returns the index of the tile clicked.
+pub fn kpi_grid(
+    ui: &mut egui::Ui,
+    palette: &SkinPalette,
+    decor: &DecorOpts,
+    items: &[DashKpi],
+) -> Option<usize> {
+    let mut picked = None;
+    let gap = ui.spacing().item_spacing.x;
+    let cols = kpi_columns(ui.available_width(), gap);
+    let mut base = 0usize;
+    for chunk in items.chunks(cols) {
+        ui.columns(cols, |columns| {
+            for (idx, item) in chunk.iter().enumerate() {
+                let global = base + idx;
+                columns[idx].vertical(|ui| {
+                    let response = card(ui, palette, Some(item.accent), decor, |ui| {
+                        ui.set_min_width(ui.available_width());
+                        ui.horizontal(|ui| {
+                            ui.label(
+                                egui::RichText::new(item.label)
+                                    .size(11.5)
+                                    .color(palette.text_dim),
+                            );
+                            ui.with_layout(
+                                egui::Layout::right_to_left(egui::Align::Center),
+                                |ui| {
+                                    ui.label(
+                                        egui::RichText::new(">").size(11.0).color(palette.text_dim),
+                                    );
+                                },
+                            );
+                        });
+                        ui.label(
+                            egui::RichText::new(&item.value)
+                                .size(24.0)
+                                .strong()
+                                .color(palette.text),
+                        );
+                        if !item.sub.is_empty() {
+                            ui.label(
+                                egui::RichText::new(&item.sub)
+                                    .size(11.5)
+                                    .color(palette.text_dim),
+                            );
+                        }
+                    });
+                    if response.clicked() {
+                        picked = Some(global);
+                    }
+                });
+            }
+        });
+        base += chunk.len();
+    }
+    picked
 }
 
 /// Dimmed secondary text colour for the current theme.

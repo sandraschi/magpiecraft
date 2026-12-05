@@ -3,7 +3,18 @@
 Two binaries, no runtime dependencies. Windows, Linux and macOS build from the same workspace; the
 desktop app renders through `wgpu`, so it needs a working GPU driver like any other native app.
 
-## 1. Build
+## 0. Download (Windows)
+
+Pre-built executables for each release:
+[github.com/sandraschi/magpiecraft/releases](https://github.com/sandraschi/magpiecraft/releases)
+
+- `magpiecraft-{version}.exe` - desktop app (library grid and reader)
+- `magpiecraft-mcp-{version}.exe` - CLI and MCP stdio server
+
+The files are **not code-signed**. Windows SmartScreen may block the first run; choose **More info**,
+then **Run anyway**. Place both exes on your PATH or use full paths in shortcuts and MCP config.
+
+## 1. Build from source
 
 ```powershell
 rustup update stable          # 1.82 or newer
@@ -56,7 +67,9 @@ walks the tree.
 First run shows an empty grid: `File > Add library...`, then `File > Scan all libraries`.
 
 Keys: arrows and space page, `H` half page, `T` two pages, `R` right to left, `Home`/`End` first and
-last page, `Escape` back, `/` search, `Ctrl` + mouse wheel zoom.
+last page, `Escape` back, `/` search, `F11` reader fullscreen. Mouse wheel over the reader canvas:
+**Fit: page** - wheel turns pages, `Ctrl` + wheel zooms the window; **Fit: width** (toolbar) - wheel
+pans vertically, `Ctrl` + wheel zooms the page.
 
 ## 4. Register the MCP server
 

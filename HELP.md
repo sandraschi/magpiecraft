@@ -20,7 +20,9 @@ No telemetry, no cloud account. This file mirrors the in-app Help Center.
 - Catalogue: libraries, incremental scan, whole-collection search, series and
   reading progress.
 - Reader: CBZ and ZIP pages, CBR through 7-Zip, PDF through PdfCraft,
-  ComicInfo metadata, spreads, half-page and right-to-left.
+  ComicInfo metadata, spreads, half-page and right-to-left, fit page or fit
+  width (wheel pans vertically in width mode; Ctrl + wheel zooms page or window
+  depending on fit).
 - Playback handoff: films, tracks, books and photos launch in VLC, mpv or the
   system handler with resume positions. No decoder lives here.
 - Organise: film and TV naming presets, rename plans with diff, journal and
@@ -67,7 +69,11 @@ every `skill://` URI, `resources/read` returns the body.
   R right to left. Home and End jump. Escape goes back. `/` jumps to search.
   Enter opens the selected card or folder. Single click selects for the
   inspector, double-click opens. Ctrl+J opens the chat tab, Ctrl+I the
-  inspector tab, Ctrl+B toggles the library sidebar. Ctrl plus mouse wheel zooms the window.
+  inspector tab, Ctrl+B toggles the library sidebar. F11 toggles reader fullscreen.
+- Reader mouse wheel (over the page canvas): **Fit: page** - wheel turns pages;
+  Ctrl + wheel zooms the whole window. **Fit: width** (toolbar) - wheel pans
+  vertically inside the page; Ctrl + wheel zooms the page (about 0.5x to 3x).
+  Use Prev/Next or the keyboard when you want a new page in fit-width mode.
 
 ## Common pitfalls and safety
 

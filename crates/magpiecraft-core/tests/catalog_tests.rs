@@ -629,7 +629,10 @@ fn a_video_library_is_catalogued_as_video() {
     let items = c.browse(Some("lib:1|")).unwrap().items;
     assert_eq!(items.len(), 2, "two films, no subtitle, no poster");
     assert!(items.iter().all(|i| i.kind == MediaKind::Video));
-    assert!(!items[0].readable, "video is not read as pages here");
+    assert!(
+        items[0].readable,
+        "video on disk is playable, not a page container"
+    );
     let pages = c.pages(&items[0].key).unwrap();
     assert_eq!(pages.count, 0);
     assert!(

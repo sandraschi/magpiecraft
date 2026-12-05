@@ -135,6 +135,19 @@ The egui layer converts slots into textures and rectangles: it decodes on a work
 width, then paints with a uv rectangle for half-page crops. Because the crop is a uv range, the 12
 percent overlap costs nothing extra in memory.
 
+Input is fit-dependent (`magpiecraft-app::reader`):
+
+- **Fit: page** (height-limited, whole page visible): mouse wheel over the canvas turns pages;
+  Ctrl + wheel is **window** zoom (`theme::handle_ctrl_wheel`, persisted in settings).
+- **Fit: width** (column width filled, height may overflow): wheel **pans** vertically inside the
+  page; Ctrl + wheel **zooms the page** (0.5x to 3.0x around full width). Window Ctrl + wheel is
+  suppressed while the pointer is over the reader canvas so the two zooms do not fight. Pan and
+  in-page zoom reset when the page changes or when fit mode toggles.
+
+Playback handoff (video/audio) normalises Windows paths before spawning VLC or mpv: drive-relative
+roots (`E:folder`), `canonicalize` verbatim prefixes (`\\?\`), and native `Command::arg(path)` -
+see `magpiecraft-core::paths` and fleet **BUG-096** / TRAPS #51 in `mcp-central-docs`.
+
 ## Containers that need an external tool
 
 | Container | Listing pages | Reading a page |

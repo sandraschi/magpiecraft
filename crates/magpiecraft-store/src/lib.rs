@@ -297,6 +297,16 @@ impl Store {
     }
 
     // ----------------------------------------------------------- libraries
+    pub fn set_library_root(&mut self, id: i64, root: &str) -> StoreResult<()> {
+        self.conn
+            .execute(
+                "UPDATE libraries SET root = ?1 WHERE id = ?2",
+                params![root, id],
+            )
+            .map_err(StoreError::sqlite)?;
+        Ok(())
+    }
+
     pub fn add_library(
         &mut self,
         name: &str,

@@ -916,10 +916,10 @@ mod tests {
     }
 
     #[test]
-    fn onboard_inventory_lists_six_apps_and_volumes() {
+    fn onboard_inventory_lists_seven_apps_and_volumes() {
         let mut c = catalog();
         let apps = dispatch(&mut c, Command::AppInventory);
-        assert_eq!(apps["apps"].as_array().map(|a| a.len()), Some(6));
+        assert_eq!(apps["apps"].as_array().map(|a| a.len()), Some(7));
         assert!(apps["ready"].as_u64().is_some());
         let ids: Vec<String> = apps["apps"]
             .as_array()
@@ -927,7 +927,15 @@ mod tests {
             .iter()
             .filter_map(|a| a.get("id").and_then(|v| v.as_str()).map(str::to_string))
             .collect();
-        for id in ["plex", "jellyfin", "calibre", "immich", "komga", "kavita"] {
+        for id in [
+            "plex",
+            "jellyfin",
+            "calibre",
+            "immich",
+            "komga",
+            "kavita",
+            "digibib5",
+        ] {
             assert!(ids.contains(&id.to_string()), "{ids:?}");
         }
         let disks = dispatch(&mut c, Command::QuickDisks);

@@ -20,6 +20,36 @@ pub enum CardDecorStyle {
     DoubleFrame,
 }
 
+impl CardDecorStyle {
+    pub const ALL: [Self; 3] = [Self::DropShadow, Self::NeonGlow, Self::DoubleFrame];
+
+    pub fn id(self) -> &'static str {
+        match self {
+            Self::DropShadow => "drop-shadow",
+            Self::NeonGlow => "neon-glow",
+            Self::DoubleFrame => "double-frame",
+        }
+    }
+
+    pub fn label(self) -> &'static str {
+        match self {
+            Self::DropShadow => "Drop shadow",
+            Self::NeonGlow => "Neon glow",
+            Self::DoubleFrame => "Double frame (Baroque)",
+        }
+    }
+
+    pub fn parse(s: &str) -> Option<Self> {
+        match s.trim().to_ascii_lowercase().as_str() {
+            "" => None,
+            "drop-shadow" | "drop" | "shadow" => Some(Self::DropShadow),
+            "neon-glow" | "neon" | "glow" => Some(Self::NeonGlow),
+            "double-frame" | "double" | "baroque" | "frame" => Some(Self::DoubleFrame),
+            _ => None,
+        }
+    }
+}
+
 /// What is painted behind the content. All procedural, all cheap: a few dozen
 /// lines or dots per frame, no textures, no images.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -31,6 +61,39 @@ pub enum BackdropStyle {
     Dots,
     /// Gilded diamond trellis with rosette dots, the Baroque ceiling.
     Damask,
+}
+
+impl BackdropStyle {
+    pub const ALL: [Self; 4] = [Self::Solid, Self::Weave, Self::Dots, Self::Damask];
+
+    pub fn id(self) -> &'static str {
+        match self {
+            Self::Solid => "solid",
+            Self::Weave => "weave",
+            Self::Dots => "dots",
+            Self::Damask => "damask",
+        }
+    }
+
+    pub fn label(self) -> &'static str {
+        match self {
+            Self::Solid => "Solid",
+            Self::Weave => "Cloth weave",
+            Self::Dots => "Dust dots",
+            Self::Damask => "Damask trellis",
+        }
+    }
+
+    pub fn parse(s: &str) -> Option<Self> {
+        match s.trim().to_ascii_lowercase().as_str() {
+            "" => None,
+            "solid" | "plain" => Some(Self::Solid),
+            "weave" | "cloth" => Some(Self::Weave),
+            "dots" | "dust" => Some(Self::Dots),
+            "damask" | "trellis" => Some(Self::Damask),
+            _ => None,
+        }
+    }
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]

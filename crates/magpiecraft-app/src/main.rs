@@ -8,6 +8,7 @@ mod app;
 mod audio;
 mod chat;
 mod covers;
+mod i18n;
 mod library;
 mod onboard;
 mod posters;

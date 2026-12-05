@@ -23,6 +23,9 @@ library; both tools are invoked, never linked.
 - Two-page spreads leave the cover alone; `media_read` operation `rtl`
   switches a right-to-left volume. Half-page mode is a reader view concern and
   needs no tool call.
+- Fit modes are UI-only: **Fit: page** uses wheel to turn pages; **Fit: width**
+  uses wheel to pan vertically on the canvas and Ctrl + wheel for in-page zoom
+  (see `docs/READER_PARITY.md` R25-R28).
 - Position is kept with `progress_get` and `progress_set`; `continue` in
   `media_catalog` surfaces the volume again on the next visit.
 

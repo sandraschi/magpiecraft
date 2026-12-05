@@ -54,9 +54,9 @@ collection, so no copyrighted page is published. How to reproduce them: `docs/DE
   opens nothing it already knows.
 - Reads ComicInfo.xml, groups volumes into series, and defaults reading direction per library, series
   or item.
-- Reads comics in a native reader: fit page or fit width, two-page spreads with the cover alone,
-  half-page mode with a 12 percent overlap, right to left, printed-page offset, progress, prefetch,
-  keyboard.
+- Reads comics in a native reader: fit page or fit width (width mode: wheel pans vertically,
+  Ctrl + wheel zooms the page), two-page spreads with the cover alone, half-page mode with a
+  12 percent overlap, right to left, printed-page offset, progress, prefetch, keyboard.
 - Searches the whole collection with FTS5, falling back to substring matching when a word is inside
   another word.
 - Verifies integrity: BLAKE3 on demand, exact duplicates by size then hash, and checksum manifests that
@@ -154,6 +154,7 @@ Status is `Implemented`, `Partial` or `Planned`. Nothing is implied by omission.
 | Continue-reading row | Implemented |
 | Whole-collection search box | Implemented |
 | Reader: single page, spread with cover alone, half page, RTL, page jump, offset | Implemented |
+| Reader: fit width wheel pan and Ctrl+wheel in-page zoom (fit page: wheel pages, Ctrl+wheel window) | Implemented |
 | Reader: CBR/RAR and PDF pages (7-Zip and PdfCraft) | Implemented |
 | Reader: prefetch and decode off the UI thread | Implemented |
 | Open with player: resume position, player discovery, continue row for films; music plays in-app | Implemented |
@@ -164,31 +165,30 @@ Status is `Implemented`, `Partial` or `Planned`. Nothing is implied by omission.
 | CLI with `--json` | Implemented |
 | MCP stdio server with tool calls, skill resources, and a redacted LLM surface | Implemented |
 | OPDS server, static site export | Planned (Tier 2/3) |
-| Installer, .mcpb bundle, release assets | Planned (release tier) |
+| Versioned release exes on GitHub (`magpiecraft-0.9.0.exe`, `magpiecraft-mcp-0.9.0.exe`) | Implemented |
+| Installer, .mcpb bundle | Planned (release tier) |
 
-## Install
+## Download
 
-Requires Rust 1.82 or newer. No Python, no Node, no runtime services.
+Windows binaries (unsigned): pick the assets on
+[GitHub Releases](https://github.com/sandraschi/magpiecraft/releases) for the version you want:
 
-```powershell
-git clone https://github.com/sandraschi/magpiecraft
-cd magpiecraft
-cargo build --release --workspace
-```
+- `magpiecraft-{version}.exe` - desktop app
+- `magpiecraft-mcp-{version}.exe` - CLI and MCP stdio server
 
-Two binaries:
+SmartScreen may warn on first run; use **More info** then **Run anyway**. Full install steps and
+build-from-source recipes are in [INSTALL.md](INSTALL.md) and [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md).
 
-- `target\release\magpiecraft.exe` - the desktop app
-- `target\release\magpiecraft-mcp.exe` - the CLI and the MCP stdio server
+## Quick start (after you have the exes)
 
 CLI first:
 
 ```powershell
-magpiecraft-mcp library-add Comics "L:\Multimedia Files\Comics" --kind comics
-magpiecraft-mcp scan
-magpiecraft-mcp browse
-magpiecraft-mcp search saga --limit 10
-magpiecraft-mcp status --json
+magpiecraft-mcp.exe library-add Comics "E:\Multimedia Files\Comics" --kind comics
+magpiecraft-mcp.exe scan
+magpiecraft-mcp.exe browse
+magpiecraft-mcp.exe search saga --limit 10
+magpiecraft-mcp.exe status --json
 ```
 
 MCP client configuration (Claude Desktop or any stdio client):
@@ -197,7 +197,7 @@ MCP client configuration (Claude Desktop or any stdio client):
 {
   "mcpServers": {
     "magpiecraft": {
-      "command": "D:/Dev/repos/magpiecraft/target/release/magpiecraft-mcp.exe",
+      "command": "C:/Tools/magpiecraft-mcp.exe",
       "args": ["mcp"]
     }
   }

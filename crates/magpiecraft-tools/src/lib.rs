@@ -366,11 +366,11 @@ pub fn player_args(player: &Player, path: &Path, start_secs: Option<u64>) -> Vec
     let mut args: Vec<String> = Vec::new();
     match player.kind {
         PlayerKind::Vlc => {
-            args.push(path.display().to_string());
-            args.push("--started-from-file".to_string());
             if let Some(secs) = start_secs.filter(|s| *s > 0) {
                 args.push(format!("--start-time={secs}"));
             }
+            args.push("--".to_string());
+            args.push(path.display().to_string());
         }
         PlayerKind::Mpv => {
             args.push(path.display().to_string());
@@ -396,7 +396,6 @@ pub fn launch(player: &Player, path: &Path, start_secs: Option<u64>) -> ToolResu
             path.display()
         )));
     }
-    let args = player_args(player, path, start_secs);
     let mut cmd = match (&player.kind, &player.exe) {
         (PlayerKind::OsDefault, _) => {
             #[cfg(windows)]
@@ -434,8 +433,27 @@ pub fn launch(player: &Player, path: &Path, start_secs: Option<u64>) -> ToolResu
         .as_ref()
         .map(|e| e.display().to_string())
         .unwrap_or_else(|| player.kind.label().to_string());
-    cmd.args(&args)
-        .stdout(std::process::Stdio::null())
+    match player.kind {
+        PlayerKind::Vlc => {
+            if let Some(secs) = start_secs.filter(|s| *s > 0) {
+                cmd.arg(format!("--start-time={secs}"));
+            }
+            cmd.arg("--").arg(path);
+        }
+        PlayerKind::Mpv => {
+            cmd.arg(path);
+            if let Some(secs) = start_secs.filter(|s| *s > 0) {
+                cmd.arg(format!("--start={secs}"));
+            }
+        }
+        PlayerKind::OsDefault => {
+            #[cfg(windows)]
+            {
+                cmd.arg("/C").arg("start").arg("").arg(path);
+            }
+        }
+    }
+    cmd.stdout(std::process::Stdio::null())
         .stderr(std::process::Stdio::null());
     #[cfg(windows)]
     {
@@ -1023,8 +1041,12 @@ mod tests {
             exe: Some(PathBuf::from("C:/VLC/vlc.exe")),
         };
         let args = player_args(&vlc, &file, Some(754));
-        assert_eq!(args[0], "D:/films/Alien (1979).mkv");
+        assert_eq!(
+            args.last().map(String::as_str),
+            Some("D:/films/Alien (1979).mkv")
+        );
         assert!(args.contains(&"--start-time=754".to_string()));
+        assert!(args.contains(&"--".to_string()));
         // Zero means "from the beginning": no flag, no chance of confusing a player.
         assert!(!player_args(&vlc, &file, Some(0))
             .iter()

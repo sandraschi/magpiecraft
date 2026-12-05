@@ -16,6 +16,7 @@ pub mod llm;
 pub mod model;
 pub mod neardupe;
 pub mod organise;
+pub mod paths;
 pub mod presets;
 pub mod skills;
 pub mod subs;

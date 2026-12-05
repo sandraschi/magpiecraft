@@ -9,12 +9,13 @@
 use crate::audio::{fmt_time, AudioPlayer};
 use crate::chat::{ChatDock, ChatLine};
 use crate::covers::CoverCache;
+use crate::i18n::{t, AppLocale, Str};
 use crate::library::{self, BrowseState, Nav, Selection};
 use crate::onboard::OnboardState;
 use crate::posters::PosterCache;
 use crate::reader::{Action, ReaderView};
-use crate::skins::{SkinId, SkinPalette};
-use crate::theme;
+use crate::skins::{BackdropStyle, CardDecorStyle, SkinId, SkinPalette};
+use crate::theme::{self, DashKpi};
 use magpiecraft_core::llm::{DiscoveredModel, LlmConfig, LlmProvider};
 use magpiecraft_core::{Catalog, MediaKind, Paths, Settings, StatsView};
 use serde_json::{json, Value};
@@ -174,6 +175,7 @@ pub(crate) enum Act {
     Dialog(Dialog),
     Refresh,
     Quit,
+    ToggleFullscreen,
 }
 
 pub struct MagpieApp {
@@ -210,6 +212,8 @@ pub struct MagpieApp {
     status: String,
     skin: SkinId,
     zoom: f32,
+    /// Reader chromeless mode (F11): hides menu, search, status and side rails.
+    reader_fullscreen: bool,
     dialog: Dialog,
     palette_filter: String,
     new_name: String,
@@ -355,6 +359,7 @@ impl MagpieApp {
             status: String::new(),
             skin,
             zoom,
+            reader_fullscreen: false,
             dialog: Dialog::None,
             palette_filter: String::new(),
             new_name: String::new(),
@@ -434,7 +439,23 @@ impl MagpieApp {
     }
 
     fn palette(&self) -> SkinPalette {
-        self.skin.palette()
+        let mut p = self.skin.palette();
+        if let Some(d) = CardDecorStyle::parse(&self.settings.card_decor) {
+            p.decor = d;
+        }
+        if let Some(b) = BackdropStyle::parse(&self.settings.backdrop) {
+            p.backdrop = b;
+        }
+        p
+    }
+
+    fn locale(&self) -> AppLocale {
+        AppLocale::parse(&self.settings.locale)
+    }
+
+    fn toggle_reader_fullscreen(&mut self, ctx: &egui::Context) {
+        self.reader_fullscreen = !self.reader_fullscreen;
+        ctx.send_viewport_cmd(egui::ViewportCommand::Fullscreen(self.reader_fullscreen));
     }
 
     /// User-tuned decor on top of the skin, from Settings.
@@ -1392,6 +1413,7 @@ impl MagpieApp {
                 Act::Dialog(d) => self.dialog = d,
                 Act::Refresh => self.refresh(),
                 Act::Quit => ctx.send_viewport_cmd(egui::ViewportCommand::Close),
+                Act::ToggleFullscreen => self.toggle_reader_fullscreen(ctx),
             }
         }
     }
@@ -1541,6 +1563,16 @@ impl MagpieApp {
                 }
                 if ui.button("Page offset +1").clicked() {
                     actions.push(Act::Offset(1));
+                    ui.close();
+                }
+                ui.separator();
+                let fs = if self.reader_fullscreen {
+                    t(Str::ExitFullscreen, self.locale())
+                } else {
+                    t(Str::Fullscreen, self.locale())
+                };
+                if ui.button(fs).clicked() {
+                    actions.push(Act::ToggleFullscreen);
                     ui.close();
                 }
             });
@@ -2172,6 +2204,73 @@ impl MagpieApp {
                 self.settings.backdrop_amount = backdrop / 100.0;
                 self.save_settings();
             }
+            ui.add_space(6.0);
+            let loc = self.locale();
+            ui.label(
+                egui::RichText::new(t(Str::Language, loc))
+                    .size(16.0)
+                    .strong(),
+            );
+            ui.horizontal(|ui| {
+                for item in AppLocale::ALL {
+                    let on = self.locale() == item;
+                    if ui.selectable_label(on, item.label()).clicked() && !on {
+                        self.settings.locale = item.id().to_string();
+                        self.save_settings();
+                    }
+                }
+            });
+            ui.label(
+                egui::RichText::new(t(Str::WheelReaderHint, loc))
+                    .size(12.0)
+                    .color(theme::dim_text(ui)),
+            );
+            ui.add_space(6.0);
+            ui.label(
+                egui::RichText::new(t(Str::CardDecor, loc))
+                    .size(16.0)
+                    .strong(),
+            );
+            ui.horizontal_wrapped(|ui| {
+                let use_skin = self.settings.card_decor.is_empty();
+                if ui
+                    .selectable_label(use_skin, t(Str::SkinDefault, loc))
+                    .clicked()
+                {
+                    self.settings.card_decor.clear();
+                    self.save_settings();
+                }
+                for style in CardDecorStyle::ALL {
+                    let on = CardDecorStyle::parse(&self.settings.card_decor) == Some(style);
+                    if ui.selectable_label(on, style.label()).clicked() && !on {
+                        self.settings.card_decor = style.id().to_string();
+                        self.save_settings();
+                    }
+                }
+            });
+            ui.add_space(4.0);
+            ui.label(
+                egui::RichText::new(t(Str::Backdrop, loc))
+                    .size(16.0)
+                    .strong(),
+            );
+            ui.horizontal_wrapped(|ui| {
+                let use_skin = self.settings.backdrop.is_empty();
+                if ui
+                    .selectable_label(use_skin, t(Str::SkinDefault, loc))
+                    .clicked()
+                {
+                    self.settings.backdrop.clear();
+                    self.save_settings();
+                }
+                for style in BackdropStyle::ALL {
+                    let on = BackdropStyle::parse(&self.settings.backdrop) == Some(style);
+                    if ui.selectable_label(on, style.label()).clicked() && !on {
+                        self.settings.backdrop = style.id().to_string();
+                        self.save_settings();
+                    }
+                }
+            });
         });
         ui.add_space(8.0);
         self.agentic_card(ui, &palette);
@@ -2508,14 +2607,29 @@ impl MagpieApp {
                         }
                         self.inspect_rows
                             .push(("Container".to_string(), item.container.as_str().to_string()));
-                        self.inspect_rows.push((
-                            "Readable".to_string(),
-                            if item.readable {
-                                "yes".to_string()
-                            } else {
-                                "no (cover only)".to_string()
-                            },
-                        ));
+                        if item.kind.is_handed_off() {
+                            if let Ok(path) = self.catalog.item_file(&sel.key) {
+                                self.inspect_rows
+                                    .push(("File".to_string(), path.display().to_string()));
+                            }
+                            self.inspect_rows.push((
+                                "Playable".to_string(),
+                                if item.readable {
+                                    "yes".to_string()
+                                } else {
+                                    "no (missing on disk)".to_string()
+                                },
+                            ));
+                        } else {
+                            self.inspect_rows.push((
+                                "Readable pages".to_string(),
+                                if item.readable {
+                                    "yes".to_string()
+                                } else {
+                                    "no (tool or container)".to_string()
+                                },
+                            ));
+                        }
                     }
                     Err(e) => {
                         self.inspect_rows
@@ -2951,35 +3065,95 @@ impl MagpieApp {
     /// Global overview: hero numbers, drives, the curation pipeline and warnings.
     fn dashboard_page(&mut self, ui: &mut egui::Ui, palette: &SkinPalette, actions: &mut Vec<Act>) {
         let stats = self.stats.clone().unwrap_or_default();
-        theme::card(ui, palette, Some(palette.accent), &self.decor(), |ui| {
+        let loc = self.locale();
+        let decor = self.decor();
+        theme::card(ui, palette, Some(palette.accent), &decor, |ui| {
             ui.label(
-                egui::RichText::new("MagpieCraft at a glance")
-                    .size(19.0)
+                egui::RichText::new(t(Str::DashboardHeroTitle, loc))
+                    .size(22.0)
                     .strong(),
             );
-            ui.label(format!(
-                "{} libraries   |   {} items   |   {} pages",
-                stats.libraries, stats.items, stats.pages
-            ));
-            if !stats.per_kind.is_empty() {
+            ui.add_space(4.0);
+            ui.label(egui::RichText::new(t(Str::DashboardHeroSub, loc)).color(theme::dim_text(ui)));
+            ui.add_space(10.0);
+            ui.horizontal(|ui| {
+                if ui.button(t(Str::BrowseLibraries, loc)).clicked() {
+                    actions.push(Act::GoLibraries);
+                }
+                if ui.button(t(Str::ScanAll, loc)).clicked() {
+                    actions.push(Act::ScanAll);
+                }
+                if ui.button(t(Str::GettingStarted, loc)).clicked() {
+                    actions.push(Act::GoOnboarding);
+                }
+                ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                    if ui.small_button(t(Str::OpenSettings, loc)).clicked() {
+                        actions.push(Act::GoSettings);
+                    }
+                    if ui.small_button(t(Str::OpenOrganise, loc)).clicked() {
+                        actions.push(Act::GoOrganise);
+                    }
+                    if ui.small_button(t(Str::OpenStats, loc)).clicked() {
+                        actions.push(Act::GoStats);
+                    }
+                });
+            });
+        });
+        ui.add_space(8.0);
+        let missing_sub = if stats.missing > 0 {
+            format!("{} unplugged or deleted", stats.missing)
+        } else {
+            "all paths found".to_string()
+        };
+        let kpis = [
+            DashKpi {
+                label: t(Str::KpiLibraries, loc),
+                value: stats.libraries.to_string(),
+                sub: "click to browse".to_string(),
+                accent: palette.accent,
+            },
+            DashKpi {
+                label: t(Str::KpiItems, loc),
+                value: stats.items.to_string(),
+                sub: "open the grid".to_string(),
+                accent: palette.kind_comics,
+            },
+            DashKpi {
+                label: t(Str::KpiPages, loc),
+                value: stats.pages.to_string(),
+                sub: t(Str::OpenStats, loc).to_string(),
+                accent: palette.kind_manga,
+            },
+            DashKpi {
+                label: t(Str::KpiMissing, loc),
+                value: stats.missing.to_string(),
+                sub: missing_sub,
+                accent: if stats.missing > 0 {
+                    palette.accent
+                } else {
+                    palette.kind_audio
+                },
+            },
+        ];
+        if let Some(idx) = theme::kpi_grid(ui, palette, &decor, &kpis) {
+            match idx {
+                0 | 1 => actions.push(Act::GoLibraries),
+                2 => actions.push(Act::GoStats),
+                _ => actions.push(Act::GoLibraries),
+            }
+        }
+        ui.add_space(8.0);
+        if !stats.per_kind.is_empty() {
+            theme::card(ui, palette, None, &decor, |ui| {
                 let kinds: Vec<String> = stats
                     .per_kind
                     .iter()
                     .map(|k| format!("{} {}", k.kind.as_str(), k.items))
                     .collect();
-                ui.label(egui::RichText::new(kinds.join("   ")).color(theme::dim_text(ui)));
-            }
-            if stats.missing > 0 {
-                ui.label(
-                    egui::RichText::new(format!(
-                        "{} items missing (unplugged drive or deleted file); kept so progress is not lost",
-                        stats.missing
-                    ))
-                    .color(palette.accent),
-                );
-            }
-        });
-        ui.add_space(8.0);
+                ui.label(egui::RichText::new(kinds.join("   |   ")).color(theme::dim_text(ui)));
+            });
+            ui.add_space(8.0);
+        }
 
         theme::card(ui, palette, None, &self.decor(), |ui| {
             ui.horizontal(|ui| {
@@ -3458,7 +3632,9 @@ impl MagpieApp {
                 "Ctrl+J: chat tab of the right rail",
                 "Ctrl+I: inspector tab of the right rail",
                 "Ctrl+B: toggle the library sidebar",
-                "Ctrl + mouse wheel: zoom the whole window",
+                "Reader canvas, Fit: page: wheel turns pages; Ctrl + wheel zooms the window",
+                "Reader canvas, Fit: width: wheel pans vertically; Ctrl + wheel zooms the page (0.5x-3x)",
+                "F11: reader fullscreen",
             ],
         );
         self.help_card(
@@ -3686,7 +3862,9 @@ impl MagpieApp {
                                 "Home, End: first and last page",
                                 "Escape: back",
                                 "/: search",
-                                "Ctrl + mouse wheel: zoom",
+                                "F11: reader fullscreen",
+                                "Fit page: wheel pages; Ctrl+wheel window zoom",
+                                "Fit width: wheel pan; Ctrl+wheel page zoom",
                             ] {
                                 ui.label(line);
                             }
@@ -3767,11 +3945,12 @@ impl MagpieApp {
     fn handle_app_keys(&mut self, ctx: &egui::Context) {
         // A text field holds keyboard focus: global shortcuts stay out of the way.
         let typing = ctx.egui_wants_keyboard_input();
-        let (slash, escape, ctrl_f, ctrl_j, ctrl_i, ctrl_b, zoomin, zoomout, zero, enter) = ctx
-            .input(|i| {
+        let (slash, escape, f11, ctrl_f, ctrl_j, ctrl_i, ctrl_b, zoomin, zoomout, zero, enter) =
+            ctx.input(|i| {
                 (
                     i.key_pressed(egui::Key::Slash),
                     i.key_pressed(egui::Key::Escape),
+                    i.key_pressed(egui::Key::F11),
                     i.key_pressed(egui::Key::F) && (i.modifiers.ctrl || i.modifiers.command),
                     i.key_pressed(egui::Key::J) && (i.modifiers.ctrl || i.modifiers.command),
                     i.key_pressed(egui::Key::I) && (i.modifiers.ctrl || i.modifiers.command),
@@ -3813,9 +3992,12 @@ impl MagpieApp {
             }
             self.persist_shell();
         }
-        if !typing && ctrl_b {
+        if !typing && ctrl_b && self.page != Page::Reader {
             self.left_open = !self.left_open;
             self.persist_shell();
+        }
+        if !typing && f11 && self.page == Page::Reader {
+            self.toggle_reader_fullscreen(ctx);
         }
         // Enter opens the current selection on the Browse page. Text fields
         // keep Enter for themselves, guarded by `typing` above.
@@ -3840,8 +4022,15 @@ impl eframe::App for MagpieApp {
     }
 
     fn logic(&mut self, ctx: &egui::Context, _frame: &mut eframe::Frame) {
-        if let Some(next) = theme::handle_ctrl_wheel(ctx, self.zoom) {
-            self.set_zoom(ctx, next);
+        let reader_ctrl_wheel = self.page == Page::Reader
+            && self
+                .reader
+                .as_ref()
+                .is_some_and(|r| r.blocks_window_ctrl_wheel(ctx));
+        if !reader_ctrl_wheel {
+            if let Some(next) = theme::handle_ctrl_wheel(ctx, self.zoom) {
+                self.set_zoom(ctx, next);
+            }
         }
         self.poll_scan(ctx);
         self.poll_llm(ctx);
@@ -3869,32 +4058,43 @@ impl eframe::App for MagpieApp {
         ctx.set_visuals(theme::visuals(&self.palette()));
         let mut actions: Vec<Act> = Vec::new();
 
+        let immersive_reader = self.page == Page::Reader && self.reader_fullscreen;
+
         // `App::ui` hands over an unbounded Ui, so panels do not size themselves.
         // Lay the chrome out in flow and give the page and the status bar explicit
         // rects taken from the real window rect.
-        self.top_bar(ui, &mut actions);
-        ui.separator();
-        self.search_row(ui);
-        ui.separator();
+        if !immersive_reader {
+            self.top_bar(ui, &mut actions);
+            ui.separator();
+            self.search_row(ui);
+            ui.separator();
+        }
 
         let window = ctx.content_rect();
-        let status_height = 26.0;
-        let audio_height = if self.audio.current().is_some() {
-            30.0
-        } else {
+        let status_height = if immersive_reader { 0.0 } else { 26.0 };
+        let audio_height = if immersive_reader || self.audio.current().is_none() {
             0.0
+        } else {
+            30.0
+        };
+        let content_top = if immersive_reader {
+            window.top()
+        } else {
+            ui.cursor().top()
         };
         let content = egui::Rect::from_min_max(
-            egui::pos2(window.left(), ui.cursor().top()),
+            egui::pos2(window.left(), content_top),
             egui::pos2(
                 window.right(),
-                (window.bottom() - status_height - audio_height).max(ui.cursor().top() + 80.0),
+                (window.bottom() - status_height - audio_height).max(content_top + 80.0),
             ),
         );
         let status = egui::Rect::from_min_max(
             egui::pos2(window.left(), content.bottom() + audio_height),
             egui::pos2(window.right(), window.bottom()),
         );
+        let show_left = self.left_open && self.page != Page::Reader;
+        let show_right_rail = self.right_open && self.page != Page::Reader && !immersive_reader;
 
         ui.scope_builder(egui::UiBuilder::new().max_rect(content), |ui| {
             let palette = self.palette();
@@ -3906,7 +4106,7 @@ impl eframe::App for MagpieApp {
                 }
             } else {
                 let mut rest = content;
-                if self.left_open && content.width() > 620.0 {
+                if show_left && content.width() > 620.0 {
                     let left_w = 250.0f32.clamp(200.0, 320.0).min(content.width() * 0.3);
                     let left_rect = egui::Rect::from_min_max(
                         content.min,
@@ -3931,6 +4131,7 @@ impl eframe::App for MagpieApp {
                             self.browse_key = key;
                             self.browse.search = None;
                             self.selection = Some(select);
+                            self.page = Page::Browse;
                             self.right_open = true;
                             self.right_tab = RightTab::Inspector;
                             self.refresh();
@@ -3953,7 +4154,7 @@ impl eframe::App for MagpieApp {
                         content.right_bottom(),
                     );
                 }
-                let page_rect = if self.right_open && rest.width() > 460.0 {
+                let page_rect = if show_right_rail && rest.width() > 460.0 {
                     let rail_w = 340.0f32.clamp(260.0, 380.0).min(rest.width() * 0.85);
                     egui::Rect::from_min_max(
                         rest.min,
@@ -3990,16 +4191,29 @@ impl eframe::App for MagpieApp {
                         }
                         Page::Reader => {
                             let mut back = false;
+                            let viewport = ui.max_rect();
                             if let Some(reader) = self.reader.as_mut() {
-                                if let Action::Back =
-                                    reader.show(ui, &mut self.catalog, content, &palette)
-                                {
-                                    back = true;
+                                match reader.show(
+                                    ui,
+                                    &mut self.catalog,
+                                    viewport,
+                                    &palette,
+                                    self.reader_fullscreen,
+                                ) {
+                                    Action::Back => back = true,
+                                    Action::ToggleFullscreen => {
+                                        actions.push(Act::ToggleFullscreen);
+                                    }
+                                    Action::None => {}
                                 }
                             } else {
                                 ui.label("No item is open.");
                             }
                             if back {
+                                if self.reader_fullscreen {
+                                    self.reader_fullscreen = false;
+                                    ctx.send_viewport_cmd(egui::ViewportCommand::Fullscreen(false));
+                                }
                                 self.page = Page::Browse;
                                 self.reader = None;
                                 self.refresh();
@@ -4044,7 +4258,7 @@ impl eframe::App for MagpieApp {
                         }
                     },
                 );
-                if self.right_open && !self.chat.maximized && rest.width() > 460.0 {
+                if show_right_rail && !self.chat.maximized && rest.width() > 460.0 {
                     let rail_w = 340.0f32.clamp(260.0, 380.0).min(rest.width() * 0.85);
                     let rail_rect = egui::Rect::from_min_max(
                         egui::pos2(rest.right() - rail_w, rest.top()),
@@ -4105,9 +4319,11 @@ impl eframe::App for MagpieApp {
             });
         }
 
-        ui.scope_builder(egui::UiBuilder::new().max_rect(status), |ui| {
-            self.status_bar(ui, &mut actions);
-        });
+        if !immersive_reader {
+            ui.scope_builder(egui::UiBuilder::new().max_rect(status), |ui| {
+                self.status_bar(ui, &mut actions);
+            });
+        }
 
         self.apply_actions(actions, &ctx);
         self.dialogs(&ctx);

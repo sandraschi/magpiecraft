@@ -15,6 +15,7 @@ use crate::cover::{cache_file_for, CoverSource};
 use crate::error::{MagpieError, MagpieResult};
 use crate::images;
 use crate::model::*;
+use crate::paths::{self, normalize_library_root};
 use chrono::{SecondsFormat, Utc};
 use magpiecraft_comics::{
     self, display_title, parse_volume_name, zip_comic_info, ComicInfo, PageSet,
@@ -85,7 +86,8 @@ pub struct Catalog {
 impl Catalog {
     pub fn open(paths: Paths) -> MagpieResult<Self> {
         paths.ensure()?;
-        let store = Store::open(&paths.db_file())?;
+        let mut store = Store::open(&paths.db_file())?;
+        Self::repair_library_roots(&mut store)?;
         let settings = load_settings(&paths);
         Ok(Catalog {
             paths,
@@ -94,6 +96,18 @@ impl Catalog {
             tools: Toolchain::detect(),
             player_override: None,
         })
+    }
+
+    /// Fix Windows drive-relative roots (`E:Media`) left in older catalogues.
+    fn repair_library_roots(store: &mut Store) -> MagpieResult<()> {
+        let libs = store.libraries()?;
+        for lib in libs {
+            let normalized = normalize_library_root(&lib.root);
+            if normalized != lib.root {
+                store.set_library_root(lib.id, &normalized)?;
+            }
+        }
+        Ok(())
     }
 
     pub fn open_default() -> MagpieResult<Self> {
@@ -144,13 +158,7 @@ impl Catalog {
                 kind.as_str()
             )));
         }
-        let path = library_path(&lib, &row.rel);
-        if !path.is_file() {
-            return Err(MagpieError::not_found(format!(
-                "{} is not on disk",
-                path.display()
-            )));
-        }
+        let path = paths::item_file_path(&lib.root, &row.rel)?;
         // Duration is probed once, then cached on the row.
         let duration = match self.store.item_duration(row.id)? {
             Some(secs) if secs > 0 => Some(secs),
@@ -262,7 +270,14 @@ impl Catalog {
     /// the key is a folder). Used by playback and posters, which never touch
     /// the catalogue beyond resolving the path.
     pub fn item_file(&self, key: &str) -> MagpieResult<PathBuf> {
-        self.item_abs_path(key)
+        let abs = self.item_abs_path(key)?;
+        if !abs.is_file() {
+            return Err(MagpieError::not_found(format!(
+                "{} is not on disk",
+                abs.display()
+            )));
+        }
+        Ok(paths::normalize_media_path(&abs))
     }
 
     /// Resolve an item key to its library row and item row.
@@ -362,7 +377,7 @@ impl Catalog {
                 std::env::current_dir().map_err(|e| MagpieError::Io(".".into(), e.to_string()))?;
             cwd.join(root_path)
         };
-        let root_text = absolute.display().to_string();
+        let root_text = normalize_library_root(&absolute.display().to_string());
         if self.store.library_by_name(name)?.is_some() {
             return Err(MagpieError::invalid(format!(
                 "a library named {name} already exists"
@@ -819,6 +834,12 @@ impl Catalog {
         let container = ContainerKind::parse(&row.container).unwrap_or(ContainerKind::File);
         let kind = MediaKind::parse(&row.media_kind)
             .unwrap_or_else(|| MediaKind::parse(&lib.kind).unwrap_or(MediaKind::Other));
+        let on_disk = paths::library_path(&lib.root, &row.rel).is_file();
+        let readable = if kind.is_handed_off() {
+            on_disk
+        } else {
+            self.container_readable(container)
+        };
         ItemView {
             key: row.key(),
             library_id: row.library_id,
@@ -829,7 +850,7 @@ impl Catalog {
             title: row.title.clone(),
             kind,
             container,
-            readable: self.container_readable(container),
+            readable,
             size: row.size,
             mtime: row.mtime,
             page_count: row.page_count,
@@ -1879,11 +1900,7 @@ fn build_file_item(
 
 /// Absolute path of a relative item path inside its library.
 pub fn library_path(lib: &LibraryRow, rel: &str) -> PathBuf {
-    let mut p = PathBuf::from(&lib.root);
-    for part in rel.split('/').filter(|s| !s.is_empty()) {
-        p.push(part);
-    }
-    p
+    paths::library_path(&lib.root, rel)
 }
 
 fn rel_to_path(rel: &str) -> PathBuf {
