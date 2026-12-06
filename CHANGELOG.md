@@ -2,6 +2,30 @@
 
 All notable changes to MagpieCraft. Newest first. Dates are the day the work landed.
 
+## 0.12.1 - 2026-12-06 (in-app video and ebook reader)
+
+Added:
+
+- **In-app video viewer** (ffmpeg-sidecar decode, rodio audio): timeline slider with scrubbing, `<` back to the
+  library. Needs ffmpeg/ffprobe on PATH; common install locations are added automatically.
+- **Soft subtitles** in the video viewer: SRT, ASS/SSA sidecars and embedded tracks (cached as SRT); ASS override
+  and drawing codes are stripped, plain text overlay only.
+- **EPUB and PDF text reader** for ebooks (PDF text layer via `pdf-extract`; scanned PDFs still use the comic reader).
+
+Changed:
+
+- Desktop app opens video, audio and photos in-app instead of handing them to an external player. The CLI `open`
+  command still documents VLC/mpv for automation.
+- Mouse wheel direction in the comic reader and ebook view now matches Windows conventions.
+- HELP, README, ARCHITECTURE, FEATURE_MATRIX, READER_PARITY and the `magpiecraft-video` / `magpiecraft-ebooks`
+  MCP skills updated for the new viewers.
+
+Fixed:
+
+- Stale catalogue test that still expected the external-player reason for video.
+- `cargo test` no longer pops a Windows "file not found" dialog (the ebook open test launched the OS handler on a
+  temp PDF it then deleted).
+
 ## 0.12.0 - 2026-12-06 (persisted enrichment harvest)
 
 Added:
