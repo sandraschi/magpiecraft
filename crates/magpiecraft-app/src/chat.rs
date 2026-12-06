@@ -71,9 +71,8 @@ pub struct ChatTurn {
     pub prompt: String,
 }
 
-/// The dock state. Lives on the app; rendered as a bounded right panel.
+/// The dock state. Lives on the app; rendered in the resizable right sidebar.
 pub struct ChatDock {
-    pub maximized: bool,
     pub input: String,
     pub lines: Vec<ChatLine>,
     pub busy: bool,
@@ -87,7 +86,6 @@ pub struct ChatDock {
 impl ChatDock {
     pub fn new() -> Self {
         ChatDock {
-            maximized: false,
             input: String::new(),
             lines: Vec::new(),
             busy: false,

@@ -15,7 +15,9 @@ pub mod plex;
 
 use serde::{Deserialize, Serialize};
 use std::path::{Path, PathBuf};
-use std::process::Command;
+use std::process::{Child, Command, Stdio};
+#[cfg(windows)]
+use std::os::windows::process::CommandExt;
 
 pub type ToolResult<T> = Result<T, ToolError>;
 
@@ -54,6 +56,63 @@ pub const ENV_PLAYER: &str = "MAGPIECRAFT_PLAYER";
 /// word-level), then openai-whisper. The model downloads are the tool's own
 /// business; MagpieCraft never fetches models itself.
 pub const ENV_WHISPER: &str = "MAGPIECRAFT_WHISPER";
+
+/// On Windows, GUI launches often omit Scoop and other user PATH entries. Prepend
+/// known ffmpeg install locations so ffprobe is found before we download a bundle.
+pub fn augment_path_for_media_tools() {
+    #[cfg(windows)]
+    {
+        let mut prefix = Vec::new();
+        for dir in windows_ffmpeg_search_dirs() {
+            if dir.is_dir() {
+                prefix.push(dir);
+            }
+        }
+        if prefix.is_empty() {
+            return;
+        }
+        let tail = std::env::var_os("PATH").unwrap_or_default();
+        let mut parts: Vec<PathBuf> = prefix;
+        parts.extend(std::env::split_paths(&tail));
+        if let Ok(joined) = std::env::join_paths(parts) {
+            std::env::set_var("PATH", joined);
+        }
+    }
+}
+
+fn windows_ffmpeg_search_dirs() -> Vec<PathBuf> {
+    let mut dirs = vec![PathBuf::from(r"C:\Program Files\ffmpeg\bin")];
+    if let Ok(user) = std::env::var("USERPROFILE") {
+        let home = PathBuf::from(user);
+        dirs.push(home.join(r"scoop\shims"));
+        dirs.push(home.join(r"scoop\apps\ffmpeg\current\bin"));
+    }
+    dirs
+}
+
+fn find_in_search_dirs(base: &str, dirs: &[PathBuf]) -> Option<PathBuf> {
+    for dir in dirs {
+        let candidate = if cfg!(windows) {
+            dir.join(format!("{base}.exe"))
+        } else {
+            dir.join(base)
+        };
+        if candidate.is_file() {
+            return Some(candidate);
+        }
+    }
+    None
+}
+
+fn tool_beside_current_exe(base: &str) -> Option<PathBuf> {
+    let parent = std::env::current_exe().ok()?.parent()?.to_path_buf();
+    let candidate = if cfg!(windows) {
+        parent.join(format!("{base}.exe"))
+    } else {
+        parent.join(base)
+    };
+    candidate.is_file().then_some(candidate)
+}
 
 /// Resolve an executable: absolute path from `env`, else PATH, else the first
 /// existing candidate in `fallbacks`.
@@ -122,11 +181,52 @@ pub struct Toolchain {
     pub whisper: Option<PathBuf>,
 }
 
+/// ffprobe on PATH, `MAGPIECRAFT_FFPROBE`, or next to the resolved ffmpeg binary.
+pub fn resolve_ffprobe(tool: &Toolchain) -> Option<PathBuf> {
+    if let Some(p) = tool.ffprobe.as_ref().filter(|p| p.is_file()) {
+        return Some(p.clone());
+    }
+    let ffmpeg = tool.ffmpeg.as_ref()?;
+    let parent = ffmpeg.parent()?;
+    for name in ["ffprobe.exe", "ffprobe"] {
+        let candidate = parent.join(name);
+        if candidate.is_file() {
+            return Some(candidate);
+        }
+    }
+    None
+}
+
 impl Toolchain {
     pub fn detect() -> Self {
+        augment_path_for_media_tools();
+        #[cfg(windows)]
+        let win_dirs = windows_ffmpeg_search_dirs();
+        #[cfg(not(windows))]
+        let win_dirs: Vec<PathBuf> = Vec::new();
+
+        let ffmpeg = find_tool(ENV_FFMPEG, &["ffmpeg"], &[])
+            .or_else(|| tool_beside_current_exe("ffmpeg"))
+            .or_else(|| find_in_search_dirs("ffmpeg", &win_dirs));
+        let mut ffprobe = find_tool(ENV_FFPROBE, &["ffprobe"], &[])
+            .or_else(|| tool_beside_current_exe("ffprobe"))
+            .or_else(|| find_in_search_dirs("ffprobe", &win_dirs));
+        if ffprobe.is_none() {
+            if let Some(ref exe) = ffmpeg {
+                if let Some(parent) = exe.parent() {
+                    for name in ["ffprobe.exe", "ffprobe"] {
+                        let candidate = parent.join(name);
+                        if candidate.is_file() {
+                            ffprobe = Some(candidate);
+                            break;
+                        }
+                    }
+                }
+            }
+        }
         Toolchain {
-            ffprobe: find_tool(ENV_FFPROBE, &["ffprobe"], &[]),
-            ffmpeg: find_tool(ENV_FFMPEG, &["ffmpeg"], &[]),
+            ffprobe,
+            ffmpeg,
             seven_zip: find_tool(
                 ENV_SEVEN_ZIP,
                 &["7z", "7za", "7zr"],
@@ -326,6 +426,14 @@ pub fn choose_player(
 }
 
 impl Player {
+    /// Hand the file to whatever program the OS associates with its extension.
+    pub fn os_default() -> Self {
+        Player {
+            kind: PlayerKind::OsDefault,
+            exe: None,
+        }
+    }
+
     /// Discovery order: `MAGPIECRAFT_PLAYER`, then VLC, then mpv, then the shell.
     pub fn detect() -> Self {
         let explicit = std::env::var_os(ENV_PLAYER)
@@ -677,12 +785,10 @@ pub fn parse_ffprobe(json: &str) -> ToolResult<MediaInfo> {
 }
 
 pub fn ffprobe(tool: &Toolchain, path: &Path) -> ToolResult<MediaInfo> {
-    let exe = tool
-        .ffprobe
-        .as_ref()
+    let exe = resolve_ffprobe(tool)
         .ok_or_else(|| ToolError::Missing("ffprobe".to_string()))?;
     let out = run(
-        exe,
+        &exe,
         &[
             "-v",
             "error",
@@ -715,19 +821,43 @@ pub fn extract_subtitle(
         }
     }
     let map = format!("0:s:{stream}");
-    run(
-        exe,
-        &[
-            "-y",
-            "-loglevel",
-            "error",
-            "-i",
-            &video.display().to_string(),
-            "-map",
-            &map,
-            &out.display().to_string(),
-        ],
-    )?;
+    let input = video.display().to_string();
+    let output = out.display().to_string();
+    let to_srt = out
+        .extension()
+        .and_then(|e| e.to_str())
+        .is_some_and(|e| e.eq_ignore_ascii_case("srt"));
+    if to_srt {
+        run(
+            exe,
+            &[
+                "-y",
+                "-loglevel",
+                "error",
+                "-i",
+                &input,
+                "-map",
+                &map,
+                "-c:s",
+                "srt",
+                &output,
+            ],
+        )?;
+    } else {
+        run(
+            exe,
+            &[
+                "-y",
+                "-loglevel",
+                "error",
+                "-i",
+                &input,
+                "-map",
+                &map,
+                &output,
+            ],
+        )?;
+    }
     if out.is_file() {
         Ok(out.to_path_buf())
     } else {
@@ -736,6 +866,48 @@ pub fn extract_subtitle(
             format!("reported success but {} does not exist", out.display()),
         ))
     }
+}
+
+/// Decode one audio stream to stereo s16le PCM on stdout, paced with `-re`.
+/// `stream_index` is the global ffprobe stream index (`0:N` map), not the
+/// nth-audio ordinal.
+pub fn spawn_video_audio_pcm(
+    tool: &Toolchain,
+    media: &Path,
+    stream_index: u32,
+    start_secs: f64,
+) -> ToolResult<Child> {
+    let exe = tool
+        .ffmpeg
+        .as_ref()
+        .ok_or_else(|| ToolError::Missing("ffmpeg".to_string()))?;
+    let map = format!("0:{stream_index}");
+    let mut cmd = Command::new(exe);
+    cmd.stdin(Stdio::null())
+        .stderr(Stdio::piped())
+        .stdout(Stdio::piped());
+    #[cfg(windows)]
+    cmd.creation_flags(0x08000000);
+    if start_secs > 0.01 {
+        cmd.arg("-ss").arg(format!("{start_secs:.3}"));
+    }
+    cmd.args([
+        "-re",
+        "-i",
+        &media.display().to_string(),
+        "-map",
+        &map,
+        "-vn",
+        "-f",
+        "s16le",
+        "-ac",
+        "2",
+        "-ar",
+        "48000",
+        "-",
+    ]);
+    cmd.spawn()
+        .map_err(|e| ToolError::Io(e.to_string()))
 }
 
 /// Generate an SRT sidecar with whisperx (preferred: CUDA, word-level) or

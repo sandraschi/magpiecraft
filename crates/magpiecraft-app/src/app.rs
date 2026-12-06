@@ -16,6 +16,7 @@ use crate::onboard::OnboardState;
 use crate::posters::PosterCache;
 use crate::photo::PhotoView;
 use crate::video::VideoView;
+use crate::epub_view::EbookView;
 use crate::reader::{Action, ReaderView};
 use crate::skins::{BackdropStyle, CardDecorStyle, SkinId, SkinPalette};
 use crate::theme::{self, DashKpi, DashMediaPillar};
@@ -59,6 +60,7 @@ enum Page {
     Reader,
     Photo,
     Video,
+    Ebook,
     Organise,
     Stats,
     Settings,
@@ -245,6 +247,7 @@ pub struct MagpieApp {
     reader: Option<ReaderView>,
     photo: Option<PhotoView>,
     video: Option<VideoView>,
+    ebook: Option<EbookView>,
     stats: Option<StatsView>,
     status: String,
     skin: SkinId,
@@ -339,7 +342,9 @@ pub fn run(
     start_page: &str,
     expand_tree: bool,
 ) -> Result<(), String> {
-    let catalog = Catalog::open(paths).map_err(|e| e.to_string())?;
+    crate::ffmpeg_setup::ensure_ffmpeg_ffprobe();
+    let mut catalog = Catalog::open(paths).map_err(|e| e.to_string())?;
+    catalog.set_tools(magpiecraft_tools::Toolchain::detect());
     let options = eframe::NativeOptions {
         viewport: egui::ViewportBuilder::default()
             .with_inner_size([1280.0, 860.0])
@@ -377,8 +382,8 @@ impl MagpieApp {
         let zoom = settings.zoom.clamp(0.6, 2.5);
         let volume = settings.volume;
         let left_open = settings.left_open;
-        let left_width = settings.left_width;
-        let right_width = settings.right_width;
+        let left_width = settings.left_width.clamp(160.0, 520.0);
+        let right_width = settings.right_width.clamp(220.0, 520.0);
         let right_open = settings.right_open;
         let rt = settings.right_tab.trim().to_ascii_lowercase();
         let right_tab = if rt == "metadata" || rt == "inspector" {
@@ -425,6 +430,7 @@ impl MagpieApp {
             reader: None,
             photo: None,
             video: None,
+            ebook: None,
             stats: None,
             status: String::new(),
             skin,
@@ -636,7 +642,18 @@ impl MagpieApp {
         self.reader = Some(ReaderView::open(&mut self.catalog, &key));
         self.photo = None;
         self.video = None;
+        self.ebook = None;
         self.page = Page::Reader;
+    }
+
+    fn open_ebook(&mut self, key: &str) {
+        self.ebook = Some(EbookView::open(&self.catalog, key));
+        self.reader = None;
+        self.photo = None;
+        self.video = None;
+        self.audio.stop();
+        self.page = Page::Ebook;
+        self.status = "Book: Left/Right chapter, Esc back, F11 fullscreen".to_string();
     }
 
     fn open_video(&mut self, key: &str) {
@@ -649,17 +666,20 @@ impl MagpieApp {
                 .unwrap_or(0),
             Err(_) => 0,
         };
+        self.audio.stop();
         self.video = Some(VideoView::open(
             &self.catalog,
-            self.catalog.tools(),
             key,
             start,
+            self.settings.volume,
         ));
         self.reader = None;
         self.photo = None;
+        self.ebook = None;
         self.page = Page::Video;
         self.status =
-            "Video viewer: Space play/pause, arrows seek, F11 fullscreen, Esc back".to_string();
+            "Video: Space play/pause, Left/Right 6 s seek, F11 true fullscreen, Esc exit viewer"
+                .to_string();
     }
 
     fn persist_video_position(&mut self) {
@@ -687,6 +707,7 @@ impl MagpieApp {
         ));
         self.reader = None;
         self.video = None;
+        self.ebook = None;
         self.page = Page::Photo;
         self.status = if autoplay {
             "Slideshow: Space pause, arrows or side-click for prev/next, Esc back".to_string()
@@ -929,10 +950,31 @@ impl MagpieApp {
                     .item(&key)
                     .map(|i| i.kind)
                     .unwrap_or(MediaKind::Other);
-                if kind == MediaKind::Photo {
+                if kind.is_comicish() {
+                    self.open_reader(key);
+                } else if kind == MediaKind::Photo {
                     self.open_photo(&key, false);
                 } else if kind == MediaKind::Video {
                     self.open_video(&key);
+                } else if kind == MediaKind::Ebook {
+                    match self.catalog.item(&key) {
+                        Ok(item) => {
+                            if magpiecraft_core::catalog::ebook_opens_in_app_viewer(&item) {
+                                self.open_ebook(&key);
+                            } else {
+                                match self.catalog.open_item(&key) {
+                                    Ok(report) => {
+                                        let player =
+                                            report["player"].as_str().unwrap_or("handler");
+                                        self.status = format!("opened in {player}");
+                                        self.refresh();
+                                    }
+                                    Err(e) => self.status = format!("cannot open: {e}"),
+                                }
+                            }
+                        }
+                        Err(e) => self.status = format!("cannot open: {e}"),
+                    }
                 } else if kind == MediaKind::Audio {
                     self.play_audio(&key);
                 } else {
@@ -2013,7 +2055,7 @@ impl MagpieApp {
     fn persist_shell(&mut self) {
         self.settings.left_open = self.left_open;
         self.settings.left_width = self.left_width.clamp(160.0, 520.0);
-        self.settings.right_width = self.right_width.clamp(260.0, 520.0);
+        self.settings.right_width = self.right_width.clamp(220.0, 520.0);
         self.settings.right_open = self.right_open;
         self.settings.right_tab = if self.right_tab == RightTab::Metadata {
             "metadata".to_string()
@@ -2230,7 +2272,10 @@ impl MagpieApp {
                     actions.push(Act::Offset(1));
                     ui.close();
                 }
-                if matches!(self.page, Page::Reader | Page::Photo | Page::Video) {
+                if matches!(
+                    self.page,
+                    Page::Reader | Page::Photo | Page::Video | Page::Ebook
+                ) {
                     ui.separator();
                     let fs = if self.reader_fullscreen {
                         t(Str::ExitFullscreen, self.locale())
@@ -2387,9 +2432,10 @@ impl MagpieApp {
                 self.audio.stop();
                 self.scrub_pos = None;
             }
+            ui.separator();
             let mut title = title;
-            if title.chars().count() > 64 {
-                title = format!("{}...", title.chars().take(61).collect::<String>());
+            if title.chars().count() > 48 {
+                title = format!("{}...", title.chars().take(45).collect::<String>());
             }
             ui.label(egui::RichText::new(title).strong());
             if self.scrobble_ready() {
@@ -2399,50 +2445,46 @@ impl MagpieApp {
                         .color(theme::dim_text(ui)),
                 );
             }
+            ui.separator();
+
             let pos = self.audio.position();
-            let total = self.audio.duration();
-            match total {
-                Some(total) if total > Duration::ZERO => {
-                    let shown = self.scrub_pos.unwrap_or(pos.as_secs_f32());
-                    let mut value = shown.min(total.as_secs_f32());
+            let total = self.audio.duration().filter(|d| !d.is_zero());
+            const RIGHT_CLUSTER: f32 = 210.0;
+            let seek_w = (ui.available_width() - RIGHT_CLUSTER).max(120.0);
+            ui.allocate_ui_with_layout(
+                egui::vec2(seek_w, 22.0),
+                egui::Layout::left_to_right(egui::Align::Center),
+                |ui| {
+                    let pos_secs = pos.as_secs_f32();
+                    let (max_secs, time_label) = if let Some(total) = total {
+                        (
+                            total.as_secs_f32(),
+                            format!("{} / {}", fmt_time(pos), fmt_time(total)),
+                        )
+                    } else {
+                        let max_secs = pos_secs + 30.0;
+                        (max_secs.max(1.0), format!("{} / ?", fmt_time(pos)))
+                    };
+                    let shown = self.scrub_pos.unwrap_or(pos_secs);
+                    let mut value = shown.clamp(0.0, max_secs);
                     let response = ui.add_sized(
-                        egui::vec2(160.0, 18.0),
-                        egui::Slider::new(&mut value, 0.0..=total.as_secs_f32()).show_value(false),
+                        egui::vec2((seek_w - 72.0).max(60.0), 18.0),
+                        egui::Slider::new(&mut value, 0.0..=max_secs).show_value(false),
                     );
-                    if response.dragged() {
+                    if response.dragged() || response.changed() {
                         self.scrub_pos = Some(value);
                         self.audio.seek(Duration::from_secs_f32(value));
-                    } else {
+                    } else if !response.is_pointer_button_down_on() {
                         self.scrub_pos = None;
                     }
                     ui.label(
-                        egui::RichText::new(format!("{} / {}", fmt_time(pos), fmt_time(total)))
+                        egui::RichText::new(time_label)
                             .size(12.0)
                             .color(theme::dim_text(ui)),
                     );
-                }
-                _ => {
-                    ui.label(
-                        egui::RichText::new(fmt_time(pos))
-                            .size(12.0)
-                            .color(theme::dim_text(ui)),
-                    );
-                }
-            }
-            ui.separator();
-            ui.label("Vol");
-            let mut volume = self.audio.volume();
-            if ui
-                .add_sized(
-                    egui::vec2(70.0, 18.0),
-                    egui::Slider::new(&mut volume, 0.0..=1.0).show_value(false),
-                )
-                .changed()
-            {
-                self.audio.set_volume(volume);
-                self.settings.volume = self.audio.volume();
-                self.save_settings();
-            }
+                },
+            );
+
             ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                 if ui.small_button("X").clicked() {
                     let pos = self.audio.position();
@@ -2459,6 +2501,19 @@ impl MagpieApp {
                     .clicked()
                 {
                     self.open_audio_visualizer();
+                }
+                ui.label("Vol");
+                let mut volume = self.audio.volume();
+                if ui
+                    .add_sized(
+                        egui::vec2(70.0, 18.0),
+                        egui::Slider::new(&mut volume, 0.0..=1.0).show_value(false),
+                    )
+                    .changed()
+                {
+                    self.audio.set_volume(volume);
+                    self.settings.volume = self.audio.volume();
+                    self.save_settings();
                 }
             });
         });
@@ -2485,6 +2540,10 @@ impl MagpieApp {
                 Page::Video => match self.video.as_ref() {
                     Some(video) => format!("Video  {}", video.title()),
                     None => "Video".to_string(),
+                },
+                Page::Ebook => match self.ebook.as_ref() {
+                    Some(book) => format!("Book  {}", book.title()),
+                    None => "Book".to_string(),
                 },
                 Page::Stats => "Statistics".to_string(),
                 Page::Organise => "Renames".to_string(),
@@ -3632,9 +3691,7 @@ impl MagpieApp {
         });
     }
 
-    /// The chat dock: provider pill, context meter, messages, input bar.
-    /// Bounded like the fleet guardrail: 280 to 480 wide, wrapping text,
-    /// Send on the right of the input row.
+    /// Chat pane inside the right sidebar (wraps; does not cover the browser).
     fn show_chat(
         &mut self,
         ui: &mut egui::Ui,
@@ -3674,10 +3731,6 @@ impl MagpieApp {
                     if ui.checkbox(&mut tools, "Tools").changed() {
                         self.llm.tools_enabled = tools;
                         actions.push(Act::LlmSave);
-                    }
-                    let max_label = if self.chat.maximized { "Dock" } else { "Max" };
-                    if ui.small_button(max_label).clicked() {
-                        self.chat.maximized = !self.chat.maximized;
                     }
                     if ui.small_button("Clear").clicked() {
                         actions.push(Act::ChatClear);
@@ -4296,14 +4349,14 @@ impl MagpieApp {
                 title: t(Str::DashPillarVideo, loc),
                 subtitle: t(Str::DashPillarVideoSub, loc),
                 count: Self::stats_kind_count(&stats, &["video"]),
-                detail: "open with player",
+                detail: "in-app viewer (ffmpeg)",
                 accent: palette.kind_video,
             },
             DashMediaPillar {
                 title: t(Str::DashPillarAudio, loc),
                 subtitle: t(Str::DashPillarAudioSub, loc),
                 count: Self::stats_kind_count(&stats, &["audio"]),
-                detail: "in-app or handoff",
+                detail: "in-app audio bar",
                 accent: palette.kind_audio,
             },
             DashMediaPillar {
@@ -4993,7 +5046,7 @@ impl MagpieApp {
             "What this app is",
             &[
                 "MagpieCraft is a desktop catalogue and reader for comics, manga, magazines, film, music, books and photos you already store on your disks.",
-                "It indexes folders you choose into catalogue.db under its own data home, shows covers and metadata, opens comics, photos and video in built-in viewers (video via ffmpeg-sidecar), plays music in the audio bar, and hands ebooks to the OS reader. Plex, Jellyfin, Calibre and Immich supply read-only enrichment.",
+                "It indexes folders you choose into catalogue.db under its own data home, shows covers and metadata, opens comics, photos and video in built-in viewers (video via ffmpeg-sidecar), plays music in the audio bar, opens EPUB and text-based PDF in the text reader, and hands MOBI and similar formats to the OS reader. Plex, Jellyfin, Calibre and Immich supply read-only enrichment.",
                 "Optional harvest copies facts and poster JPEGs read-only from Plex, Jellyfin and Calibre. Chat and MCP can search and inspect that catalogue. Nothing here downloads from the internet.",
                 "It never writes into your library folders. Scans, caches, manifests and enrichment rows live in MagpieCraft's home only.",
             ],
@@ -5016,7 +5069,7 @@ impl MagpieApp {
                 "1. Settings: add a library (name, folder path, kind). Kinds decide how files are interpreted in that tree.",
                 "2. Scan: File menu, Scan all libraries, or Scan on the library row. Incremental scan skips unchanged paths.",
                 "3. Browse: Libraries page or left tree; / or the search row searches the whole catalogue.",
-                "4. Read or launch: Enter opens comics, photos and video in-app (ffmpeg required for video). Music plays in the audio bar. Ebooks use the system handler.",
+                "4. Read or launch: Enter opens comics, photos and video in-app (ffmpeg required for video). Music plays in the audio bar. EPUB opens in-app; other ebooks use the system handler.",
                 "5. Renames: review uncertain scanner names, build rename plans, read the diff, apply on confirm; journal supports undo.",
             ],
         );
@@ -5040,7 +5093,7 @@ impl MagpieApp {
             &[
                 "Catalogue: libraries, incremental scan, whole-collection search, series and reading progress.",
                 "Reader: CBZ and ZIP pages, CBR through 7-Zip, PDF through PdfCraft, ComicInfo metadata, spreads, half-page and right-to-left.",
-                "Playback: photos and films open in-app (video needs ffmpeg on PATH). Tracks use the audio bar. Ebooks use the system handler. Resume positions live in catalogue.db.",
+                "Playback: photos and films open in-app (video needs ffmpeg on PATH). Tracks use the audio bar. EPUB in-app; other ebooks use the system handler. Resume positions live in catalogue.db.",
                 "Renames: film and TV naming presets, rename plans with diff, journal and undo, quarantine instead of delete, review queue.",
                 "Verify: BLAKE3 manifests, duplicate and near-duplicate grouping, verification schedule, backup status and verified copies.",
                 "Drives: dashboard auto-checks disks, free space, and growth; Stats shows the same report.",
@@ -5147,7 +5200,7 @@ impl MagpieApp {
                 "Removing a library drops its index rows. The files stay on disk, but rescan the folder to get them back.",
                 "Rename, move and convert plans show a diff first and write a journal. Deletes go to quarantine, and Undo reverses the journal.",
                 "CBR needs 7-Zip and PDF needs PdfCraft on PATH; video identity needs ffprobe. The status command reports what was found.",
-                "Playback is a handoff: positions resume where you left off, but chapters, subtitle rendering and transcoding belong to the player.",
+                "Video uses the in-app viewer (ffmpeg-sidecar). Music uses the in-app audio bar. Resume positions for film and tracks live in catalogue.db.",
                 "A chat answer is grounded in this catalogue, not the internet. With a cloud provider selected, the app says so before anything is sent.",
             ],
         );
@@ -5627,9 +5680,22 @@ impl MagpieApp {
             self.left_open = !self.left_open;
             self.persist_shell();
         }
+        if !typing && self.page == Page::Video {
+            if let Some(video) = self.video.as_mut() {
+                video.keyboard_action(ctx);
+            }
+        }
+        if !typing && self.page == Page::Ebook {
+            if let Some(book) = self.ebook.as_mut() {
+                book.keyboard_action(ctx);
+            }
+        }
         if !typing
             && f11
-            && (self.page == Page::Reader || self.page == Page::Photo || self.page == Page::Video)
+            && (self.page == Page::Reader
+                || self.page == Page::Photo
+                || self.page == Page::Video
+                || self.page == Page::Ebook)
         {
             self.toggle_reader_fullscreen(ctx);
         }
@@ -5662,7 +5728,8 @@ impl eframe::App for MagpieApp {
                 .as_ref()
                 .is_some_and(|r| r.blocks_window_ctrl_wheel(ctx)))
             || (self.page == Page::Photo && self.photo.is_some())
-            || (self.page == Page::Video && self.video.is_some());
+            || (self.page == Page::Video && self.video.is_some())
+            || (self.page == Page::Ebook && self.ebook.is_some());
         if !block_window_ctrl_wheel {
             if let Some(next) = theme::handle_ctrl_wheel(ctx, self.zoom) {
                 self.set_zoom(ctx, next);
@@ -5688,6 +5755,9 @@ impl eframe::App for MagpieApp {
         let covers_dir = self.catalog.paths().covers_dir().to_path_buf();
         self.posters.poll(ctx, &covers_dir);
         self.poll_audio(ctx);
+        if let Some(err) = self.video.as_mut().and_then(|v| v.take_audio_error()) {
+            self.status = err;
+        }
         if self.palette().backdrop.animated() {
             ctx.request_repaint();
         }
@@ -5701,7 +5771,8 @@ impl eframe::App for MagpieApp {
 
         let immersive_reader = (self.page == Page::Reader
             || self.page == Page::Photo
-            || self.page == Page::Video)
+            || self.page == Page::Video
+            || self.page == Page::Ebook)
             && self.reader_fullscreen;
 
         // Root Ui from eframe is unbounded; egui Panel/CentralPanel do not lay out correctly.
@@ -5743,35 +5814,38 @@ impl eframe::App for MagpieApp {
             && self.page != Page::Reader
             && self.page != Page::Photo
             && self.page != Page::Video
+            && self.page != Page::Ebook
             && !immersive_reader;
         let show_right_rail = self.right_open
             && self.page != Page::Reader
             && self.page != Page::Photo
             && self.page != Page::Video
-            && !immersive_reader
-            && !self.chat.maximized;
+            && self.page != Page::Ebook
+            && !immersive_reader;
 
         ui.scope_builder(egui::UiBuilder::new().max_rect(content), |ui| {
             let palette = self.palette();
             let time_sec = ui.input(|i| i.time) as f32;
             theme::paint_backdrop(ui, &palette, content, &self.decor(), time_sec);
-            if self.right_open && self.chat.maximized {
-                match self.right_tab {
-                    RightTab::Chat => self.show_chat(ui, content, &palette, &mut actions),
-                    RightTab::Metadata => {
-                        self.show_metadata(ui, content, &palette, &mut actions)
-                    }
-                }
+            const RIGHT_SPLITTER_W: f32 = 6.0;
+            const LEFT_SPLITTER_W: f32 = 6.0;
+            const MIN_BROWSE_W: f32 = 300.0;
+            const MIN_LEFT_W: f32 = 160.0;
+            const MAX_LEFT_W: f32 = 520.0;
+            let rail_reserve = if show_right_rail {
+                self.right_width.clamp(220.0, 520.0) + RIGHT_SPLITTER_W
             } else {
-                const RIGHT_SPLITTER_W: f32 = 6.0;
+                0.0
+            };
+            let max_left_w = (content.width() - MIN_BROWSE_W - rail_reserve - LEFT_SPLITTER_W)
+                .max(0.0);
                 let mut rest = content;
                 let mut audio_strip: Option<egui::Rect> = None;
-                if show_left && content.width() > 620.0 {
-                    const SPLITTER_W: f32 = 6.0;
+                if show_left && max_left_w >= MIN_LEFT_W {
                     let left_w = self
                         .left_width
-                        .clamp(160.0, 520.0)
-                        .min(content.width() * 0.5);
+                        .clamp(MIN_LEFT_W, MAX_LEFT_W)
+                        .min(max_left_w);
                     let left_rect = egui::Rect::from_min_max(
                         content.min,
                         egui::pos2(content.left() + left_w, content.bottom()),
@@ -5780,6 +5854,8 @@ impl eframe::App for MagpieApp {
                     let tree_out = ui.scope_builder(
                         egui::UiBuilder::new().max_rect(left_rect),
                         |ui| {
+                            ui.set_min_width(left_rect.width());
+                            ui.set_max_width(left_rect.width());
                             ui.set_min_height(left_rect.height());
                             theme::tree_surface_frame(&palette)
                                 .show(ui, |ui| {
@@ -5812,15 +5888,15 @@ impl eframe::App for MagpieApp {
                     let split_x = left_rect.right();
                     let splitter_rect = egui::Rect::from_min_max(
                         egui::pos2(split_x, content.top()),
-                        egui::pos2(split_x + SPLITTER_W, content.bottom()),
+                        egui::pos2(split_x + LEFT_SPLITTER_W, content.bottom()),
                     );
                     let split_id = ui.scope_id().with("left_tree_splitter");
                     let split_resp =
                         ui.interact(splitter_rect, split_id, egui::Sense::drag());
                     if split_resp.dragged() {
                         self.left_width = (self.left_width + split_resp.drag_delta().x)
-                            .clamp(160.0, 520.0)
-                            .min(content.width() * 0.5);
+                            .clamp(MIN_LEFT_W, MAX_LEFT_W)
+                            .min(max_left_w);
                     }
                     if split_resp.drag_stopped() {
                         self.persist_shell();
@@ -5831,8 +5907,8 @@ impl eframe::App for MagpieApp {
                     }
                     ui.painter().line_segment(
                         [
-                            egui::pos2(split_x + SPLITTER_W * 0.5, content.top()),
-                            egui::pos2(split_x + SPLITTER_W * 0.5, content.bottom()),
+                            egui::pos2(split_x + LEFT_SPLITTER_W * 0.5, content.top()),
+                            egui::pos2(split_x + LEFT_SPLITTER_W * 0.5, content.bottom()),
                         ],
                         egui::Stroke::new(
                             if split_resp.hovered() || split_resp.dragged() {
@@ -5844,14 +5920,20 @@ impl eframe::App for MagpieApp {
                         ),
                     );
                     rest = egui::Rect::from_min_max(
-                        egui::pos2(split_x + SPLITTER_W + 2.0, content.top()),
+                        egui::pos2(split_x + LEFT_SPLITTER_W, content.top()),
                         content.right_bottom(),
                     );
                 }
-                let rail_w = if show_right_rail && rest.width() > 460.0 {
-                    self.right_width
-                        .clamp(260.0, 520.0)
-                        .min(rest.width() * 0.85)
+                let rail_w = if show_right_rail {
+                    let max_rail =
+                        (rest.width() - MIN_BROWSE_W - RIGHT_SPLITTER_W).max(0.0);
+                    if max_rail < 220.0 {
+                        0.0
+                    } else {
+                        self.right_width
+                            .clamp(220.0, 520.0)
+                            .min(max_rail)
+                    }
                 } else {
                     0.0
                 };
@@ -6010,6 +6092,40 @@ impl eframe::App for MagpieApp {
                                 self.video = None;
                             }
                         }
+                        Page::Ebook => {
+                            let mut back = false;
+                            let viewport = ui.max_rect();
+                            if let Some(book) = self.ebook.as_mut() {
+                                match book.show(
+                                    ui,
+                                    viewport,
+                                    &palette,
+                                    self.reader_fullscreen,
+                                ) {
+                                    Action::Back => back = true,
+                                    Action::ToggleFullscreen => {
+                                        actions.push(Act::ToggleFullscreen);
+                                    }
+                                    Action::None => {}
+                                }
+                            } else {
+                                ui.label("No book is open.");
+                                back = true;
+                            }
+                            if back {
+                                if let Some(book) = self.ebook.as_mut() {
+                                    book.persist_progress(&mut self.catalog);
+                                }
+                                if self.reader_fullscreen {
+                                    self.reader_fullscreen = false;
+                                    ctx.send_viewport_cmd(egui::ViewportCommand::Fullscreen(
+                                        false,
+                                    ));
+                                }
+                                self.page = Page::Browse;
+                                self.ebook = None;
+                            }
+                        }
                         Page::Stats => {
                             egui::ScrollArea::vertical()
                                 .auto_shrink([false, false])
@@ -6059,9 +6175,11 @@ impl eframe::App for MagpieApp {
                     let split_resp =
                         ui.interact(splitter_rect, split_id, egui::Sense::drag());
                     if split_resp.dragged() {
+                        let max_rail =
+                            (rest.width() - MIN_BROWSE_W - RIGHT_SPLITTER_W).max(0.0);
                         self.right_width = (self.right_width - split_resp.drag_delta().x)
-                            .clamp(260.0, 520.0)
-                            .min(rest.width() * 0.85);
+                            .clamp(220.0, 520.0)
+                            .min(max_rail.max(220.0));
                     }
                     if split_resp.drag_stopped() {
                         self.persist_shell();
@@ -6090,7 +6208,10 @@ impl eframe::App for MagpieApp {
                     );
                     ui.scope_builder(egui::UiBuilder::new().max_rect(rail_rect), |ui| {
                         let palette = self.palette();
+                        ui.set_min_height(rail_rect.height());
                         let mut tab_changed = false;
+                        theme::tree_surface_frame(&palette).show(ui, |ui| {
+                        ui.set_min_height(rail_rect.height() - 12.0);
                         ui.horizontal(|ui| {
                             if ui
                                 .selectable_label(self.right_tab == RightTab::Chat, "Chat")
@@ -6131,6 +6252,7 @@ impl eframe::App for MagpieApp {
                         if tab_changed {
                             self.persist_shell();
                         }
+                        });
                     });
                 }
                 if audio_height > 0.0 && audio_strip.is_none() {
@@ -6145,18 +6267,7 @@ impl eframe::App for MagpieApp {
                     });
                 }
                 ui.advance_cursor_after_rect(content);
-            }
         });
-
-        if self.right_open && self.chat.maximized && audio_height > 0.0 {
-            let bar = egui::Rect::from_min_max(
-                egui::pos2(content.left(), content.bottom()),
-                egui::pos2(content.right(), content.bottom() + audio_height),
-            );
-            ui.scope_builder(egui::UiBuilder::new().max_rect(bar), |ui| {
-                theme::chrome_frame(&palette).show(ui, |ui| self.audio_bar(ui));
-            });
-        }
 
         if !immersive_reader {
             ui.scope_builder(egui::UiBuilder::new().max_rect(status), |ui| {

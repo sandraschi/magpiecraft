@@ -10,7 +10,8 @@ use crate::skins::SkinPalette;
 use crate::theme;
 use egui::Color32;
 use magpiecraft_core::{
-    config::Settings, BrowseView, Catalog, FolderView, ItemView, MediaPillar, SearchView,
+    config::Settings, BrowseView, Catalog, FolderView, ItemView, MediaKind, MediaPillar,
+    SearchView,
 };
 use serde_json::Value;
 use std::path::PathBuf;
@@ -52,6 +53,22 @@ pub struct Selection {
     pub title: String,
     pub subtitle: String,
     pub library: Option<String>,
+}
+
+pub fn sel_open_for_kind(kind: MediaKind) -> SelOpen {
+    if kind.is_comicish() {
+        SelOpen::Read
+    } else {
+        SelOpen::Launch
+    }
+}
+
+pub fn nav_open_for_kind(key: String, kind: MediaKind) -> Nav {
+    if kind.is_comicish() {
+        Nav::Read(key)
+    } else {
+        Nav::Launch(key)
+    }
 }
 
 pub struct BrowseState {
@@ -1015,28 +1032,43 @@ fn search_results(
         selected,
         |hit: &magpiecraft_core::SearchHit| hit.key.as_str(),
         |ui, hit, width| {
-            let art = cover(
-                ui,
-                width,
-                &hit.key,
-                covers,
-                posters,
-                catalog,
-                palette,
-                decor,
-                CoverFace::Page(None),
-            );
+            let comicish = hit.kind.is_comicish();
+            let art = if comicish {
+                cover(
+                    ui,
+                    width,
+                    &hit.key,
+                    covers,
+                    posters,
+                    catalog,
+                    palette,
+                    decor,
+                    CoverFace::Page(Some(palette.kind_color(hit.kind))),
+                )
+            } else {
+                cover(
+                    ui,
+                    width,
+                    &hit.key,
+                    covers,
+                    posters,
+                    catalog,
+                    palette,
+                    decor,
+                    CoverFace::Label(hit.kind.as_str()),
+                )
+            };
             let library = if hit.where_.is_empty() {
                 hit.library.clone()
             } else {
                 format!("{} / {}", hit.library, hit.where_)
             };
-            let response = card_label(ui, &hit.title, &library, None, palette);
+            let response = card_label(ui, &hit.title, &library, Some(hit.kind), palette);
             if response.double_clicked() || art.double_clicked() {
-                *nav = Nav::Read(hit.key.clone());
+                *nav = nav_open_for_kind(hit.key.clone(), hit.kind);
             } else if response.clicked() || art.clicked() {
                 *nav = Nav::Select(Selection {
-                    open: SelOpen::Read,
+                    open: sel_open_for_kind(hit.kind),
                     key: hit.key.clone(),
                     title: hit.title.clone(),
                     subtitle: library,

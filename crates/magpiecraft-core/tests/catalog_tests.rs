@@ -667,8 +667,7 @@ fn a_video_library_is_catalogued_as_video() {
 }
 
 #[test]
-fn opening_a_film_records_it_even_when_the_player_is_missing() {
-    use magpiecraft_core::{Player, PlayerKind};
+fn films_are_played_in_the_app_not_open_item() {
     let home = tmp("open-home");
     let root = tmp("open-library");
     std::fs::write(root.join("Alien 1979.mkv"), b"not really a film").unwrap();
@@ -678,17 +677,11 @@ fn opening_a_film_records_it_even_when_the_player_is_missing() {
     c.scan(None, false).unwrap();
     let item = c.browse(Some("lib:1|")).unwrap().items.remove(0);
 
-    // A player that is not there: the launch fails, loudly, but the attempt is
-    // still recorded so the film shows up in "continue" rather than vanishing.
-    c.set_player_override(Some(Player {
-        kind: PlayerKind::Vlc,
-        exe: Some(home.join("no-such-player.exe")),
-    }));
-    c.set_position(&item.key, 90).unwrap();
     let err = c.open_item(&item.key).unwrap_err();
-    assert_eq!(err.kind(), "tool");
-    assert!(err.to_string().contains("no-such-player"), "{err}");
+    assert_eq!(err.kind(), "invalid");
+    assert!(err.to_string().contains("in-app viewer"), "{err}");
 
+    c.set_position(&item.key, 90).unwrap();
     let continuing = c.continue_reading(10).unwrap();
     let entry = continuing["entries"]
         .as_array()
@@ -699,6 +692,50 @@ fn opening_a_film_records_it_even_when_the_player_is_missing() {
     assert_eq!(entry["kind"], serde_json::json!("video"));
     assert_eq!(entry["label"], serde_json::json!("1:30"));
     assert_eq!(entry["position_secs"], serde_json::json!(90));
+    drop(c);
+    std::fs::remove_dir_all(&home).unwrap();
+    std::fs::remove_dir_all(&root).unwrap();
+}
+
+#[test]
+fn audio_is_played_in_the_app_not_open_item() {
+    let home = tmp("audio-open-home");
+    let root = tmp("audio-open-library");
+    std::fs::write(root.join("Track 01.flac"), b"not really audio").unwrap();
+    let mut c = catalog(&home);
+    c.add_library("Music", &root.display().to_string(), "audio", false, None)
+        .unwrap();
+    c.scan(None, false).unwrap();
+    let item = c.browse(Some("lib:1|")).unwrap().items.remove(0);
+    let err = c.open_item(&item.key).unwrap_err();
+    assert_eq!(err.kind(), "invalid");
+    assert!(err.to_string().contains("audio bar"), "{err}");
+    drop(c);
+    std::fs::remove_dir_all(&home).unwrap();
+    std::fs::remove_dir_all(&root).unwrap();
+}
+
+#[test]
+fn opening_an_ebook_uses_the_os_handler_not_the_video_player() {
+    let home = tmp("ebook-open-home");
+    let root = tmp("ebook-open-library");
+    std::fs::write(root.join("Byte 1976.pdf"), b"%PDF-1.4 minimal").unwrap();
+    let mut c = catalog(&home);
+    c.add_library("Books", &root.display().to_string(), "ebook", false, None)
+        .unwrap();
+    c.scan(None, false).unwrap();
+    let item = c.browse(Some("lib:1|")).unwrap().items.remove(0);
+    use magpiecraft_core::{Player, PlayerKind};
+    c.set_player_override(Some(Player {
+        kind: PlayerKind::Vlc,
+        exe: Some(home.join("no-such-vlc.exe")),
+    }));
+    let out = c.open_item(&item.key).unwrap();
+    assert_eq!(
+        out["player"],
+        serde_json::json!("the OS default handler"),
+        "{out}"
+    );
     drop(c);
     std::fs::remove_dir_all(&home).unwrap();
     std::fs::remove_dir_all(&root).unwrap();

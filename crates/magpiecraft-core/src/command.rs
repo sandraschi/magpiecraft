@@ -95,7 +95,7 @@ pub enum Command {
         page: usize,
         out: String,
     },
-    /// Hand an item to the player or the OS handler, with its resume position.
+    /// Open a non-in-app ebook with the OS handler (MOBI, AZW, etc.). Comics, photos, video and audio are in-app only.
     OpenItem {
         key: String,
     },

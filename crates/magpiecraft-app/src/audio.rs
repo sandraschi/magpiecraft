@@ -12,7 +12,7 @@
 //! invoked-not-linked pattern the rest of the fleet uses for ffprobe/7-Zip.
 //! Anything else reports unsupported instead of stalling.
 
-use magpiecraft_tools::Toolchain;
+use magpiecraft_tools::{ffprobe, Toolchain};
 use rodio::source::Source;
 use rodio::{Decoder, DeviceSinkBuilder, MixerDeviceSink, Player};
 use std::fs::File;
@@ -117,6 +117,22 @@ impl AudioPlayer {
             .to_ascii_lowercase()
     }
 
+    /// Rodio often returns no total for MP3; ffprobe fills the gap for the seek bar.
+    fn duration_for_path(
+        tools: &Toolchain,
+        path: &Path,
+        decoder_hint: Option<Duration>,
+    ) -> Option<Duration> {
+        if let Some(d) = decoder_hint.filter(|d| !d.is_zero()) {
+            return Some(d);
+        }
+        ffprobe(tools, path)
+            .ok()
+            .and_then(|info| info.duration_seconds)
+            .filter(|s| *s > 0.0)
+            .map(Duration::from_secs_f64)
+    }
+
     fn ensure_sink(&mut self) -> Result<(), String> {
         if self.sink.is_none() {
             let handle = DeviceSinkBuilder::open_default_sink()
@@ -159,12 +175,13 @@ impl AudioPlayer {
             if is_native {
                 let file =
                     File::open(path).map_err(|e| format!("cannot open {}: {e}", path.display()))?;
-                let duration = Decoder::try_from(
+                let decoder_hint = Decoder::try_from(
                     file.try_clone()
                         .map_err(|e| format!("cannot open {}: {e}", path.display()))?,
                 )
                 .ok()
                 .and_then(|d| d.total_duration());
+                let duration = Self::duration_for_path(tools, path, decoder_hint);
                 let source = Decoder::try_from(file)
                     .map_err(|e| format!("unsupported audio ({}): {e}", path.display()))?;
                 player.append(source);
@@ -186,9 +203,10 @@ impl AudioPlayer {
                 let bytes = std::fs::read(&out)
                     .map_err(|e| format!("cannot convert {}: {e}", path.display()))?;
                 let _ = std::fs::remove_file(&out);
-                let duration = Decoder::try_from(Cursor::new(bytes.clone()))
+                let decoder_hint = Decoder::try_from(Cursor::new(bytes.clone()))
                     .ok()
                     .and_then(|d| d.total_duration());
+                let duration = Self::duration_for_path(tools, path, decoder_hint);
                 let source = Decoder::try_from(Cursor::new(bytes))
                     .map_err(|e| format!("unsupported audio ({}): {e}", path.display()))?;
                 player.append(source);

@@ -84,7 +84,7 @@ Binding product tiers and decisions: [PRD.md](PRD.md) and fleet `mcp-central-doc
 | Reader: fit width wheel pan and Ctrl+wheel in-page zoom (fit page: wheel pages, Ctrl+wheel window) | Implemented |
 | Reader: CBR/RAR and PDF pages (7-Zip and PdfCraft) | Implemented |
 | Reader: prefetch and decode off the UI thread | Implemented |
-| In-app video viewer (`ffmpeg-sidecar` + subprocess ffmpeg); music in audio bar; ebooks OS hand-off | Partial | Video audio muted in viewer; CLI `open` still uses VLC/mpv |
+| In-app video viewer (`ffmpeg-sidecar` + subprocess ffmpeg); switchable audio and SRT/VTT subs; music in audio bar | Partial | ASS burn-in not in viewer; CLI `open` still VLC/mpv |
 | Open with player (CLI/MCP): resume, VLC/mpv/OS discovery, continue row | Implemented |
 | Video/audio/photo/ebook posters: Plex bundles, Calibre `cover.jpg`, sidecars, preview thumbs, ffmpeg frames; photos use their own image | Implemented | `poster.sweep` / dashboard **Sweep all**; sources tracked in `poster.stats` |
 | Metadata enrichment: Plex, Jellyfin, Calibre into inspector fields | Implemented | See [PLEX.md](PLEX.md), [JELLYFIN.md](JELLYFIN.md), [CALIBRE.md](CALIBRE.md); [IMMICH.md](IMMICH.md) detection only |

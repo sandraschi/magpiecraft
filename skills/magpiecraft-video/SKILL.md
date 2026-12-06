@@ -1,13 +1,17 @@
 ---
 name: magpiecraft-video
-description: Films and series: playback handoff, subtitles, technical identity.
+description: Films and series: in-app viewer, subtitles, technical identity.
 ---
 
 # Video in MagpieCraft
 
-Video items are never decoded in the app. Playback is a handoff: VLC first
-(`--start-time`), mpv second (`--start`), then the OS handler. The position
-is recorded and resumes on the next launch.
+The **desktop app** plays video in the built-in viewer (ffmpeg-sidecar decode,
+textures in egui). Keyboard: Space play/pause, arrows seek, Esc exit, F11
+fullscreen. Audio and embedded subtitle tracks use ffprobe; sidecar `.srt`/`.vtt`
+are listed when present. Resume seconds live in `catalogue.db`.
+
+CLI/MCP `open` does **not** hand films to VLC or mpv; use the app or
+`progress.set` for automation.
 
 ## Identity and inspection
 

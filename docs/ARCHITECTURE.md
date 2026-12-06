@@ -322,8 +322,8 @@ subtitles over video, which belongs to the player (D8).
 | Ebooks | OS handler | OS handler |
 
 The fleet rule stays **invoke ffmpeg, do not link libav**: the sidecar crate spawns the same binary as
-poster extraction (`MAGPIECRAFT_FFMPEG`, then `PATH`). Viewer audio is muted for now; synced audio is
-a follow-up.
+poster extraction (`MAGPIECRAFT_FFMPEG`, then `PATH`). The viewer runs a second ffmpeg for PCM audio
+(rodio) and soft subtitles from sidecars or embedded tracks extracted to cache.
 
 External players when automation or codecs need them:
 

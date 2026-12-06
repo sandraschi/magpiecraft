@@ -167,7 +167,7 @@ pub fn show_tree(
     selected_key: Option<&str>,
 ) -> TreeOut {
     let mut out = TreeOut::None;
-    let label_width = (ui.max_rect().width() - 28.0).max(80.0);
+    let label_width = ui.available_width().max(48.0);
 
     // Group libraries under their drive letter first, so the header buttons
     // can expand or collapse every known drive and library in one click.

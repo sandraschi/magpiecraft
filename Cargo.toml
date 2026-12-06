@@ -34,6 +34,9 @@ image = { version = "0.25", default-features = false, features = ["jpeg", "png",
 eframe = { version = "0.37", default-features = false, features = ["default_fonts", "wgpu"] }
 egui = "0.37"
 clap = { version = "4.5", features = ["derive"] }
+rbook = { version = "0.7.13", default-features = false, features = ["threadsafe", "prelude"] }
+html2text = "0.15"
+pdf-extract = "0.12"
 
 [workspace.lints.clippy]
 unwrap_used = "deny"

@@ -138,11 +138,10 @@ impl Catalog {
         &self.tools
     }
 
-    /// Hand one item to the program that can actually show it: the player for
-    /// video and audio, the OS handler for books and photos. The position it left
-    /// off at is passed on when the player supports it, and remembered either way.
+    /// Hand an ebook that is not read in-app (MOBI, AZW, etc.) to the OS default handler.
     ///
-    /// Comics are not handed off: they are read in this app's reader.
+    /// Comics, photos, video and audio are opened in the desktop app, not here.
+    /// Progress for video and audio is stored via `set_position` / the in-app viewers.
     pub fn open_item(&mut self, key: &str) -> MagpieResult<Value> {
         let (lib, row) = self.resolve_item(key)?;
         let kind = MediaKind::parse(&row.media_kind)
@@ -150,6 +149,21 @@ impl Catalog {
         if kind.is_comicish() {
             return Err(MagpieError::invalid(
                 "comics are read in the reader, not handed to a player",
+            ));
+        }
+        if kind == MediaKind::Photo {
+            return Err(MagpieError::invalid(
+                "photos are viewed in the in-app viewer, not handed to a player",
+            ));
+        }
+        if kind == MediaKind::Video {
+            return Err(MagpieError::invalid(
+                "video is played in the in-app viewer (ffmpeg), not handed to VLC or mpv",
+            ));
+        }
+        if kind == MediaKind::Audio {
+            return Err(MagpieError::invalid(
+                "audio is played in the in-app audio bar, not handed to an external player",
             ));
         }
         if !kind.is_handed_off() {
@@ -181,7 +195,8 @@ impl Catalog {
             .progress_get(&row.key())?
             .and_then(|p| p.position_secs)
             .filter(|p| *p > 0);
-        let player = self.player();
+        let player = Player::os_default();
+        debug_assert_eq!(kind, MediaKind::Ebook);
         // Record the open before launching: if the player takes the process name,
         // the catalogue still knows which film was started and when.
         self.store.progress_set_position(
@@ -206,7 +221,7 @@ impl Catalog {
             "exe": player.exe.as_ref().map(|p| p.display().to_string()),
             "start_secs": position,
             "duration_secs": duration,
-            "note": "MagpieCraft launches the player; it does not decode video itself",
+            "note": "MagpieCraft opened this ebook with the OS handler",
         }))
     }
 
@@ -825,21 +840,7 @@ impl Catalog {
         let libs = self.store.libraries()?;
         let hits = rows
             .iter()
-            .map(|row| {
-                let library = libs
-                    .iter()
-                    .find(|l| l.id == row.library_id)
-                    .map(|l| l.name.clone())
-                    .unwrap_or_default();
-                SearchHit {
-                    key: row.key(),
-                    title: row.title.clone(),
-                    library,
-                    where_: row.parent.clone(),
-                    container: ContainerKind::parse(&row.container).unwrap_or(ContainerKind::File),
-                    page_count: row.page_count,
-                }
-            })
+            .map(|row| self.search_hit_from_row(row, &libs))
             .collect::<Vec<_>>();
         Ok(SearchView {
             count: hits.len(),
@@ -860,21 +861,7 @@ impl Catalog {
         let libs = self.store.libraries()?;
         let hits = rows
             .iter()
-            .map(|row| {
-                let library = libs
-                    .iter()
-                    .find(|l| l.id == row.library_id)
-                    .map(|l| l.name.clone())
-                    .unwrap_or_default();
-                SearchHit {
-                    key: row.key(),
-                    title: row.title.clone(),
-                    library,
-                    where_: row.parent.clone(),
-                    container: ContainerKind::parse(&row.container).unwrap_or(ContainerKind::File),
-                    page_count: row.page_count,
-                }
-            })
+            .map(|row| self.search_hit_from_row(row, &libs))
             .collect::<Vec<_>>();
         let label = match pillar {
             MediaPillar::Video => "Video",
@@ -936,6 +923,24 @@ impl Catalog {
             needs_review: row.needs_review,
             comic_info: row.comic_info,
             progress: self.progress_view(&row.key()),
+        }
+    }
+
+    fn search_hit_from_row(&self, row: &ItemRow, libs: &[LibraryRow]) -> SearchHit {
+        let lib = libs.iter().find(|l| l.id == row.library_id);
+        let library = lib.map(|l| l.name.clone()).unwrap_or_default();
+        let kind = MediaKind::parse(&row.media_kind).unwrap_or_else(|| {
+            lib.and_then(|l| MediaKind::parse(&l.kind))
+                .unwrap_or(MediaKind::Other)
+        });
+        SearchHit {
+            key: row.key(),
+            title: row.title.clone(),
+            library,
+            where_: row.parent.clone(),
+            container: ContainerKind::parse(&row.container).unwrap_or(ContainerKind::File),
+            page_count: row.page_count,
+            kind,
         }
     }
 
@@ -1983,16 +1988,30 @@ pub fn classify_item(name: &str, library_kind: MediaKind) -> Option<(ContainerKi
     }
 }
 
+/// True when Launch should use the in-app text reader (EPUB via rbook, PDF text via pdf-extract).
+pub fn ebook_opens_in_app_viewer(item: &ItemView) -> bool {
+    if item.kind != MediaKind::Ebook {
+        return false;
+    }
+    match item.container {
+        ContainerKind::Pdf => true,
+        ContainerKind::File => scan::extension(&item.rel) == "epub",
+        _ => false,
+    }
+}
+
 /// Why an item has no page list, in words a user can act on.
 pub fn no_pages_reason(kind: MediaKind) -> &'static str {
     match kind {
         MediaKind::Video => {
-            "video is played in your own player (mpv, Jellyfin, the OS); MagpieCraft does not play media"
+            "video opens in the in-app viewer (needs ffmpeg on PATH); double-click or Enter to launch"
         }
         MediaKind::Audio => {
-            "audio is played in your own player (DJCraft, Jellyfin, the OS); MagpieCraft does not play media"
+            "audio plays in the in-app audio bar; double-click or Enter to start playback"
         }
-        MediaKind::Ebook => "books are read in BookCraft or your own reader; this is a page reader for comics",
+        MediaKind::Ebook => {
+            ".epub and text-based PDF open in the text reader; scanned PDF needs PdfCraft page reader; MOBI uses your system reader"
+        }
         MediaKind::Photo => "a single photo has no page list",
         _ => "this item has no page list",
     }

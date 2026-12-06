@@ -114,7 +114,7 @@ enum Cmd {
         #[arg(long)]
         out: String,
     },
-    /// Open an item in the player (video, audio) or the OS handler (books, photos).
+    /// Open a non-in-app ebook with the OS handler (video, audio, comics and photos are in-app in the desktop app).
     Open { key: String },
     /// Set the printed-page offset of one item.
     Offset { key: String, value: i32 },

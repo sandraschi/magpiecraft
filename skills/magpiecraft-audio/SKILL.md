@@ -1,13 +1,16 @@
 ---
 name: magpiecraft-audio
-description: Music and audiobooks: track order, playback handoff, conversion.
+description: Music and audiobooks: in-app audio bar, track order, conversion.
 ---
 
 # Audio in MagpieCraft
 
-Audio items are tracks and audiobooks. Like video, they are never decoded in
-the app: the same VLC, mpv, OS-handler handoff plays them, and the position
-resumes where it stopped.
+Audio items are tracks and audiobooks. The **desktop app** plays them in the
+bottom **audio bar** (rodio): play/pause, seek, volume, scrobble, and an optional
+built-in visualizer. Positions are stored in `catalogue.db` and resume on the next play.
+
+CLI/MCP `open` does **not** launch VLC or mpv for audio; use the app or
+`progress.set` for automation.
 
 ## Order and identity
 

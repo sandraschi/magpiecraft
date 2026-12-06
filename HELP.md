@@ -11,8 +11,8 @@ MagpieCraft is a desktop catalogue and reader for comics, manga, magazines, film
 music, books and photos you already store on your disks. It indexes folders you
 choose into `catalogue.db` under its own data home, shows covers and metadata,
 opens comics, photos and video in built-in viewers (video uses **ffmpeg** through
-the **ffmpeg-sidecar** crate), plays music in the audio bar, and opens ebooks with
-the OS handler. Optional harvest copies facts and poster JPEGs read-only from
+the **ffmpeg-sidecar** crate), plays music and audiobooks in the **audio bar** (rodio),
+opens reflowable **EPUB** and **PDF** ebooks in-app (PdfCraft for PDF pages), and uses the OS handler only for formats like MOBI. Optional harvest copies facts and poster JPEGs read-only from
 **Plex**, **Jellyfin**, **Calibre**, and detects **Immich** — see
 [docs/PLEX.md](docs/PLEX.md), [docs/JELLYFIN.md](docs/JELLYFIN.md),
 [docs/CALIBRE.md](docs/CALIBRE.md), [docs/IMMICH.md](docs/IMMICH.md). Chat and MCP
@@ -23,9 +23,7 @@ writes into your library folders.
 
 Not a downloader, torrenter, stream ripper, or DRM stripper. Not a bulk fix-every-path
 database scrubber: missing files are tracked on the dashboard; the **Renames** page
-is for uncertain filenames and rename plans you approve. Video plays in-app when
-ffmpeg is available; viewer audio is muted for now. CLI `open` on a film may still
-hand off to VLC/mpv for automation.
+is for uncertain filenames and rename plans you approve. Video and music never launch VLC or mpv from this app; playback is in-app (ffmpeg-sidecar for film, rodio for tracks). CLI `open` is only for ebook types that use the OS handler (not comics, photos, video, or audio).
 
 ### Five steps
 
@@ -33,7 +31,7 @@ hand off to VLC/mpv for automation.
 2. Scan it. File menu, Scan all libraries, or the Scan button on the library row.
 3. Browse: folders and volumes on the Libraries page, whole-collection search with `/`.
 4. Read: Enter opens comics in the reader, photos and video in-app, music in the
-   audio bar. Ebooks use Launch (system handler).
+   audio bar. EPUBs open in the built-in book viewer.
 5. Renames: review uncertain scanner names, build rename plans, read the diff,
    apply on confirm; the journal supports undo.
 
@@ -45,7 +43,7 @@ hand off to VLC/mpv for automation.
   ComicInfo metadata, spreads, half-page and right-to-left, fit page or fit
   width (wheel pans vertically in width mode; Ctrl + wheel zooms page or window
   depending on fit).
-- Playback: in-app photo and video viewers; audio bar for music; ebooks via OS.
+- Playback: in-app photo, video and EPUB viewers; audio bar for music.
   Resume seconds stored in the catalogue. See [docs/PLEX.md](docs/PLEX.md) for
   enrichment from servers you already run.
 - Renames: film and TV naming presets, rename plans with diff, journal and

@@ -61,7 +61,7 @@ More UI skins: [Neon Shelf grid](docs/screenshots/skins-neon-grid.png),
   library folders (covers, manifests, and the DB live under the app data home).
 - **Watch and listen in-app** — comics and photos have built-in viewers; **video** plays in a
   [`ffmpeg-sidecar`](https://crates.io/crates/ffmpeg-sidecar) viewer (same **ffmpeg** binary as
-  poster frames; audio muted in the viewer for now). Music uses the in-app audio bar. Ebooks still
+  poster frames; in-viewer audio and subtitle tracks). Music uses the in-app audio bar. Ebooks still
   open in the system reader unless you use another workflow.
 - **Enrich from servers you already run** — read-only poster sweep and metadata harvest from
   **[Plex](docs/PLEX.md)**, **[Jellyfin](docs/JELLYFIN.md)**, **[Calibre](docs/CALIBRE.md)**, and

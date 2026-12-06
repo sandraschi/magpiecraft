@@ -281,6 +281,7 @@ pub struct SearchHit {
     pub where_: String,
     pub container: ContainerKind,
     pub page_count: Option<i64>,
+    pub kind: MediaKind,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
