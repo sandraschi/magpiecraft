@@ -282,6 +282,7 @@ impl EbookView {
                 if self.backend.is_some() {
                     egui::ScrollArea::vertical()
                         .auto_shrink([false, false])
+                        .wheel_scroll_multiplier(egui::vec2(1.0, -1.0))
                         .show(ui, |ui| {
                             ui.set_width(text_area.width() - 16.0);
                             if self.body.is_empty() && self.error.is_none() {

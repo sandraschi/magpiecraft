@@ -29,6 +29,7 @@ covers/
 # Backups (the fleet writes timestamped .bak files during batch edits)
 *.bak
 *.bak.*
+*.bak-*
 
 # Editor and tool state
 .idea/

@@ -27,7 +27,8 @@ pub const PAGE_ZOOM_MAX: f32 = 3.0;
 
 /// Map a vertical wheel delta to a page step when fit-height paging is active.
 pub fn wheel_step(scroll_y: f32, rtl: bool) -> magpiecraft_core::Step {
-    let forward = scroll_y < 0.0;
+    // Match Windows / egui: wheel down (positive delta) advances in LTR.
+    let forward = scroll_y > 0.0;
     if rtl {
         if forward {
             magpiecraft_core::Step::Backward
@@ -452,7 +453,8 @@ impl ReaderView {
                 self.page_zoom = page_zoom_step(scroll, self.page_zoom);
                 self.pan_y = clamp_vertical_pan(self.pan_y, max_draw_h, canvas.height());
             } else {
-                self.pan_y = clamp_vertical_pan(self.pan_y + scroll, max_draw_h, canvas.height());
+                self.pan_y =
+                    clamp_vertical_pan(self.pan_y - scroll, max_draw_h, canvas.height());
             }
             return;
         }
@@ -814,17 +816,17 @@ mod tests {
     #[test]
     fn wheel_down_advances_ltr() {
         assert_eq!(
-            wheel_step(-6.0, false),
+            wheel_step(6.0, false),
             Step::Forward,
-            "wheel down (negative delta) is the next page in LTR"
+            "wheel down (positive delta) is the next page in LTR"
         );
-        assert_eq!(wheel_step(6.0, false), Step::Backward);
+        assert_eq!(wheel_step(-6.0, false), Step::Backward);
     }
 
     #[test]
     fn wheel_respects_rtl() {
-        assert_eq!(wheel_step(-6.0, true), Step::Backward);
-        assert_eq!(wheel_step(6.0, true), Step::Forward);
+        assert_eq!(wheel_step(6.0, true), Step::Backward);
+        assert_eq!(wheel_step(-6.0, true), Step::Forward);
     }
 
     #[test]

@@ -19,6 +19,8 @@ use std::thread::{self, JoinHandle};
 use std::time::Duration;
 
 const SEEK_STEP_SECS: f64 = 6.0;
+const TOP_CHROME_H: f32 = 32.0;
+const TRANSPORT_BAR_H: f32 = 136.0;
 
 const MAX_FRAME_PIXELS: u64 = 1280 * 720;
 
@@ -309,10 +311,7 @@ fn load_cues(
         SubChoice::Off => Ok(Vec::new()),
         SubChoice::Sidecar(path) => {
             let format = SubFormat::from_path(path)
-                .ok_or_else(|| "sidecar is not SRT or WebVTT (ASS not rendered in viewer)".to_string())?;
-            if !format.writable() {
-                return Err("ASS/SSA sidecars: extract to SRT or use ffmpeg convert".to_string());
-            }
+                .ok_or_else(|| "sidecar is not a subtitle file (srt, vtt, ass, ssa)".to_string())?;
             let text = std::fs::read_to_string(path).map_err(|e| e.to_string())?;
             Ok(parse_cues(&text, format))
         }
@@ -351,6 +350,8 @@ pub struct VideoView {
     texture: Option<egui::TextureHandle>,
     escape_requested: bool,
     controls_visible: bool,
+    /// While dragging the timeline; None follows `position_secs`.
+    scrub_secs: Option<f64>,
 }
 
 impl VideoView {
@@ -447,6 +448,7 @@ impl VideoView {
             texture: None,
             escape_requested: false,
             controls_visible: true,
+            scrub_secs: None,
         };
         view.sync_audio();
         view
@@ -562,7 +564,7 @@ impl VideoView {
             .rect_filled(viewport, 0.0, palette.canvas);
 
         ui.scope_builder(egui::UiBuilder::new().max_rect(viewport), |ui| {
-            let chrome_h = if show_chrome { 28.0 } else { 0.0 };
+            let chrome_h = if show_chrome { TOP_CHROME_H } else { 0.0 };
             let canvas = egui::Rect::from_min_max(
                 egui::pos2(viewport.left(), viewport.top() + chrome_h),
                 egui::pos2(viewport.right(), viewport.bottom()),
@@ -570,6 +572,13 @@ impl VideoView {
 
             if show_chrome {
                 ui.horizontal(|ui| {
+                    if ui
+                        .button("<")
+                        .on_hover_text("Back to library")
+                        .clicked()
+                    {
+                        action = Action::Back;
+                    }
                     ui.label(
                         egui::RichText::new(&self.title)
                             .strong()
@@ -578,7 +587,7 @@ impl VideoView {
                     ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                         ui.label(
                             egui::RichText::new(
-                                "Space play/pause · ←/→ 6 s · F11 true fullscreen · Esc exit",
+                                "Space play/pause - Left/Right 6 s - F11 fullscreen - Esc exit",
                             )
                             .small()
                             .color(palette.text_dim),
@@ -590,7 +599,7 @@ impl VideoView {
             if let Some(err) = &self.error {
                 ui.label(egui::RichText::new(err).color(palette.accent));
             } else {
-                let bar_reserve = if show_chrome { 104.0 } else { 0.0 };
+                let bar_reserve = if show_chrome { TRANSPORT_BAR_H } else { 0.0 };
                 let inner = egui::Rect::from_min_max(
                     canvas.left_top(),
                     egui::pos2(canvas.right(), canvas.bottom() - bar_reserve),
@@ -686,7 +695,7 @@ impl VideoView {
         palette: &SkinPalette,
         action: &mut Action,
     ) {
-        let bar_h = 104.0;
+        let bar_h = TRANSPORT_BAR_H;
         let bar = egui::Rect::from_min_size(
             egui::pos2(viewport.left(), viewport.bottom() - bar_h),
             egui::vec2(viewport.width(), bar_h),
@@ -703,6 +712,7 @@ impl VideoView {
                             .color(palette.accent),
                     );
                 }
+                self.paint_timeline(ui, palette);
                 ui.horizontal(|ui| {
                     ui.label(egui::RichText::new("Audio").small().color(palette.text_dim));
                     if self.audio_tracks.is_empty() {
@@ -753,7 +763,7 @@ impl VideoView {
                     }
                 });
                 ui.horizontal_centered(|ui| {
-                    if ui.button("← 6 s").clicked() {
+                    if ui.button("< 6 s").clicked() {
                         self.restart_at((self.position_secs - SEEK_STEP_SECS).max(0.0));
                     }
                     let play_label = if self.playing { "⏸ Pause" } else { "▶ Play" };
@@ -764,20 +774,55 @@ impl VideoView {
                         let cap = self.duration_secs.unwrap_or(f64::MAX);
                         self.restart_at((self.position_secs + SEEK_STEP_SECS).min(cap));
                     }
-                    ui.separator();
-                    let pos = format_time(self.position_secs);
-                    let dur = self
-                        .duration_secs
-                        .map(format_time)
-                        .unwrap_or_else(|| "?".to_string());
-                    ui.label(egui::RichText::new(format!("{pos} / {dur}")).color(palette.text));
                     ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                    if ui.button("F11 fullscreen").clicked() {
-                        *action = Action::ToggleFullscreen;
-                    }
+                        if ui.button("F11 fullscreen").clicked() {
+                            *action = Action::ToggleFullscreen;
+                        }
                     });
                 });
             });
+        });
+    }
+
+    fn paint_timeline(&mut self, ui: &mut egui::Ui, palette: &SkinPalette) {
+        let pos_secs = self.position_secs;
+        let max_secs = self
+            .duration_secs
+            .filter(|d| *d > 0.0)
+            .unwrap_or((pos_secs + 30.0).max(1.0));
+        let pos_label = format_time(pos_secs);
+        let dur_label = self
+            .duration_secs
+            .map(format_time)
+            .unwrap_or_else(|| "?".to_string());
+        let shown = self.scrub_secs.unwrap_or(pos_secs).clamp(0.0, max_secs);
+        let mut value = shown as f32;
+        ui.horizontal(|ui| {
+            ui.label(
+                egui::RichText::new(&pos_label)
+                    .small()
+                    .color(palette.text_dim),
+            );
+            let seek_w = (ui.available_width() - 72.0).max(80.0);
+            let response = ui.add_sized(
+                egui::vec2(seek_w, 20.0),
+                egui::Slider::new(&mut value, 0.0..=max_secs as f32).show_value(false),
+            );
+            let value = f64::from(value);
+            if response.dragged() || response.changed() {
+                self.scrub_secs = Some(value);
+                self.restart_at(value);
+            } else if response.drag_stopped() {
+                self.restart_at(value);
+                self.scrub_secs = None;
+            } else if !response.is_pointer_button_down_on() {
+                self.scrub_secs = None;
+            }
+            ui.label(
+                egui::RichText::new(&dur_label)
+                    .small()
+                    .color(palette.text_dim),
+            );
         });
     }
 
@@ -882,6 +927,7 @@ fn error_view(key: &str, title: String, message: String) -> VideoView {
         texture: None,
         escape_requested: false,
         controls_visible: true,
+        scrub_secs: None,
     }
 }
 

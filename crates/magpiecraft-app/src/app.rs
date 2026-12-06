@@ -678,7 +678,7 @@ impl MagpieApp {
         self.ebook = None;
         self.page = Page::Video;
         self.status =
-            "Video: Space play/pause, Left/Right 6 s seek, F11 true fullscreen, Esc exit viewer"
+            "Video: Space play/pause, timeline slider, Left/Right 6 s seek, < back or Esc, F11 fullscreen"
                 .to_string();
     }
 
@@ -5058,7 +5058,7 @@ impl MagpieApp {
             &[
                 "Not a downloader, torrenter, stream ripper, or DRM stripper.",
                 "Not a bulk fix-every-path database scrubber: missing files are tracked on the dashboard; the Renames page is for uncertain names and planned renames you approve.",
-                "Not a streaming server or subtitle renderer over video. Video decode is ffmpeg via crates.io ffmpeg-sidecar (subprocess), not VLC. Immich harvest is still being built.",
+                "Not a streaming server or a full styled-subtitle engine (in-app video shows plain-text soft subs only). Video decode is ffmpeg via ffmpeg-sidecar (subprocess). Immich harvest is still being built.",
             ],
         );
         self.help_card(
@@ -5093,7 +5093,7 @@ impl MagpieApp {
             &[
                 "Catalogue: libraries, incremental scan, whole-collection search, series and reading progress.",
                 "Reader: CBZ and ZIP pages, CBR through 7-Zip, PDF through PdfCraft, ComicInfo metadata, spreads, half-page and right-to-left.",
-                "Playback: photos and films open in-app (video needs ffmpeg on PATH). Tracks use the audio bar. EPUB in-app; other ebooks use the system handler. Resume positions live in catalogue.db.",
+                "Playback: photos and films open in-app (ffmpeg on PATH; timeline, track picks, soft subs). Tracks use the audio bar. EPUB and text PDF in-app; other ebooks use the system handler. Resume positions live in catalogue.db.",
                 "Renames: film and TV naming presets, rename plans with diff, journal and undo, quarantine instead of delete, review queue.",
                 "Verify: BLAKE3 manifests, duplicate and near-duplicate grouping, verification schedule, backup status and verified copies.",
                 "Drives: dashboard auto-checks disks, free space, and growth; Stats shows the same report.",
