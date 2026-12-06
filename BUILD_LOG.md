@@ -2,12 +2,15 @@
 
 Launch-and-capture proof for shipped executables (Class C release standard).
 
-## v0.12.0 (2026-12-05)
+## v0.12.0 (2026-12-06)
 
-**Tree:** persisted `item_enrichment` / `harvest_runs` (schema 7); harvest Plex, Jellyfin (HTTP GET), Calibre;
-dashboard trade-dress rework (media pillars, enrichment studio, agent banner); `SANDRASCHI_TRADE_DRESS.md`.
+**Tree:** commit `579d7cb` on `main` plus release-notes commit; schema 7 enrichment harvest; dashboard trade dress;
+photo slideshow/zoom/fullscreen; Statistics library menu and hygiene filters; Last.fm scrobble settings.
 
-**Gates:** `cargo test --workspace` green.
+**Gates:** `cargo test --workspace` green; `cargo build --release -p magpiecraft-app -p magpiecraft-mcp`;
+`magpiecraft.exe --smoke` exit 0.
+
+**Binaries:** `magpiecraft-0.12.0.exe`, `magpiecraft-mcp-0.12.0.exe` on GitHub release `v0.12.0`.
 
 ## v0.11.0 (2026-12-05)
 

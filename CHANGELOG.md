@@ -2,10 +2,15 @@
 
 All notable changes to MagpieCraft. Newest first. Dates are the day the work landed.
 
-## 0.12.0 - 2026-12-05 (persisted enrichment harvest)
+## 0.12.0 - 2026-12-06 (persisted enrichment harvest)
 
 Added:
 
+- **Photo folders:** in-app viewer with wheel zoom, F11 fullscreen, and folder **Slideshow** queue.
+- **Statistics:** multi-column library and drive cards; click a library to browse; **...** menu (scan, copy path, settings, missing-only hygiene view, TSV export, Plex/Jellyfin/Calibre harvest, remove library).
+- **Library hygiene:** shared dashboard and Organise card; filter to one library and missing paths only from Statistics.
+- **Last.fm scrobbling:** optional username/session key in Settings; `LASTFM_API_KEY` / `LASTFM_API_SECRET` in the environment.
+- **Layout:** compact dashboard header; chat rail no longer hidden behind the audio bar.
 - **Dashboard** rework (trade dress): media pillars (click opens cross-library browse), enrichment studio (visual vs metadata), agent workflows banner.
 - Fleet standard **`SANDRASCHI_TRADE_DRESS.md`** (`sandraschi_trade_dress`) for harness, visuals, personas, and storyboard acts.
 - **Enrichment store** (schema 7): `item_enrichment` and `harvest_runs` in the MagpieCraft catalogue only.
