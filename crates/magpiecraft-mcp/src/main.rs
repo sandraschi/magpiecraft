@@ -152,13 +152,9 @@ enum Cmd {
         pillar: String,
     },
     /// Write browse results as TSV under manifests/ (optional folder key).
-    ExportBrowse {
-        key: Option<String>,
-    },
+    ExportBrowse { key: Option<String> },
     /// Copy read-only metadata from plex, jellyfin or calibre.
-    Harvest {
-        source: String,
-    },
+    Harvest { source: String },
     /// Enrichment row counts and last harvest runs.
     HarvestStatus,
     /// Missing on disk and unopened containers.

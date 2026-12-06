@@ -776,11 +776,7 @@ impl Store {
     }
 
     /// Items across several `media_kind` values, path order, capped overall.
-    pub fn items_of_media_kinds(
-        &self,
-        kinds: &[&str],
-        limit: usize,
-    ) -> StoreResult<Vec<ItemRow>> {
+    pub fn items_of_media_kinds(&self, kinds: &[&str], limit: usize) -> StoreResult<Vec<ItemRow>> {
         let cap = limit.max(1);
         let mut out = Vec::new();
         for kind in kinds {
@@ -1439,7 +1435,11 @@ impl Store {
         Ok(out)
     }
 
-    pub fn missing_items(&self, library_id: Option<i64>, limit: usize) -> StoreResult<Vec<ItemRow>> {
+    pub fn missing_items(
+        &self,
+        library_id: Option<i64>,
+        limit: usize,
+    ) -> StoreResult<Vec<ItemRow>> {
         let limit = i64::try_from(limit.max(1)).unwrap_or(i64::MAX);
         let map = Self::map_item;
         if let Some(id) = library_id {
@@ -1852,9 +1852,7 @@ mod tests {
     #[test]
     fn items_of_media_kinds_merge_and_cap() {
         let mut s = store();
-        let id = s
-            .add_library("Mix", "D:/x", "other", false, None)
-            .unwrap();
+        let id = s.add_library("Mix", "D:/x", "other", false, None).unwrap();
         s.upsert_item(&item("a.cbz", "A", 1)).unwrap();
         let mut vid = item("f.mkv", "F", 2);
         vid.media_kind = "video".to_string();
@@ -1862,9 +1860,7 @@ mod tests {
         let mut ebook = item("b.epub", "B", 3);
         ebook.media_kind = "ebook".to_string();
         s.upsert_item(&ebook).unwrap();
-        let rows = s
-            .items_of_media_kinds(&["video", "ebook"], 10)
-            .unwrap();
+        let rows = s.items_of_media_kinds(&["video", "ebook"], 10).unwrap();
         assert_eq!(rows.len(), 2);
         let kinds: Vec<_> = rows.iter().map(|r| r.media_kind.as_str()).collect();
         assert!(kinds.contains(&"video"));

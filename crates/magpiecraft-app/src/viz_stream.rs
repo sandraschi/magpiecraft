@@ -104,9 +104,7 @@ impl VizStream {
         let port = listener.local_addr().map_err(|e| e.to_string())?.port();
         let stop_t = Arc::clone(&stop);
         let path_t = Arc::clone(&shared);
-        listener
-            .set_nonblocking(true)
-            .map_err(|e| e.to_string())?;
+        listener.set_nonblocking(true).map_err(|e| e.to_string())?;
         let handle = thread::spawn(move || {
             while !stop_t.load(Ordering::Relaxed) {
                 match listener.accept() {
@@ -138,7 +136,6 @@ impl VizStream {
             *g = path;
         }
     }
-
 }
 
 impl Drop for VizStream {
@@ -185,8 +182,17 @@ pub fn normalize_builtin_scene(scene: &str) -> &'static str {
     BUILTIN_SCENE_DEFAULT
 }
 
-fn respond_text(stream: &mut TcpStream, status: &str, ctype: &str, body: &str, head_only: bool) -> Result<(), String> {
-    let headers = format!("{CORS}Content-Type: {ctype}\r\nContent-Length: {}\r\n", body.len());
+fn respond_text(
+    stream: &mut TcpStream,
+    status: &str,
+    ctype: &str,
+    body: &str,
+    head_only: bool,
+) -> Result<(), String> {
+    let headers = format!(
+        "{CORS}Content-Type: {ctype}\r\nContent-Length: {}\r\n",
+        body.len()
+    );
     if head_only {
         write_all(stream, status, &format!("{headers}\r\n"))
     } else {
@@ -278,10 +284,18 @@ fn handle_client(stream: &mut TcpStream, path: &Path) -> Result<(), String> {
                 "{CORS}Content-Type: {ctype}\r\nContent-Length: {len}\r\nContent-Range: bytes {start}-{end}/{total}\r\nAccept-Ranges: bytes\r\n"
             );
             if head_only {
-                write_all(stream, "HTTP/1.1 206 Partial Content\r\n", &format!("{headers}\r\n"))?;
+                write_all(
+                    stream,
+                    "HTTP/1.1 206 Partial Content\r\n",
+                    &format!("{headers}\r\n"),
+                )?;
                 return Ok(());
             }
-            write_all(stream, "HTTP/1.1 206 Partial Content\r\n", &format!("{headers}\r\n"))?;
+            write_all(
+                stream,
+                "HTTP/1.1 206 Partial Content\r\n",
+                &format!("{headers}\r\n"),
+            )?;
             stream_file(stream, path, start, len)?;
         }
     }
@@ -310,9 +324,7 @@ fn stream_file(stream: &mut TcpStream, path: &Path, start: u64, len: u64) -> Res
         if n == 0 {
             break;
         }
-        stream
-            .write_all(&chunk[..n])
-            .map_err(|e| e.to_string())?;
+        stream.write_all(&chunk[..n]).map_err(|e| e.to_string())?;
         remaining -= n as u64;
     }
     Ok(())
@@ -338,7 +350,9 @@ fn content_type(path: &Path) -> &'static str {
 }
 
 fn parse_range(req: &str, total: u64) -> Option<(u64, u64)> {
-    let line = req.lines().find(|l| l.to_ascii_lowercase().starts_with("range:"))?;
+    let line = req
+        .lines()
+        .find(|l| l.to_ascii_lowercase().starts_with("range:"))?;
     let v = line.split(':').nth(1)?.trim();
     let spec = v.strip_prefix("bytes=")?;
     let (start_s, end_s) = spec.split_once('-')?;
@@ -395,8 +409,7 @@ mod tests {
         f.write_all(b"RIFFfake").unwrap();
         drop(f);
         let srv = VizStream::serve(path).unwrap();
-        let mut stream =
-            std::net::TcpStream::connect(format!("127.0.0.1:{}", srv.port())).unwrap();
+        let mut stream = std::net::TcpStream::connect(format!("127.0.0.1:{}", srv.port())).unwrap();
         stream
             .write_all(b"GET /visualizer HTTP/1.1\r\nHost: localhost\r\n\r\n")
             .unwrap();
@@ -418,8 +431,7 @@ mod tests {
         f.write_all(b"RIFFfake").unwrap();
         drop(f);
         let srv = VizStream::serve(path).unwrap();
-        let mut stream =
-            std::net::TcpStream::connect(format!("127.0.0.1:{}", srv.port())).unwrap();
+        let mut stream = std::net::TcpStream::connect(format!("127.0.0.1:{}", srv.port())).unwrap();
         stream
             .write_all(b"GET /viz-scenes.js HTTP/1.1\r\nHost: localhost\r\n\r\n")
             .unwrap();
@@ -441,8 +453,7 @@ mod tests {
         f.write_all(b"RIFFfake").unwrap();
         drop(f);
         let srv = VizStream::serve(path.clone()).unwrap();
-        let mut stream =
-            std::net::TcpStream::connect(format!("127.0.0.1:{}", srv.port())).unwrap();
+        let mut stream = std::net::TcpStream::connect(format!("127.0.0.1:{}", srv.port())).unwrap();
         stream
             .write_all(b"GET /now-playing HTTP/1.1\r\nHost: localhost\r\n\r\n")
             .unwrap();

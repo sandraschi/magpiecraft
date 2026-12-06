@@ -127,12 +127,7 @@ fn play_from(
         }
         ff.arg("-re")
             .input(path)
-            .args([
-                "-map",
-                "0:v:0",
-                "-vf",
-                "scale='min(1280,iw)':-2",
-            ])
+            .args(["-map", "0:v:0", "-vf", "scale='min(1280,iw)':-2"])
             .rawvideo();
 
         let mut child = match ff.spawn() {
@@ -399,9 +394,7 @@ impl VideoView {
                 "ffprobe not found: install it beside ffmpeg or set MAGPIECRAFT_FFPROBE so audio and embedded subtitles can be listed"
                     .to_string(),
             )
-        } else if audio_tracks.is_empty()
-            && sub_tracks.len() <= 1
-            && ffprobe(&tools, &path).is_ok()
+        } else if audio_tracks.is_empty() && sub_tracks.len() <= 1 && ffprobe(&tools, &path).is_ok()
         {
             Some("no audio or embedded subtitle streams in this file (external .srt/.vtt sidecars still appear if present)".to_string())
         } else {
@@ -413,15 +406,13 @@ impl VideoView {
             .first()
             .map(|o| o.choice.clone())
             .unwrap_or(SubChoice::Off);
-        let (cues, sub_error) = match load_cues(&tools, &cache_dir, &path, key, &sub_choice)
-        {
+        let (cues, sub_error) = match load_cues(&tools, &cache_dir, &path, key, &sub_choice) {
             Ok(c) => (c, None),
             Err(e) => (Vec::new(), Some(e)),
         };
 
         let start = start_secs as f64;
-        let (decoder, frame_rx) =
-            DecoderHandle::spawn(ffmpeg.clone(), path.clone());
+        let (decoder, frame_rx) = DecoderHandle::spawn(ffmpeg.clone(), path.clone());
         decoder.start_at(start);
 
         let mut view = VideoView {
@@ -560,8 +551,7 @@ impl VideoView {
 
         let mut action = Action::None;
 
-        ui.painter()
-            .rect_filled(viewport, 0.0, palette.canvas);
+        ui.painter().rect_filled(viewport, 0.0, palette.canvas);
 
         ui.scope_builder(egui::UiBuilder::new().max_rect(viewport), |ui| {
             let chrome_h = if show_chrome { TOP_CHROME_H } else { 0.0 };
@@ -572,11 +562,7 @@ impl VideoView {
 
             if show_chrome {
                 ui.horizontal(|ui| {
-                    if ui
-                        .button("<")
-                        .on_hover_text("Back to library")
-                        .clicked()
-                    {
+                    if ui.button("<").on_hover_text("Back to library").clicked() {
                         action = Action::Back;
                     }
                     ui.label(
@@ -607,8 +593,7 @@ impl VideoView {
                 if let Some(tex) = &self.texture {
                     let size = tex.size_vec2();
                     let scale = (inner.width() / size.x).min(inner.height() / size.y);
-                    let draw_rect =
-                        egui::Rect::from_center_size(inner.center(), size * scale);
+                    let draw_rect = egui::Rect::from_center_size(inner.center(), size * scale);
                     let hit = ui.allocate_rect(draw_rect, egui::Sense::click());
                     if hit.double_clicked() {
                         action = Action::ToggleFullscreen;
@@ -636,11 +621,7 @@ impl VideoView {
                     });
                 }
                 if let Some(sub_err) = &self.sub_error {
-                    ui.label(
-                        egui::RichText::new(sub_err)
-                            .small()
-                            .color(palette.accent),
-                    );
+                    ui.label(egui::RichText::new(sub_err).small().color(palette.accent));
                 }
             }
 
@@ -670,22 +651,17 @@ impl VideoView {
         let pad = 12.0;
         let max_w = video_rect.width() - 2.0 * pad;
         let font = egui::FontId::proportional(22.0);
-        let galley = ui.painter().layout(
-            text,
-            font.clone(),
-            palette.text,
-            max_w,
-        );
+        let galley = ui.painter().layout(text, font.clone(), palette.text, max_w);
         let size = galley.size();
         let pos = egui::pos2(
             video_rect.center().x - size.x * 0.5,
             video_rect.bottom() - size.y - pad,
         );
-        let bg = egui::Rect::from_min_size(pos - egui::vec2(8.0, 4.0), size + egui::vec2(16.0, 8.0));
+        let bg =
+            egui::Rect::from_min_size(pos - egui::vec2(8.0, 4.0), size + egui::vec2(16.0, 8.0));
         ui.painter()
             .rect_filled(bg, 4.0, egui::Color32::from_black_alpha(200));
-        ui.painter()
-            .galley(pos, galley, palette.text);
+        ui.painter().galley(pos, galley, palette.text);
     }
 
     fn paint_transport(
@@ -706,11 +682,7 @@ impl VideoView {
         ui.scope_builder(egui::UiBuilder::new().max_rect(bar), |ui| {
             ui.vertical_centered(|ui| {
                 if let Some(hint) = &self.probe_hint {
-                    ui.label(
-                        egui::RichText::new(hint)
-                            .small()
-                            .color(palette.accent),
-                    );
+                    ui.label(egui::RichText::new(hint).small().color(palette.accent));
                 }
                 self.paint_timeline(ui, palette);
                 ui.horizontal(|ui| {
@@ -718,7 +690,11 @@ impl VideoView {
                     if self.audio_tracks.is_empty() {
                         ui.label(egui::RichText::new("(none)").small());
                     } else {
-                        let current = self.audio_tracks.get(self.audio_track).map(|t| t.label.clone()).unwrap_or_else(|| "?".to_string());
+                        let current = self
+                            .audio_tracks
+                            .get(self.audio_track)
+                            .map(|t| t.label.clone())
+                            .unwrap_or_else(|| "?".to_string());
                         let mut pick_audio: Option<usize> = None;
                         egui::ComboBox::from_id_salt("video-audio")
                             .selected_text(current)
@@ -738,7 +714,11 @@ impl VideoView {
                         }
                     }
                     ui.separator();
-                    ui.label(egui::RichText::new("Subtitles").small().color(palette.text_dim));
+                    ui.label(
+                        egui::RichText::new("Subtitles")
+                            .small()
+                            .color(palette.text_dim),
+                    );
                     let sub_label = self
                         .sub_tracks
                         .get(self.sub_track)
@@ -749,10 +729,7 @@ impl VideoView {
                         .selected_text(sub_label)
                         .show_ui(ui, |ui| {
                             for (i, t) in self.sub_tracks.iter().enumerate() {
-                                if ui
-                                    .selectable_label(self.sub_track == i, &t.label)
-                                    .clicked()
-                                {
+                                if ui.selectable_label(self.sub_track == i, &t.label).clicked() {
                                     pick_sub = Some(i);
                                 }
                             }
@@ -766,7 +743,11 @@ impl VideoView {
                     if ui.button("< 6 s").clicked() {
                         self.restart_at((self.position_secs - SEEK_STEP_SECS).max(0.0));
                     }
-                    let play_label = if self.playing { "⏸ Pause" } else { "▶ Play" };
+                    let play_label = if self.playing {
+                        "⏸ Pause"
+                    } else {
+                        "▶ Play"
+                    };
                     if ui.button(play_label).clicked() {
                         self.toggle_play();
                     }

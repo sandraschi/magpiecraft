@@ -100,7 +100,10 @@ mod tests {
 
     #[test]
     fn scrub_leaves_unrelated_names() {
-        assert_eq!(scrub_child_label("Anime", "Other - Show Title"), "Other - Show Title");
+        assert_eq!(
+            scrub_child_label("Anime", "Other - Show Title"),
+            "Other - Show Title"
+        );
     }
 }
 
@@ -117,7 +120,12 @@ fn empty_view() -> BrowseView {
     }
 }
 
-fn request_browse(tree: &mut TreeUi, parent_key: &str, ui: &mut Ui, palette: &crate::skins::SkinPalette) {
+fn request_browse(
+    tree: &mut TreeUi,
+    parent_key: &str,
+    ui: &mut Ui,
+    palette: &crate::skins::SkinPalette,
+) {
     if !tree.browse_pending.contains(parent_key) {
         tree.browse_pending.insert(parent_key.to_string());
         tree.browse_queue.push(parent_key.to_string());
