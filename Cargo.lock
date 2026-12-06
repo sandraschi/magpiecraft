@@ -1926,7 +1926,6 @@ dependencies = [
  "image",
  "magpiecraft-comics",
  "magpiecraft-health",
- "magpiecraft-meta",
  "magpiecraft-scan",
  "magpiecraft-sources",
  "magpiecraft-store",
@@ -1966,7 +1965,6 @@ name = "magpiecraft-meta"
 version = "0.12.1"
 dependencies = [
  "serde",
- "thiserror 2.0.21",
 ]
 
 [[package]]
@@ -1992,7 +1990,6 @@ dependencies = [
  "chrono",
  "rusqlite",
  "serde",
- "serde_json",
  "thiserror 2.0.21",
 ]
 

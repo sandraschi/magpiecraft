@@ -15,7 +15,6 @@ magpiecraft-scan = { path = "../magpiecraft-scan" }
 magpiecraft-comics = { path = "../magpiecraft-comics" }
 magpiecraft-health = { path = "../magpiecraft-health" }
 magpiecraft-tools = { path = "../magpiecraft-tools" }
-magpiecraft-meta = { path = "../magpiecraft-meta" }
 magpiecraft-sources = { path = "../magpiecraft-sources" }
 serde.workspace = true
 serde_json.workspace = true
