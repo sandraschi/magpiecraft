@@ -1780,7 +1780,11 @@ impl MagpieApp {
         }
     }
 
-    fn chrome_top(&mut self, ui: &mut egui::Ui, palette: &SkinPalette, actions: &mut Vec<Act>) {
+    fn chrome_uses_buttonbar(&self) -> bool {
+        self.settings.chrome_menu == "buttonbar"
+    }
+
+    fn search_toolbar(&mut self, ui: &mut egui::Ui, palette: &SkinPalette, actions: &mut Vec<Act>) {
         let loc = self.locale();
         theme::top_bar_row(
             ui,
@@ -1824,14 +1828,17 @@ impl MagpieApp {
                 }
             },
         );
-        ui.add_space(4.0);
-        ui.separator();
-        ui.add_space(2.0);
-        self.menu_bar(ui, actions);
     }
 
     fn menu_bar(&mut self, ui: &mut egui::Ui, actions: &mut Vec<Act>) {
-        ui.horizontal(|ui| {
+        if self.chrome_uses_buttonbar() {
+            ui.horizontal(|ui| self.paint_menu_entries(ui, actions));
+        } else {
+            egui::MenuBar::new().ui(ui, |ui| self.paint_menu_entries(ui, actions));
+        }
+    }
+
+    fn paint_menu_entries(&mut self, ui: &mut egui::Ui, actions: &mut Vec<Act>) {
             ui.menu_button("File", |ui| {
                 if ui.button("Add library...").clicked() {
                     actions.push(Act::AddLibrary);
@@ -1875,6 +1882,18 @@ impl MagpieApp {
                 if ui.checkbox(&mut left, "Sidebar (Ctrl+B)").changed() {
                     self.left_open = left;
                     self.persist_shell();
+                    ui.close();
+                }
+                ui.separator();
+                let menubar = !self.chrome_uses_buttonbar();
+                if ui.selectable_label(menubar, "Menu bar").clicked() && !menubar {
+                    self.settings.chrome_menu = "menubar".to_string();
+                    actions.push(Act::SaveSettings);
+                    ui.close();
+                }
+                if ui.selectable_label(!menubar, "Compact button bar").clicked() && menubar {
+                    self.settings.chrome_menu = "buttonbar".to_string();
+                    actions.push(Act::SaveSettings);
                     ui.close();
                 }
                 ui.separator();
@@ -2064,7 +2083,6 @@ impl MagpieApp {
                     ui.close();
                 }
             });
-        });
     }
 
     /// Now-playing bar above the status bar. Text buttons only, so the glyph
@@ -3085,13 +3103,11 @@ impl MagpieApp {
         actions: &mut Vec<Act>,
     ) {
         ui.style_mut().wrap_mode = Some(egui::TextWrapMode::Wrap);
-        let rail_h = ui.max_rect().height();
         egui::Frame::NONE
             .fill(palette.card)
             .stroke(egui::Stroke::new(1.0, palette.border))
             .inner_margin(egui::Margin::same(8))
             .show(ui, |ui| {
-                ui.set_min_height((rail_h - 16.0).max(120.0));
                 ui.horizontal(|ui| {
                     ui.label(egui::RichText::new("Inspector").size(17.0).strong());
                     ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
@@ -4985,51 +5001,129 @@ impl eframe::App for MagpieApp {
 
         let immersive_reader = self.page == Page::Reader && self.reader_fullscreen;
 
+        // Root Ui from eframe is unbounded; egui Panel/CentralPanel do not lay out correctly.
         if !immersive_reader {
-            egui::Panel::top("magpie_top")
-                .frame(theme::chrome_frame(&palette))
-                .show(ui, |ui| self.chrome_top(ui, &palette, &mut actions));
-            egui::Panel::bottom("magpie_status")
-                .frame(theme::chrome_frame(&palette))
-                .show(ui, |ui| self.status_bar(ui, &mut actions));
-            if self.audio.current().is_some() {
-                egui::Panel::bottom("magpie_audio")
-                    .frame(theme::chrome_frame(&palette))
-                    .show(ui, |ui| self.audio_bar(ui));
-            }
+            theme::chrome_frame(&palette).show(ui, |ui| {
+                self.menu_bar(ui, &mut actions);
+            });
+            ui.separator();
+            theme::chrome_frame(&palette).show(ui, |ui| {
+                self.search_toolbar(ui, &palette, &mut actions);
+            });
+            ui.separator();
         }
 
-        let show_left = self.left_open && self.page != Page::Reader;
-        let show_right_rail = self.right_open && self.page != Page::Reader && !immersive_reader;
+        let window = ctx.content_rect();
+        let status_height = if immersive_reader { 0.0 } else { 26.0 };
+        let audio_height = if immersive_reader || self.audio.current().is_none() {
+            0.0
+        } else {
+            30.0
+        };
+        let content_top = if immersive_reader {
+            window.top()
+        } else {
+            ui.cursor().top()
+        };
+        let content = egui::Rect::from_min_max(
+            egui::pos2(window.left(), content_top),
+            egui::pos2(
+                window.right(),
+                (window.bottom() - status_height - audio_height).max(content_top + 80.0),
+            ),
+        );
+        let status = egui::Rect::from_min_max(
+            egui::pos2(window.left(), content.bottom() + audio_height),
+            egui::pos2(window.right(), window.bottom()),
+        );
+        let show_left = self.left_open && self.page != Page::Reader && !immersive_reader;
+        let show_right_rail = self.right_open
+            && self.page != Page::Reader
+            && !immersive_reader
+            && !self.chat.maximized;
 
-        egui::CentralPanel::default()
-            .frame(egui::Frame::NONE)
-            .show(ui, |ui| {
-            let content = ui.max_rect();
-            ui.scope_builder(egui::UiBuilder::new().max_rect(content), |ui| {
+        ui.scope_builder(egui::UiBuilder::new().max_rect(content), |ui| {
             let palette = self.palette();
             theme::paint_backdrop(ui, &palette, content, &self.decor());
             if self.right_open && self.chat.maximized {
                 match self.right_tab {
                     RightTab::Chat => self.show_chat(ui, content, &palette, &mut actions),
-                    RightTab::Inspector => self.show_inspector(ui, content, &palette, &mut actions),
+                    RightTab::Inspector => {
+                        self.show_inspector(ui, content, &palette, &mut actions)
+                    }
                 }
             } else {
-                const SPLITTER_W: f32 = 6.0;
                 const RIGHT_SPLITTER_W: f32 = 6.0;
-                let mut left_rect: Option<egui::Rect> = None;
                 let mut rest = content;
                 if show_left && content.width() > 620.0 {
+                    const SPLITTER_W: f32 = 6.0;
                     let left_w = self
                         .left_width
                         .clamp(160.0, 520.0)
                         .min(content.width() * 0.5);
-                    let rect = egui::Rect::from_min_max(
+                    let left_rect = egui::Rect::from_min_max(
                         content.min,
                         egui::pos2(content.left() + left_w, content.bottom()),
                     );
-                    left_rect = Some(rect);
-                    let split_x = rect.right();
+                    let sel_key = self.selection.as_ref().map(|s| s.key.as_str());
+                    let tree_out =
+                        ui.scope_builder(egui::UiBuilder::new().max_rect(left_rect), |ui| {
+                            crate::tree::show_tree(
+                                ui,
+                                &palette,
+                                &self.catalog,
+                                &self.libraries,
+                                &mut self.tree_ui,
+                                &self.browse_key,
+                                sel_key,
+                            )
+                        });
+                    self.drain_tree_browse_queue();
+                    match tree_out.inner {
+                        crate::tree::TreeOut::None => {}
+                        crate::tree::TreeOut::Open { key, select } => {
+                            self.open_browse_at(key, select);
+                        }
+                        crate::tree::TreeOut::Select(select) => {
+                            self.selection = Some(select);
+                            self.right_open = true;
+                            self.right_tab = RightTab::Inspector;
+                        }
+                    }
+                    let split_x = left_rect.right();
+                    let splitter_rect = egui::Rect::from_min_max(
+                        egui::pos2(split_x, content.top()),
+                        egui::pos2(split_x + SPLITTER_W, content.bottom()),
+                    );
+                    let split_id = ui.scope_id().with("left_tree_splitter");
+                    let split_resp =
+                        ui.interact(splitter_rect, split_id, egui::Sense::drag());
+                    if split_resp.dragged() {
+                        self.left_width = (self.left_width + split_resp.drag_delta().x)
+                            .clamp(160.0, 520.0)
+                            .min(content.width() * 0.5);
+                    }
+                    if split_resp.drag_stopped() {
+                        self.persist_shell();
+                    }
+                    if split_resp.hovered() || split_resp.dragged() {
+                        ui.ctx()
+                            .set_cursor_icon(egui::CursorIcon::ResizeHorizontal);
+                    }
+                    ui.painter().line_segment(
+                        [
+                            egui::pos2(split_x + SPLITTER_W * 0.5, content.top()),
+                            egui::pos2(split_x + SPLITTER_W * 0.5, content.bottom()),
+                        ],
+                        egui::Stroke::new(
+                            if split_resp.hovered() || split_resp.dragged() {
+                                2.0
+                            } else {
+                                1.0
+                            },
+                            palette.border,
+                        ),
+                    );
                     rest = egui::Rect::from_min_max(
                         egui::pos2(split_x + SPLITTER_W + 2.0, content.top()),
                         content.right_bottom(),
@@ -5050,9 +5144,8 @@ impl eframe::App for MagpieApp {
                 } else {
                     rest
                 };
-                ui.scope_builder(
-                    egui::UiBuilder::new().max_rect(page_rect),
-                    |ui| match self.page {
+                ui.scope_builder(egui::UiBuilder::new().max_rect(page_rect), |ui| {
+                    match self.page {
                         Page::Dashboard => {
                             egui::ScrollArea::vertical()
                                 .auto_shrink([false, false])
@@ -5158,9 +5251,9 @@ impl eframe::App for MagpieApp {
                                     );
                                 });
                         }
-                    },
-                );
-                if show_right_rail && !self.chat.maximized && rail_w > 0.0 {
+                    }
+                });
+                if show_right_rail && rail_w > 0.0 {
                     let split_x = rest.right() - rail_w - RIGHT_SPLITTER_W;
                     let splitter_rect = egui::Rect::from_min_max(
                         egui::pos2(split_x, rest.top()),
@@ -5231,7 +5324,9 @@ impl eframe::App for MagpieApp {
                         });
                         ui.separator();
                         match self.right_tab {
-                            RightTab::Chat => self.show_chat(ui, rail_rect, &palette, &mut actions),
+                            RightTab::Chat => {
+                                self.show_chat(ui, rail_rect, &palette, &mut actions)
+                            }
                             RightTab::Inspector => {
                                 self.show_inspector(ui, rail_rect, &palette, &mut actions)
                             }
@@ -5241,77 +5336,24 @@ impl eframe::App for MagpieApp {
                         }
                     });
                 }
-                if let Some(left_rect) = left_rect {
-                    let sel_key = self.selection.as_ref().map(|s| s.key.as_str());
-                    let tree_out =
-                        ui.scope_builder(egui::UiBuilder::new().max_rect(left_rect), |ui| {
-                            egui::Frame::new()
-                                .fill(palette.card)
-                                .inner_margin(egui::Margin::same(6))
-                                .stroke(egui::Stroke::new(1.0, palette.border))
-                                .show(ui, |ui| {
-                                    crate::tree::show_tree(
-                                        ui,
-                                        &palette,
-                                        &self.catalog,
-                                        &self.libraries,
-                                        &mut self.tree_ui,
-                                        &self.browse_key,
-                                        sel_key,
-                                    )
-                                })
-                                .inner
-                        });
-                    self.drain_tree_browse_queue();
-                    match tree_out.inner {
-                        crate::tree::TreeOut::None => {}
-                        crate::tree::TreeOut::Open { key, select } => {
-                            self.open_browse_at(key, select);
-                        }
-                        crate::tree::TreeOut::Select(select) => {
-                            self.selection = Some(select);
-                            self.right_open = true;
-                            self.right_tab = RightTab::Inspector;
-                        }
-                    }
-                    let split_x = left_rect.right();
-                    let splitter_rect = egui::Rect::from_min_max(
-                        egui::pos2(split_x, content.top()),
-                        egui::pos2(split_x + SPLITTER_W, content.bottom()),
-                    );
-                    let split_id = ui.scope_id().with("left_tree_splitter");
-                    let split_resp =
-                        ui.interact(splitter_rect, split_id, egui::Sense::drag());
-                    if split_resp.dragged() {
-                        self.left_width = (self.left_width + split_resp.drag_delta().x)
-                            .clamp(160.0, 520.0)
-                            .min(content.width() * 0.5);
-                    }
-                    if split_resp.drag_stopped() {
-                        self.persist_shell();
-                    }
-                    if split_resp.hovered() || split_resp.dragged() {
-                        ui.ctx()
-                            .set_cursor_icon(egui::CursorIcon::ResizeHorizontal);
-                    }
-                    ui.painter().line_segment(
-                        [
-                            egui::pos2(split_x + SPLITTER_W * 0.5, content.top()),
-                            egui::pos2(split_x + SPLITTER_W * 0.5, content.bottom()),
-                        ],
-                        egui::Stroke::new(
-                            if split_resp.hovered() || split_resp.dragged() {
-                                2.0
-                            } else {
-                                1.0
-                            },
-                            palette.border,
-                        ),
-                    );
-                }
             }
         });
-        });
+
+        if audio_height > 0.0 {
+            let bar = egui::Rect::from_min_max(
+                egui::pos2(content.left(), content.bottom()),
+                egui::pos2(content.right(), content.bottom() + audio_height),
+            );
+            ui.scope_builder(egui::UiBuilder::new().max_rect(bar), |ui| {
+                theme::chrome_frame(&palette).show(ui, |ui| self.audio_bar(ui));
+            });
+        }
+
+        if !immersive_reader {
+            ui.scope_builder(egui::UiBuilder::new().max_rect(status), |ui| {
+                theme::chrome_frame(&palette).show(ui, |ui| self.status_bar(ui, &mut actions));
+            });
+        }
 
         self.apply_actions(actions, &ctx);
         self.dialogs(&ctx);

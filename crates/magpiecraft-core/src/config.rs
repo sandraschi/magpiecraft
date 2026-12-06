@@ -215,6 +215,9 @@ pub struct Settings {
     /// Right rail tab: "chat" or "inspector". Persisted with the rail.
     #[serde(default = "default_right_tab")]
     pub right_tab: String,
+    /// Top command strip: `menubar` (default) or `buttonbar` (compact row).
+    #[serde(default = "default_chrome_menu")]
+    pub chrome_menu: String,
     /// In-app music volume, 0.0 to 1.0. Old settings files predate it, so it
     /// defaults to full rather than to serde's 0.0 (which would mute).
     #[serde(default = "default_volume")]
@@ -283,6 +286,10 @@ fn default_right_tab() -> String {
     "chat".to_string()
 }
 
+fn default_chrome_menu() -> String {
+    "menubar".to_string()
+}
+
 fn default_left_width() -> f32 {
     250.0
 }
@@ -317,6 +324,7 @@ impl Default for Settings {
             right_width: default_right_width(),
             right_open: true,
             right_tab: "chat".to_string(),
+            chrome_menu: default_chrome_menu(),
             volume: 1.0,
             locale: default_locale(),
             card_decor: String::new(),
@@ -348,6 +356,10 @@ impl Settings {
         self.volume = self.volume.clamp(0.0, 1.0);
         self.left_width = self.left_width.clamp(160.0, 520.0);
         self.right_width = self.right_width.clamp(260.0, 520.0);
+        match self.chrome_menu.trim().to_ascii_lowercase().as_str() {
+            "buttonbar" | "buttons" | "compact" => self.chrome_menu = "buttonbar".to_string(),
+            _ => self.chrome_menu = "menubar".to_string(),
+        }
         if self.locale != "de" {
             self.locale = "en".to_string();
         }
