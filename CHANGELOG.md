@@ -2,6 +2,37 @@
 
 All notable changes to MagpieCraft. Newest first. Dates are the day the work landed.
 
+## 0.12.0 - 2026-12-05 (persisted enrichment harvest)
+
+Added:
+
+- **Dashboard** rework (trade dress): media pillars (click opens cross-library browse), enrichment studio (visual vs metadata), agent workflows banner.
+- Fleet standard **`SANDRASCHI_TRADE_DRESS.md`** (`sandraschi_trade_dress`) for harness, visuals, personas, and storyboard acts.
+- **Enrichment store** (schema 7): `item_enrichment` and `harvest_runs` in the MagpieCraft catalogue only.
+- **Harvest from Plex / Jellyfin / Calibre** (dashboard buttons + `harvest` / `harvest.status` commands): read-only Plex
+  and Calibre databases plus Jellyfin Items API (HTTP GET only); metadata persisted for inspector display. **Never writes
+  to Plex, Jellyfin or Calibre.**
+- **Jellyfin:** `MAGPIECRAFT_JELLYFIN_URL` (default `http://127.0.0.1:8096`) and `MAGPIECRAFT_JELLYFIN_API_KEY` when the
+  server requires a token; matches catalogue files by `Path`.
+- **Calibre `metadata.db`**: path-prefix match plus `metadata.opf` merge when present.
+- **Immich / Audible** buttons reserved; return `not_configured` until read-only sources are defined.
+- **Audio visualizer:** now-playing bar **Visualizer** opens [butterchurn-mcp](http://127.0.0.1:10879) with the same
+  track over loopback HTTP (seek synced via `t=`); WMA uses desktop-audio mode. Setting: `butterchurn_web_url`.
+- **CLI / MCP parity:** `browse.pillar`, `item.enrichment`, `poster.stats`, `browse.export_tsv`, `harvest`,
+  `harvest.status`, `library.problems` on the command bus; MCP `media_catalog` / `media_search` /
+  `media_posters` operations aligned; matching `magpiecraft-mcp` subcommands.
+
+## 0.11.0 - 2026-12-05 (posters, browse UI, Plex and Calibre metadata)
+
+Added:
+
+- **Poster coverage:** `poster.stats` and dashboard card with source breakdown; background **Sweep all**
+  (`poster-sweep` / `poster.sweep`, limit 0); `.source` sidecar beside cached JPEGs; ebooks included in sweeps.
+- **Calibre covers:** `cover.jpg` beside each book (and in sidecar chain); tagged as `calibre` in poster stats.
+- **Browse:** Cards vs **List** view, sort (title, size, mtime), **Export list** (filtered TSV under manifests/).
+- **Inspector on click:** Calibre `metadata.opf` fields for ebooks; Plex library row (title, year, summary, …) for
+  video/audio; poster source line when known.
+
 ## 0.10.1 - 2026-12-05 (drive health, library hygiene, sidebar counts)
 
 Added:

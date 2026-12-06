@@ -17,6 +17,7 @@ path = "src/main.rs"
 magpiecraft-core = { path = "../magpiecraft-core" }
 magpiecraft-health = { path = "../magpiecraft-health" }
 magpiecraft-tools = { path = "../magpiecraft-tools" }
+chrono.workspace = true
 rodio.workspace = true
 serde.workspace = true
 serde_json.workspace = true

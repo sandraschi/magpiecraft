@@ -24,7 +24,7 @@ impl DecorOpts {
     }
 }
 
-/// Full-window visuals for one palette.
+/// Full-window visuals for one palette (aligned with craft-biz-ui `SkinState::apply_to_ctx`).
 pub fn visuals(palette: &SkinPalette) -> egui::Visuals {
     let mut v = if palette.is_light {
         egui::Visuals::light()
@@ -33,27 +33,88 @@ pub fn visuals(palette: &SkinPalette) -> egui::Visuals {
     };
     v.panel_fill = palette.canvas;
     v.window_fill = palette.card;
-    v.extreme_bg_color = palette.canvas;
     v.faint_bg_color = palette.card;
+    v.extreme_bg_color = if palette.is_light {
+        Color32::from_rgb(255, 255, 255)
+    } else {
+        palette.canvas
+    };
     v.override_text_color = Some(palette.text);
+    v.weak_text_color = Some(palette.text_dim);
     v.hyperlink_color = palette.accent_dim;
     v.selection.bg_fill = Color32::from_rgba_unmultiplied(
         palette.accent.r(),
         palette.accent.g(),
         palette.accent.b(),
-        110,
+        if palette.is_light { 50 } else { 72 },
     );
-    v.selection.stroke = Stroke::new(1.0, palette.accent);
-    v.widgets.noninteractive.bg_fill = palette.canvas;
+    v.selection.stroke = Stroke::new(1.4, palette.accent);
+    v.widgets.noninteractive.bg_fill = palette.card;
+    v.widgets.noninteractive.fg_stroke = Stroke::new(1.0, palette.text);
     v.widgets.noninteractive.bg_stroke = Stroke::new(1.0, palette.border);
     v.widgets.inactive.bg_fill = palette.card;
+    v.widgets.inactive.fg_stroke = Stroke::new(1.0, palette.text);
     v.widgets.inactive.bg_stroke = Stroke::new(1.0, palette.border);
     v.widgets.hovered.bg_fill = hover_fill(palette);
-    v.widgets.hovered.bg_stroke = Stroke::new(1.5, palette.accent);
-    v.widgets.active.bg_fill = hover_fill(palette);
-    v.widgets.active.bg_stroke = Stroke::new(1.5, palette.accent);
+    v.widgets.hovered.bg_stroke = Stroke::new(1.4, palette.accent);
+    v.widgets.hovered.fg_stroke = Stroke::new(1.2, palette.text);
+    // `.strong()` labels use the active fg colour; keep it primary text, not accent fill.
+    v.widgets.active.bg_fill = palette.card;
+    v.widgets.active.bg_stroke = Stroke::new(1.6, palette.accent);
+    v.widgets.active.fg_stroke = Stroke::new(1.4, palette.text);
     v.window_stroke = Stroke::new(1.0, palette.border);
     v
+}
+
+/// Install palette visuals on the context (call every frame; eframe may reset style).
+pub fn apply_visuals(ctx: &egui::Context, palette: &SkinPalette) {
+    ctx.set_visuals(visuals(palette));
+}
+
+/// Shell chrome: menu bar, search row, status strip (craft-biz `surface` panel).
+pub fn chrome_frame(palette: &SkinPalette) -> egui::Frame {
+    egui::Frame::new()
+        .fill(palette.card)
+        .inner_margin(egui::Margin::symmetric(14, 6))
+        .stroke(Stroke::new(1.0, palette.border))
+}
+
+/// App mark + title on the left; `middle` holds search; `right` for shortcuts.
+pub fn top_bar_row(
+    ui: &mut egui::Ui,
+    palette: &SkinPalette,
+    title: &str,
+    mark: &str,
+    middle: impl FnOnce(&mut egui::Ui),
+    right: impl FnOnce(&mut egui::Ui),
+) {
+    ui.horizontal(|ui| {
+        ui.set_min_height(40.0);
+        let (rect, _) = ui.allocate_exact_size(egui::vec2(28.0, 28.0), egui::Sense::hover());
+        ui.painter()
+            .rect_filled(rect, CornerRadius::same(7), palette.accent);
+        let on_mark = if palette.is_light {
+            Color32::WHITE
+        } else {
+            palette.canvas
+        };
+        ui.painter().text(
+            rect.center(),
+            egui::Align2::CENTER_CENTER,
+            mark,
+            FontId::new(16.0, egui::FontFamily::Proportional),
+            on_mark,
+        );
+        ui.label(
+            egui::RichText::new(title)
+                .strong()
+                .size(18.0)
+                .color(palette.text),
+        );
+        ui.add_space(16.0);
+        middle(ui);
+        ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), right);
+    });
 }
 
 fn hover_fill(palette: &SkinPalette) -> Color32 {
@@ -355,13 +416,88 @@ pub fn kpi_grid(
     picked
 }
 
-/// Dimmed secondary text colour for the current theme.
-pub fn dim_text(ui: &egui::Ui) -> Color32 {
-    if ui.visuals().dark_mode {
-        Color32::from_rgb(186, 194, 206)
-    } else {
-        Color32::from_rgb(92, 85, 74)
+/// One pillar tile on the dashboard (video, audio, pictures, text).
+pub struct DashMediaPillar<'a> {
+    pub title: &'a str,
+    pub subtitle: &'a str,
+    pub count: usize,
+    pub detail: &'a str,
+    pub accent: Color32,
+}
+
+const PILLAR_MIN_WIDTH: f32 = 168.0;
+
+fn pillar_columns(available: f32, gap: f32) -> usize {
+    let fit = ((available + gap) / (PILLAR_MIN_WIDTH + gap)).floor();
+    (fit as usize).clamp(1, 4)
+}
+
+/// Four media pillars in the DevCraft luminous card style. Returns clicked index.
+pub fn media_pillar_row(
+    ui: &mut egui::Ui,
+    palette: &SkinPalette,
+    decor: &DecorOpts,
+    pillars: &[DashMediaPillar],
+) -> Option<usize> {
+    let mut picked = None;
+    let gap = ui.spacing().item_spacing.x;
+    let cols = pillar_columns(ui.available_width(), gap).min(pillars.len().max(1));
+    let mut base = 0usize;
+    for chunk in pillars.chunks(cols) {
+        ui.columns(cols, |columns| {
+            for (idx, pillar) in chunk.iter().enumerate() {
+                let global = base + idx;
+                columns[idx].vertical(|ui| {
+                    let response = card(ui, palette, Some(pillar.accent), decor, |ui| {
+                        ui.set_min_width(ui.available_width());
+                        ui.label(
+                            egui::RichText::new(pillar.title)
+                                .size(13.0)
+                                .strong()
+                                .color(pillar.accent),
+                        );
+                        ui.label(
+                            egui::RichText::new(pillar.subtitle)
+                                .size(11.0)
+                                .color(palette.text_dim),
+                        );
+                        ui.add_space(4.0);
+                        ui.label(
+                            egui::RichText::new(pillar.count.to_string())
+                                .size(28.0)
+                                .strong()
+                                .color(palette.text),
+                        );
+                        if !pillar.detail.is_empty() {
+                            ui.label(
+                                egui::RichText::new(pillar.detail)
+                                    .size(11.0)
+                                    .color(palette.text_dim),
+                            );
+                        }
+                    });
+                    if response.clicked() {
+                        picked = Some(global);
+                    }
+                });
+            }
+        });
+        base += chunk.len();
     }
+    picked
+}
+
+/// Dimmed secondary text; uses `weak_text_color` from the active skin visuals.
+pub fn dim_text(ui: &egui::Ui) -> Color32 {
+    ui.visuals()
+        .weak_text_color
+        .unwrap_or_else(|| {
+            if ui.visuals().dark_mode {
+                Color32::from_rgb(186, 194, 206)
+            } else {
+                Color32::from_rgb(92, 85, 74)
+            }
+        })
 }
 
 /// Ctrl + mouse wheel zoom, 0.6 to 2.5. Returns the new factor when it changed.
@@ -398,6 +534,8 @@ mod tests {
             let v = visuals(&p);
             assert_eq!(v.panel_fill, p.canvas);
             assert_eq!(v.override_text_color, Some(p.text));
+            assert_eq!(v.weak_text_color, Some(p.text_dim));
+            assert_eq!(v.widgets.active.fg_stroke.color, p.text);
             assert_eq!(v.dark_mode, !p.is_light);
         }
     }

@@ -36,6 +36,19 @@ impl AppLocale {
 pub enum Str {
     DashboardHeroTitle,
     DashboardHeroSub,
+    DashPillarVideo,
+    DashPillarVideoSub,
+    DashPillarAudio,
+    DashPillarAudioSub,
+    DashPillarPicture,
+    DashPillarPictureSub,
+    DashPillarText,
+    DashPillarTextSub,
+    DashSectionEnrichment,
+    DashMetaVisual,
+    DashMetaFacts,
+    DashAgentTitle,
+    DashAgentSub,
     BrowseLibraries,
     ScanAll,
     GettingStarted,
@@ -64,10 +77,21 @@ pub fn t(key: Str, locale: AppLocale) -> &'static str {
 
 fn en(key: Str) -> &'static str {
     match key {
-        Str::DashboardHeroTitle => "Your collection, one cockpit",
-        Str::DashboardHeroSub => {
-            "Inventory what you own, read comics in the native viewer, and curate with plans you confirm."
-        }
+        Str::DashboardHeroTitle => "One desk for text, pictures, audio, and video",
+        Str::DashboardHeroSub => "A meta-curator on your own disks: scan libraries, enrich metadata and posters read-only, browse with inspectors, and drive agent workflows through Chat and MCP (more automation on the way).",
+        Str::DashPillarVideo => "Video",
+        Str::DashPillarVideoSub => "Films, series, clips",
+        Str::DashPillarAudio => "Audio",
+        Str::DashPillarAudioSub => "Music and spoken word",
+        Str::DashPillarPicture => "Pictures",
+        Str::DashPillarPictureSub => "Photos and art files",
+        Str::DashPillarText => "Text",
+        Str::DashPillarTextSub => "Books, comics, manga, magazines",
+        Str::DashSectionEnrichment => "Enrichment studio",
+        Str::DashMetaVisual => "Pictures and covers",
+        Str::DashMetaFacts => "Metadata records",
+        Str::DashAgentTitle => "Agent workflows",
+        Str::DashAgentSub => "Chat and MCP skills can search, inspect, plan renames, harvest metadata, and sweep posters. Multi-step autonomous agents are planned; tools you see today are the real surface.",
         Str::BrowseLibraries => "Browse libraries",
         Str::ScanAll => "Scan all libraries",
         Str::GettingStarted => "Getting started",
@@ -90,10 +114,21 @@ fn en(key: Str) -> &'static str {
 
 fn de(key: Str) -> &'static str {
     match key {
-        Str::DashboardHeroTitle => "Deine Sammlung, ein Cockpit",
-        Str::DashboardHeroSub => {
-            "Inventar, Comics im eigenen Reader, Kuratieren nur mit bestaetigten Plaenen."
-        }
+        Str::DashboardHeroTitle => "Ein Schreibtisch fuer Text, Bilder, Ton und Video",
+        Str::DashboardHeroSub => "Meta-Kurator auf deinen Datentraegern: Bibliotheken scannen, Metadaten und Poster nur lesend anreichern, mit Inspektor durchsuchen, Agenten ueber Chat und MCP steuern (mehr Automatisierung folgt).",
+        Str::DashPillarVideo => "Video",
+        Str::DashPillarVideoSub => "Filme, Serien, Clips",
+        Str::DashPillarAudio => "Audio",
+        Str::DashPillarAudioSub => "Musik und Sprache",
+        Str::DashPillarPicture => "Bilder",
+        Str::DashPillarPictureSub => "Fotos und Kunstdateien",
+        Str::DashPillarText => "Text",
+        Str::DashPillarTextSub => "Buecher, Comics, Manga, Magazine",
+        Str::DashSectionEnrichment => "Anreicherungsstudio",
+        Str::DashMetaVisual => "Bilder und Cover",
+        Str::DashMetaFacts => "Metadaten-Eintraege",
+        Str::DashAgentTitle => "Agenten-Workflows",
+        Str::DashAgentSub => "Chat und MCP-Skills koennen suchen, pruefen, Umbenennungen planen, Metadaten ernten und Poster sweepen. Autonome Mehrschritt-Agenten sind geplant; sichtbare Werkzeuge sind die echte Oberflaeche.",
         Str::BrowseLibraries => "Bibliotheken oeffnen",
         Str::ScanAll => "Alle Bibliotheken scannen",
         Str::GettingStarted => "Erste Schritte",

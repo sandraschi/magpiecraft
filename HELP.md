@@ -34,6 +34,18 @@ No telemetry, no cloud account. This file mirrors the in-app Help Center.
   the same journal as renames.
 - Drives: physical disks behind the libraries with health warnings.
 - Drive scan: propose one library per level-2 folder of Multimedia Files on each media drive (Settings); confirm what the patterns could not kind.
+- Dashboard: four **media pillars** (video, audio, pictures, text); click one to open a cross-library
+  item grid (same cap as whole-collection search). Use **Back to browsing** or **Clear pillar** to leave.
+- Dashboard also has an **Enrichment studio**
+  (poster sweep vs metadata harvest) and an **Agent workflows** card (Chat, MCP skills; deeper automation planned).
+- Posters: **Sweep all** imports missing cover JPEGs (Plex, Calibre `cover.jpg`, sidecars, ffmpeg) into
+  the app cache only.
+- Metadata: **Harvest** from Plex / Jellyfin / Calibre copies read-only facts into the catalogue for the
+  Inspector. Never writes into Plex, Jellyfin or Calibre.
+- **Music:** audio tracks play in the bottom bar (rodio). **Visualizer** opens the butterchurn-mcp webapp
+  (`just web` in `butterchurn-mcp`, port 10879): default **GLSL shader** scenes (e.g. `liquid-chrome`) or classic
+  **MilkDrop** (`engine=butterchurn`). Settings: web URL, engine, and shader scene id. Same track streams over
+  loopback HTTP with seek (`t=`); WMA uses desktop-audio mode in the browser.
 
 ## Usage
 
@@ -45,17 +57,21 @@ pair that defaults to the chat pair), Statistics (totals plus per-library items,
 Left sidebar: drive and folder tree (Ctrl+B to hide). Right rail: Chat and Inspector
 tabs (Ctrl+J, Ctrl+I). Single-click selects for the inspector; double-click or Enter opens.
 
-Command line (same engine, `--json` for scripts): `magpiecraft status`,
-`libraries`, `propose-libraries`, `scan`, `browse`, `search`, `stats`, `review`, `plan-rename`,
-`apply-plan`, `journals`, `undo`, `duplicates`, `manifest-write`,
-`manifest-verify`, `verify-status`, `verify-run`, `backup-status`, `drives`,
-`llm` (`status`, `list`, `use [--for classify]`, `set-key`, `evict`, `test`).
+Command line (same engine, `--json` for scripts): `magpiecraft-mcp status`,
+`libraries`, `propose-libraries`, `scan`, `browse`, `browse-pillar`, `search`, `stats`,
+`poster-stats`, `export-browse`, `harvest`, `harvest-status`, `library-problems`,
+`review`, `plan-rename`, `apply-plan`, `journals`, `undo`, `duplicates`,
+`manifest-write`, `manifest-verify`, `verify-status`, `verify-run`, `backup-status`,
+`drives`, `llm` (`status`, `list`, `use [--for classify]`, `set-key`, `evict`, `test`).
 
-MCP server: `magpiecraft mcp` speaks MCP over stdio (`tools/list`, then
-`tools/call`). Portmanteau tools: `media_catalog`, `media_search`,
-`media_read`, `media_transform`, `media_health`, `media_curate`, plus
-`magpie_skill_read`. Skill texts are MCP resources too: `resources/list` shows
-every `skill://` URI, `resources/read` returns the body.
+MCP server: `magpiecraft-mcp mcp` speaks MCP over stdio (`tools/list`, then
+`tools/call`). Portmanteau tools: `media_catalog` (including `browse_pillar`,
+`poster_stats`, `browse_export_tsv`, `library_problems`), `media_search`
+(`search`, `item`, `enrichment`), `media_read`, `media_transform`,
+`media_health`, `media_curate`, `media_onboard` (apps, disks, `harvest`,
+`harvest_status`), `media_posters` (import, sweep, `stats`), plus
+`magpie_skill_read`. Skill texts are MCP resources too:
+`resources/list` shows every `skill://` URI, `resources/read` returns the body.
 
 ## Tips and tricks
 

@@ -7,9 +7,13 @@
 use crate::covers::CoverCache;
 use crate::posters::PosterCache;
 use crate::skins::SkinPalette;
+use crate::theme;
 use egui::Color32;
-use magpiecraft_core::{BrowseView, Catalog, SearchView};
+use magpiecraft_core::{
+    config::Settings, BrowseView, Catalog, FolderView, ItemView, MediaPillar, SearchView,
+};
 use serde_json::Value;
+use std::path::PathBuf;
 
 const CARD_WIDTH: f32 = 158.0;
 const CARD_GAP: f32 = 12.0;
@@ -52,6 +56,8 @@ pub struct BrowseState {
     pub browse: BrowseView,
     pub filter: String,
     pub search: Option<SearchView>,
+    /// Set when the user opened a dashboard media pillar (cross-library grid).
+    pub pillar_filter: Option<MediaPillar>,
     pub continue_row: Vec<Value>,
     pub load_error: Option<String>,
 }
@@ -88,6 +94,7 @@ impl BrowseState {
                 browse,
                 filter: String::new(),
                 search: None,
+                pillar_filter: None,
                 continue_row,
                 load_error: error.clone(),
             },
@@ -101,6 +108,78 @@ impl BrowseState {
     }
 }
 
+fn rel_from_key(key: &str) -> &str {
+    key.split_once('|').map(|(_, r)| r).unwrap_or(key)
+}
+
+fn sort_folders(folders: &mut [FolderView], sort: &str) {
+    match sort {
+        "title_desc" => folders.sort_by(|a, b| b.name.to_lowercase().cmp(&a.name.to_lowercase())),
+        "size_desc" => folders.sort_by(|a, b| b.items.cmp(&a.items)),
+        _ => folders.sort_by(|a, b| a.name.to_lowercase().cmp(&b.name.to_lowercase())),
+    }
+}
+
+fn sort_items(items: &mut [ItemView], sort: &str) {
+    match sort {
+        "title_desc" => items.sort_by(|a, b| b.title.to_lowercase().cmp(&a.title.to_lowercase())),
+        "size_desc" => items.sort_by(|a, b| b.size.cmp(&a.size)),
+        "mtime_desc" => items.sort_by(|a, b| b.mtime.cmp(&a.mtime)),
+        _ => items.sort_by(|a, b| a.title.to_lowercase().cmp(&b.title.to_lowercase())),
+    }
+}
+
+/// Export the currently filtered folder contents to a TSV under manifests/.
+pub fn export_filtered_tsv(
+    catalog: &Catalog,
+    state: &BrowseState,
+    browse_key: Option<&str>,
+) -> Result<PathBuf, String> {
+    let stamp = chrono::Utc::now().format("%Y%m%d-%H%M%S");
+    let path = catalog
+        .paths()
+        .manifests_dir()
+        .join(format!("browse-export-{stamp}.tsv"));
+    std::fs::create_dir_all(catalog.paths().manifests_dir()).map_err(|e| e.to_string())?;
+    let mut lines = vec!["kind\tkey\ttitle\trel\tsize_bytes".to_string()];
+    let mut folders: Vec<_> = state
+        .browse
+        .folders
+        .iter()
+        .filter(|f| state.matches(&f.name))
+        .cloned()
+        .collect();
+    sort_folders(&mut folders, "title_asc");
+    for folder in &folders {
+        lines.push(format!(
+            "folder\t{}\t{}\t{}\t0",
+            folder.key,
+            folder.name,
+            rel_from_key(&folder.key)
+        ));
+    }
+    let mut items: Vec<_> = state
+        .browse
+        .items
+        .iter()
+        .filter(|i| state.matches(&i.title))
+        .cloned()
+        .collect();
+    sort_items(&mut items, "title_asc");
+    for item in &items {
+        lines.push(format!(
+            "item\t{}\t{}\t{}\t{}",
+            item.key, item.title, item.rel, item.size
+        ));
+    }
+    if lines.len() == 1 {
+        return Err("nothing visible to export".to_string());
+    }
+    std::fs::write(&path, lines.join("\n")).map_err(|e| e.to_string())?;
+    let _ = browse_key;
+    Ok(path)
+}
+
 pub fn show(
     ui: &mut egui::Ui,
     state: &mut BrowseState,
@@ -109,26 +188,73 @@ pub fn show(
     catalog: &mut Catalog,
     palette: &SkinPalette,
     selected: Option<&str>,
+    settings: &mut Settings,
+    toast: &mut Option<String>,
+    save_settings: &mut bool,
 ) -> Nav {
     let mut nav = Nav::None;
     crumbs(ui, state, palette, &mut nav);
     ui.add_space(4.0);
 
     ui.horizontal(|ui| {
-        ui.label("Filter this folder");
+        ui.label("Filter");
         ui.add(
             egui::TextEdit::singleline(&mut state.filter)
-                .desired_width(260.0)
-                .hint_text("type to narrow the grid"),
+                .desired_width(200.0)
+                .hint_text("narrow this folder"),
         );
         if !state.filter.is_empty() && ui.small_button("clear").clicked() {
             state.filter.clear();
         }
+        ui.separator();
+        ui.label("View");
+        if ui.selectable_label(settings.browse_layout == "cards", "Cards").clicked() {
+            settings.browse_layout = "cards".to_string();
+            *save_settings = true;
+        }
+        if ui.selectable_label(settings.browse_layout == "list", "List").clicked() {
+            settings.browse_layout = "list".to_string();
+            *save_settings = true;
+        }
+        ui.separator();
+        ui.label("Sort");
+        let sorts = [
+            ("title_asc", "Title A-Z"),
+            ("title_desc", "Title Z-A"),
+            ("size_desc", "Size"),
+            ("mtime_desc", "Modified"),
+        ];
+        for (id, label) in sorts {
+            if ui
+                .selectable_label(settings.browse_sort == id, label)
+                .clicked()
+            {
+                settings.browse_sort = id.to_string();
+                *save_settings = true;
+            }
+        }
+        if ui.small_button("Export list").clicked() {
+            match export_filtered_tsv(catalog, state, None) {
+                Ok(path) => *toast = Some(format!("Exported {}", path.display())),
+                Err(e) => *toast = Some(format!("Export failed: {e}")),
+            }
+        }
         if state.search.is_some() && ui.small_button("Back to browsing").clicked() {
             state.search = None;
+            state.pillar_filter = None;
+        }
+        if let Some(pillar) = state.pillar_filter {
+            ui.separator();
+            ui.label(egui::RichText::new(format!("Pillar: {}", pillar.label())).strong());
+            if ui.small_button("Clear pillar").clicked() {
+                state.search = None;
+                state.pillar_filter = None;
+            }
         }
     });
     ui.add_space(6.0);
+    let list_mode = settings.browse_layout == "list";
+    let sort = settings.browse_sort.clone();
 
     if let Some(search) = state.search.clone() {
         search_results(
@@ -190,48 +316,32 @@ pub fn show(
     }
 
     if !state.browse.folders.is_empty() {
-        let visible: Vec<_> = state
+        let mut visible: Vec<_> = state
             .browse
             .folders
             .iter()
             .filter(|f| state.matches(&f.name))
             .cloned()
             .collect();
+        sort_folders(&mut visible, &sort);
         section(
             ui,
             palette,
-            &format!("Folders ({})", state.browse.folders.len()),
+            &format!("Folders ({})", visible.len()),
         );
-        grid(
-            ui,
-            &visible,
-            palette.accent,
-            selected,
-            |folder: &magpiecraft_core::FolderView| folder.key.as_str(),
-            |ui, folder, width| {
-                let art = match &folder.cover_key {
-                    Some(cover_key) => cover(
-                        ui,
-                        width,
-                        cover_key,
-                        covers,
-                        posters,
-                        catalog,
-                        palette,
-                        CoverFace::Page(None),
-                    ),
-                    None => placeholder(ui, width, palette),
-                };
-                let label = folder.name.clone();
+        if list_mode {
+            for folder in &visible {
                 let sub = if folder.items == 1 {
                     "1 volume".to_string()
                 } else {
                     format!("{} volumes", folder.items)
                 };
-                let response = card_label(ui, &label, &sub, None, palette);
-                if response.double_clicked() || art.double_clicked() {
+                let label = format!("{}  ({sub})", folder.name);
+                let is_sel = selected == Some(folder.key.as_str());
+                let response = ui.selectable_label(is_sel, label);
+                if response.double_clicked() {
                     nav = Nav::Open(Some(folder.key.clone()));
-                } else if response.clicked() || art.clicked() {
+                } else if response.clicked() {
                     nav = Nav::Select(Selection {
                         open: SelOpen::Folder,
                         key: folder.key.clone(),
@@ -240,30 +350,100 @@ pub fn show(
                         library: state.browse.library.clone(),
                     });
                 }
-            },
-        );
+            }
+        } else {
+            grid(
+                ui,
+                &visible,
+                palette.accent,
+                selected,
+                |folder: &FolderView| folder.key.as_str(),
+                |ui, folder, width| {
+                    let art = match &folder.cover_key {
+                        Some(cover_key) => cover(
+                            ui,
+                            width,
+                            cover_key,
+                            covers,
+                            posters,
+                            catalog,
+                            palette,
+                            CoverFace::Page(None),
+                        ),
+                        None => placeholder(ui, width, palette),
+                    };
+                    let label = folder.name.clone();
+                    let sub = if folder.items == 1 {
+                        "1 volume".to_string()
+                    } else {
+                        format!("{} volumes", folder.items)
+                    };
+                    let response = card_label(ui, &label, &sub, None, palette);
+                    if response.double_clicked() || art.double_clicked() {
+                        nav = Nav::Open(Some(folder.key.clone()));
+                    } else if response.clicked() || art.clicked() {
+                        nav = Nav::Select(Selection {
+                            open: SelOpen::Folder,
+                            key: folder.key.clone(),
+                            title: folder.name.clone(),
+                            subtitle: sub,
+                            library: state.browse.library.clone(),
+                        });
+                    }
+                },
+            );
+        }
     }
 
     if !state.browse.items.is_empty() {
-        let visible: Vec<_> = state
+        let mut visible: Vec<_> = state
             .browse
             .items
             .iter()
             .filter(|i| state.matches(&i.title))
             .cloned()
             .collect();
+        sort_items(&mut visible, &sort);
         section(
             ui,
             palette,
-            &items_heading(state.browse.kind, state.browse.items.len()),
+            &items_heading(state.browse.kind, visible.len()),
         );
-        grid(
-            ui,
-            &visible,
-            palette.accent,
-            selected,
-            |item: &magpiecraft_core::ItemView| item.key.as_str(),
-            |ui, item, width| {
+        if list_mode {
+            for item in &visible {
+                let sub = item_subtitle(item);
+                let is_sel = selected == Some(item.key.as_str());
+                let response =
+                    ui.selectable_label(is_sel, format!("{}  ({sub})", item.title));
+                let open = if item.kind.is_comicish() {
+                    SelOpen::Read
+                } else {
+                    SelOpen::Launch
+                };
+                if response.double_clicked() {
+                    nav = if item.kind.is_comicish() {
+                        Nav::Read(item.key.clone())
+                    } else {
+                        Nav::Launch(item.key.clone())
+                    };
+                } else if response.clicked() {
+                    nav = Nav::Select(Selection {
+                        open,
+                        key: item.key.clone(),
+                        title: item.title.clone(),
+                        subtitle: sub,
+                        library: Some(item.library.clone()),
+                    });
+                }
+            }
+        } else {
+            grid(
+                ui,
+                &visible,
+                palette.accent,
+                selected,
+                |item: &ItemView| item.key.as_str(),
+                |ui, item, width| {
                 let comicish = matches!(
                     item.kind,
                     magpiecraft_core::MediaKind::Comics
@@ -319,6 +499,7 @@ pub fn show(
                 }
             },
         );
+        }
     }
 
     if state.browse.folders.is_empty() && state.browse.items.is_empty() {
@@ -732,17 +913,31 @@ fn search_results(
     selected: Option<&str>,
     nav: &mut Nav,
 ) {
-    section(
-        ui,
-        palette,
-        &format!(
+    let heading = if search.mode == "pillar" {
+        format!(
+            "{} item{}{}",
+            search.count,
+            if search.count == 1 { "" } else { "s" },
+            if search.truncated { " (list capped)" } else { "" }
+        )
+    } else {
+        format!(
             "{} result{}{} via {}",
             search.count,
             if search.count == 1 { "" } else { "s" },
             if search.truncated { "+" } else { "" },
             search.mode
-        ),
-    );
+        )
+    };
+    section(ui, palette, &heading);
+    if search.mode == "pillar" {
+        ui.label(
+            egui::RichText::new(&search.query)
+                .size(13.0)
+                .color(theme::dim_text(ui)),
+        );
+        ui.add_space(4.0);
+    }
     grid(
         ui,
         &search.hits,

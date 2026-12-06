@@ -35,21 +35,22 @@ pub fn tools() -> Value {
         tool(
             "media_catalog",
             "Inventory of the user's own media. Operations: status (version, home, counts, external tools), \
-             libraries, browse (one folder, or all libraries when key is omitted), stats (counts, pages, bytes, \
-             drives), scan (incremental by path, size and mtime; full re-reads everything), series, continue \
-             (recently read), propose_libraries (suggest libraries per drive folder), library_add, library_remove (requires confirm), settings, settings_set. \
-             Scanning is read-only on the collection. Nothing is ever downloaded.",
+             libraries, browse (one folder, or all libraries when key is omitted), browse_pillar (cross-library \
+             video/audio/pictures/text grid), stats, poster_stats, browse_export_tsv, library_problems, scan, series, \
+             continue (recently read), propose_libraries (suggest libraries per drive folder), library_add, \
+             library_remove (requires confirm), settings, settings_set. Scanning is read-only on the collection.",
             json!({
                 "operation": ops(&[
-                    "status", "libraries", "browse", "stats", "library_problems", "scan", "series", "continue",
+                    "status", "libraries", "browse", "browse_pillar", "stats", "poster_stats", "browse_export_tsv",
+                    "library_problems", "scan", "series", "continue",
                     "library_add", "library_remove", "settings", "settings_set", "sources", "tools"
                 ]),
-                "key": { "type": "string", "description": "Folder key for browse, e.g. lib:1|Manga" },
+                "key": { "type": "string", "description": "Folder key for browse or browse_export_tsv scope" },
+                "pillar": { "type": "string", "description": "browse_pillar: video, audio, pictures or text" },
                 "library": library,
                 "full": { "type": "boolean", "description": "scan: re-read unchanged files too" },
                 "name": { "type": "string", "description": "library_add or library_remove: library name" },
                 "root": { "type": "string", "description": "library_add: absolute folder that holds the library" },
-                "roots": { "type": "array", "items": {"type": "string"}, "description": "propose_libraries: drive roots, default is Settings" },
                 "roots": { "type": "array", "items": {"type": "string"}, "description": "propose_libraries: drive roots, default is Settings" },
                 "kind": { "type": "string", "description": "library_add: comics, manga, magazines, video, audio, ebook, photo, other" },
                 "mature": { "type": "boolean", "description": "library_add: flag the library as mature (hidden by default)" },
@@ -62,17 +63,24 @@ pub fn tools() -> Value {
                 "skin": { "type": "string", "description": "settings_set: baroque-velvet, magpie-ink, paper-library, neon-shelf, forest-stacks, sepia-desk or midnight-archive (wins over theme)" },
                 "zoom": { "type": "number", "description": "settings_set: UI zoom 0.6 to 2.5" },
                 "drive_roots": { "type": "array", "items": {"type": "string"}, "description": "settings_set: drive roots holding a media folder each" },
-                "media_folder": { "type": "string", "description": "settings_set: level-1 folder name on every media drive" }
+                "media_folder": { "type": "string", "description": "settings_set: level-1 folder name on every media drive" },
+                "butterchurn_web_url": { "type": "string", "description": "settings_set: butterchurn-mcp webapp base URL" },
+                "visualizer_engine": { "type": "string", "description": "settings_set: shader or butterchurn" },
+                "visualizer_scene": { "type": "string", "description": "settings_set: GLSL scene id when engine is shader (e.g. liquid-chrome)" },
+                "card_decor": { "type": "string", "description": "settings_set: drop-shadow, neon-glow or double-frame" },
+                "backdrop": { "type": "string", "description": "settings_set: solid, weave, dots or damask" },
+                "browse_layout": { "type": "string", "description": "settings_set: cards or list" },
+                "browse_sort": { "type": "string", "description": "settings_set: title_asc, title_desc, size_desc or mtime_desc" }
             }),
             &["operation"]
         ),
         tool(
             "media_search",
             "Search the whole catalogue. Operation search: every word must match; mode auto tries FTS5 prefix \
-             matching first and falls back to substring matching. Operation item: full record for one key, \
-             including page count, series, volume and reading progress.",
+             matching first and falls back to substring matching. Operation item: full record for one key. \
+             Operation enrichment: harvested Plex/Jellyfin/Calibre rows for the inspector.",
             json!({
-                "operation": ops(&["search", "item"]),
+                "operation": ops(&["search", "item", "enrichment"]),
                 "query": { "type": "string", "description": "search: words to find" },
                 "limit": { "type": "integer", "description": "search: result cap (default from settings, 300)" },
                 "mode": { "type": "string", "description": "search: auto, fts or substring" },
@@ -170,21 +178,24 @@ pub fn tools() -> Value {
             "First-run inventory. Operation apps: which media apps are installed (Plex, Jellyfin, Calibre, \
               Immich, Komga, Kavita), what each stash offers MagpieCraft, and how to connect what is missing. \
               Operation disks: fast volume list (letter, label, size, free) for triage, no SMART. \
-              Everything is read-only; an absent app is normal, not an error.",
+              Operation harvest: copy read-only metadata from plex, jellyfin, calibre, immich or audible into the \
+              MagpieCraft catalogue (never modifies those apps). harvest_status lists stored row counts \
+              and last runs. Everything is read-only on external stores.",
             json!({
-                "operation": ops(&["apps", "disks"])
+                "operation": ops(&["apps", "disks", "harvest", "harvest_status"]),
+                "source": { "type": "string", "description": "harvest: plex, jellyfin, calibre, immich or audible" }
             }),
             &["operation"]
         ),
         tool(
             "media_posters",
-            "Video, audio and photo cover art. Operation import: fetch the best available poster for one item \
-              key into the cover cache (own image for photos, Plex bundle art by exact file match, sidecar \
-              poster.jpg, Plex preview thumb, ffmpeg frame grab, in that order). Operation sweep: same for \
-              video, audio and photo items missing a cached poster, capped by limit (0 means every matching \
-              item). Libraries are only read; the only write is the cached JPEG.",
+            "Video, audio, photo and ebook cover art. Operation import: fetch the best available poster for one \
+              item key into the cover cache (own image for photos, Plex bundle art by exact file match, Calibre \
+              cover.jpg, sidecar poster.jpg, Plex preview thumb, ffmpeg frame grab; no ffmpeg on ebooks). \
+              Operation sweep: same for eligible items missing a cached poster, capped by limit (0 means every \
+              matching item). Operation stats: eligible/cached counts and source breakdown. Libraries are only read.",
             json!({
-                "operation": ops(&["import", "sweep"]),
+                "operation": ops(&["import", "sweep", "stats"]),
                 "key": key,
                 "library": library,
                 "limit": { "type": "integer", "description": "sweep: how many items to attempt (0 means every matching item, default 200)" }
@@ -324,6 +335,10 @@ pub fn to_command(name: &str, args: &Value) -> Result<Command, String> {
     let cmd = match normalised.as_str() {
         "media_onboard" => match op.as_str() {
             "apps" => Command::AppInventory,
+            "harvest" => Command::Harvest {
+                source: req_str(args, "source")?,
+            },
+            "harvest_status" | "harvest.status" => Command::HarvestStatus,
             "disks" => Command::QuickDisks,
             other => return Err(format!("unknown media_onboard operation: {other}")),
         },
@@ -335,6 +350,7 @@ pub fn to_command(name: &str, args: &Value) -> Result<Command, String> {
                 library: opt_str(args, "library"),
                 limit: opt_usize(args, "limit").unwrap_or(200),
             },
+            "stats" => Command::PosterStats,
             other => return Err(format!("unknown media_posters operation: {other}")),
         },
         "media_catalog" => match op.as_str() {
@@ -345,7 +361,14 @@ pub fn to_command(name: &str, args: &Value) -> Result<Command, String> {
             "browse" => Command::Browse {
                 key: opt_str(args, "key"),
             },
+            "browse_pillar" | "browse.pillar" => Command::BrowsePillar {
+                pillar: req_str(args, "pillar")?,
+            },
             "stats" => Command::Stats,
+            "poster_stats" | "poster.stats" => Command::PosterStats,
+            "browse_export_tsv" | "browse.export_tsv" => Command::ExportBrowseTsv {
+                key: opt_str(args, "key"),
+            },
             "library_problems" | "library.problems" => Command::LibraryProblems {
                 limit: opt_usize(args, "limit").unwrap_or(200),
             },
@@ -393,6 +416,13 @@ pub fn to_command(name: &str, args: &Value) -> Result<Command, String> {
                         .collect()
                 }),
                 media_folder: opt_str(args, "media_folder"),
+                butterchurn_web_url: opt_str(args, "butterchurn_web_url"),
+                visualizer_engine: opt_str(args, "visualizer_engine"),
+                visualizer_scene: opt_str(args, "visualizer_scene"),
+                card_decor: opt_str(args, "card_decor"),
+                backdrop: opt_str(args, "backdrop"),
+                browse_layout: opt_str(args, "browse_layout"),
+                browse_sort: opt_str(args, "browse_sort"),
             },
             other => return Err(format!("unknown media_catalog operation: {other}")),
         },
@@ -406,6 +436,9 @@ pub fn to_command(name: &str, args: &Value) -> Result<Command, String> {
                 .map_err(|e| e.to_string())?,
             },
             "item" => Command::Item {
+                key: req_str(args, "key")?,
+            },
+            "enrichment" => Command::ItemEnrichment {
                 key: req_str(args, "key")?,
             },
             other => return Err(format!("unknown media_search operation: {other}")),
@@ -698,6 +731,20 @@ mod tests {
         assert_eq!(poster.id(), "poster.import");
         let sweep = to_command("media.posters", &json!({"operation":"sweep"})).unwrap();
         assert_eq!(sweep.id(), "poster.sweep");
+        let pstats = to_command("media_posters", &json!({"operation":"stats"})).unwrap();
+        assert_eq!(pstats.id(), "poster.stats");
+        let pillar = to_command(
+            "media_catalog",
+            &json!({"operation":"browse_pillar","pillar":"audio"}),
+        )
+        .unwrap();
+        assert_eq!(pillar.id(), "browse.pillar");
+        let enrich = to_command(
+            "media_search",
+            &json!({"operation":"enrichment","key":"lib:1|a"}),
+        )
+        .unwrap();
+        assert_eq!(enrich.id(), "item.enrichment");
         assert!(to_command("media_posters", &json!({"operation":"nope"})).is_err());
     }
 
