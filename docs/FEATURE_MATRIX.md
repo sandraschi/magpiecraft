@@ -88,7 +88,7 @@ Binding product tiers and decisions: [PRD.md](PRD.md) and fleet `mcp-central-doc
 | In-app video viewer (`ffmpeg-sidecar` + subprocess ffmpeg); timeline slider, ← back, switchable audio and soft subs (SRT/VTT/ASS plain text); music in audio bar | Partial | No styled ASS or burn-in; CLI `open` for video still VLC/mpv |
 | Open with player (CLI/MCP): resume, VLC/mpv/OS discovery, continue row | Implemented |
 | Video/audio/photo/ebook posters: Plex bundles, Calibre `cover.jpg`, sidecars, preview thumbs, ffmpeg frames; photos use their own image | Implemented | `poster.sweep` / dashboard **Sweep all**; sources tracked in `poster.stats` |
-| Metadata enrichment: Plex, Jellyfin, Calibre into inspector fields | Implemented | See [PLEX.md](PLEX.md), [JELLYFIN.md](JELLYFIN.md), [CALIBRE.md](CALIBRE.md); [IMMICH.md](IMMICH.md) detection only |
+| Metadata enrichment: Plex, Jellyfin, Calibre, Immich into inspector fields | Implemented | See [PLEX.md](PLEX.md), [JELLYFIN.md](JELLYFIN.md), [CALIBRE.md](CALIBRE.md), [IMMICH.md](IMMICH.md) |
 | Browse: cards vs list, sort, filter, export TSV | Implemented | Preferences in settings |
 | Linked libav / libmpv, styled ASS layout / burn-in, in-viewer transcoding, streaming server | Not built | Video decode stays subprocess ffmpeg; soft plain-text subs only |
 | Ctrl + wheel zoom; seven curated skins, Baroque Velvet trade dress by default | Implemented |

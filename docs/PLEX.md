@@ -23,7 +23,7 @@ Path matching is by **file path** (and normalised variants), the same idea as Je
 3. Run harvest from the app (**Harvest → Plex**), CLI, or MCP:
 
    ```powershell
-   magpiecraft-mcp harvest --source plex
+   magpiecraft-mcp harvest plex
    magpiecraft-mcp poster-sweep --limit 0
    ```
 

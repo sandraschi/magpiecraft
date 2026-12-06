@@ -26,7 +26,7 @@ Matching is **path-based**: the item’s absolute path in MagpieCraft must be th
 5. Harvest:
 
    ```powershell
-   magpiecraft-mcp harvest --source jellyfin
+   magpiecraft-mcp harvest jellyfin
    magpiecraft-mcp media_onboard apps   # shows Jellyfin version and readiness
    ```
 

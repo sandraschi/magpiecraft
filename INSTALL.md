@@ -111,11 +111,11 @@ Optional installs. Missing pieces return `not_configured`; MagpieCraft never wri
 | Plex | Bundle art under `%LOCALAPPDATA%\Plex Media Server\Metadata` | `com.plexapp.plugins.library.db` read-only | [docs/PLEX.md](docs/PLEX.md) |
 | Jellyfin | API posters planned | Running server, Items API by `Path` | [docs/JELLYFIN.md](docs/JELLYFIN.md) |
 | Calibre | `cover.jpg` beside each book | `metadata.db` + `metadata.opf` | [docs/CALIBRE.md](docs/CALIBRE.md) |
-| Immich | Planned | Detection only today (`not_configured` on harvest) | [docs/IMMICH.md](docs/IMMICH.md) |
+| Immich | Implemented | Read-only harvest; needs `MAGPIECRAFT_IMMICH_API_KEY` (scoped `asset.read`, `album.read`, `person.read`) and usually `MAGPIECRAFT_IMMICH_PATH_MAP` | [docs/IMMICH.md](docs/IMMICH.md) |
 
 Env vars: `MAGPIECRAFT_PLEX_HOME`, `MAGPIECRAFT_JELLYFIN_URL` (default `http://127.0.0.1:8096`),
 `MAGPIECRAFT_JELLYFIN_API_KEY`, `MAGPIECRAFT_CALIBRE_LIBRARY`, `MAGPIECRAFT_IMMICH_URL` (default
-`http://127.0.0.1:2283`).
+`http://127.0.0.1:2283`), `MAGPIECRAFT_IMMICH_API_KEY`, `MAGPIECRAFT_IMMICH_PATH_MAP`.
 
 Poster sweep and metadata harvest are separate: sweep fills `cache/covers`; harvest fills `item_enrichment`
 in `catalogue.db` for the Inspector.

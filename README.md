@@ -66,7 +66,7 @@ More UI skins: [Neon Shelf grid](docs/screenshots/skins-neon-grid.png),
   and similar still use the system reader.
 - **Enrich from servers you already run** — read-only poster sweep and metadata harvest from
   **[Plex](docs/PLEX.md)**, **[Jellyfin](docs/JELLYFIN.md)**, **[Calibre](docs/CALIBRE.md)**, and
-  **[Immich](docs/IMMICH.md)** (detection today; harvest coming) into MagpieCraft's database only —
+  **[Immich](docs/IMMICH.md)** into MagpieCraft's database only —
   never into their stores. See also [INSTALL.md](INSTALL.md) and [docs/TOOLS.md](docs/TOOLS.md).
 
 **Feature-level status** (`Implemented` / `Partial` / `Planned`): [docs/FEATURE_MATRIX.md](docs/FEATURE_MATRIX.md).
@@ -106,7 +106,7 @@ With `magpiecraft-mcp` registered in your MCP host (see [INSTALL.md](INSTALL.md)
 | [docs/PLEX.md](docs/PLEX.md) | Read-only Plex posters + metadata harvest |
 | [docs/JELLYFIN.md](docs/JELLYFIN.md) | Jellyfin API harvest (path match) |
 | [docs/CALIBRE.md](docs/CALIBRE.md) | Calibre covers + ebook metadata |
-| [docs/IMMICH.md](docs/IMMICH.md) | Immich detection; harvest roadmap |
+| [docs/IMMICH.md](docs/IMMICH.md) | Immich read-only photo harvest (path map, scoped API key) |
 | [HELP.md](HELP.md) | Keys, what works in the window, what does not |
 | [docs/FEATURE_MATRIX.md](docs/FEATURE_MATRIX.md) | Implemented / partial / planned features |
 | [docs/TOOLS.md](docs/TOOLS.md) | CLI commands and MCP tools |

@@ -2,6 +2,23 @@
 
 All notable changes to MagpieCraft. Newest first. Dates are the day the work landed.
 
+## Unreleased
+
+Added:
+
+- **Immich harvest** (read-only): dashboard button and `harvest immich` copy capture time, place, camera and lens,
+  description, rating, favourite, people and albums into `item_enrichment`. Matches by `MAGPIECRAFT_IMMICH_PATH_MAP`-mapped
+  path, raw path, then a unique file name + size. Needs `MAGPIECRAFT_IMMICH_API_KEY`; a key scoped to `asset.read`,
+  `album.read` and `person.read` is enough, so Immich itself refuses writes. See docs/IMMICH.md.
+- Inspector rows: Taken, Location, Camera, People, Albums.
+
+Fixed:
+
+- External tools (curl, 7-Zip, ffprobe) no longer stall until timeout when their output outgrows the pipe buffer:
+  stdout and stderr are drained while the process runs.
+- Inspector summary no longer panics on long non-ASCII text (cut on a character boundary).
+- Docs: `harvest` takes the source as a positional argument (`harvest jellyfin`), not `--source`.
+
 ## 0.12.1 - 2026-12-06 (in-app video and ebook reader)
 
 Added:

@@ -13,7 +13,7 @@ choose into `catalogue.db` under its own data home, shows covers and metadata,
 opens comics, photos and video in built-in viewers (video uses **ffmpeg** through
 the **ffmpeg-sidecar** crate), plays music and audiobooks in the **audio bar** (rodio),
 opens reflowable **EPUB** and **PDF** ebooks in-app (PdfCraft for PDF pages), and uses the OS handler only for formats like MOBI. Optional harvest copies facts and poster JPEGs read-only from
-**Plex**, **Jellyfin**, **Calibre**, and detects **Immich** — see
+**Plex**, **Jellyfin**, **Calibre**, and **Immich** — see
 [docs/PLEX.md](docs/PLEX.md), [docs/JELLYFIN.md](docs/JELLYFIN.md),
 [docs/CALIBRE.md](docs/CALIBRE.md), [docs/IMMICH.md](docs/IMMICH.md). Chat and MCP
 can search and inspect that catalogue. It never

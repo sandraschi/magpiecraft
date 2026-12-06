@@ -30,7 +30,7 @@ Comics and manga are **not** Calibre’s job in MagpieCraft; use comic libraries
 3. Harvest and posters:
 
    ```powershell
-   magpiecraft-mcp harvest --source calibre
+   magpiecraft-mcp harvest calibre
    magpiecraft-mcp poster-sweep --limit 0
    ```
 
@@ -46,5 +46,5 @@ Comics and manga are **not** Calibre’s job in MagpieCraft; use comic libraries
 ## Related
 
 - [Plex](PLEX.md) / [Jellyfin](JELLYFIN.md) — video and audio enrichment
-- [docs/IMMICH.md](IMMICH.md) — photos (harvest planned)
+- [docs/IMMICH.md](IMMICH.md) — photos (read-only harvest)
 - Agent skill: `skills/magpiecraft-ebooks/SKILL.md`
