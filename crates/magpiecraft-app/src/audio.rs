@@ -17,7 +17,7 @@ use rodio::source::Source;
 use rodio::{Decoder, DeviceSinkBuilder, MixerDeviceSink, Player};
 use std::fs::File;
 use std::io::Cursor;
-use std::path::Path;
+use std::path::{Path, PathBuf};
 use std::time::Duration;
 
 /// Extensions rodio decodes in-process (native or via symphonia). Opus is
@@ -33,6 +33,7 @@ const TRANSCODED: &[&str] = &["wma"];
 pub struct Track {
     pub title: String,
     pub duration: Option<Duration>,
+    pub path: PathBuf,
 }
 
 /// Lazily opened: no audio device is touched until the first play, so
@@ -58,6 +59,10 @@ impl AudioPlayer {
 
     pub fn current(&self) -> Option<&Track> {
         self.current.as_ref()
+    }
+
+    pub fn current_path(&self) -> Option<&Path> {
+        self.current.as_ref().map(|t| t.path.as_path())
     }
 
     pub fn is_playing(&self) -> bool {
@@ -172,6 +177,7 @@ impl AudioPlayer {
                 self.current = Some(Track {
                     title: title.to_string(),
                     duration,
+                    path: path.to_path_buf(),
                 });
             } else {
                 let out = cache_dir.join("wma-play.wav");
@@ -195,6 +201,7 @@ impl AudioPlayer {
                 self.current = Some(Track {
                     title: title.to_string(),
                     duration,
+                    path: path.to_path_buf(),
                 });
             }
             Ok(())
@@ -203,6 +210,13 @@ impl AudioPlayer {
             self.stop();
             self.current = None;
             self.last_error = Some(message);
+        }
+    }
+
+    /// Pause without clearing the track (hand off to a browser visualizer).
+    pub fn pause(&mut self) {
+        if let Some(p) = self.player.as_ref() {
+            p.pause();
         }
     }
 

@@ -16,6 +16,7 @@ mod reader;
 mod skins;
 mod theme;
 mod tree;
+mod viz_stream;
 
 use clap::Parser;
 use magpiecraft_core::{Catalog, Paths};

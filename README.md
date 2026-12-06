@@ -70,6 +70,8 @@ collection, so no copyrighted page is published. How to reproduce them: `docs/DE
   file and the position it left off at (VLC or mpv, overridable), and "continue" then lists it next to
   your comics with the time watched. Books and photos go to the OS handler. MagpieCraft never decodes
   media itself; playback is a hand-off, not a built-in engine (decision D8).
+- **Copies optional facts and artwork read-only** from Plex, Jellyfin and Calibre into its own database
+  and cover cache (metadata harvest vs poster sweep are separate; see `INSTALL.md` and `docs/TOOLS.md`).
 
 The behavioural oracle for the grid and the reader is the browser prototype Sandra uses
 (`heavymetal-site/magpie_proto.py`). `docs/READER_PARITY.md` lists every scenario and whether the Rust
@@ -158,7 +160,9 @@ Status is `Implemented`, `Partial` or `Planned`. Nothing is implied by omission.
 | Reader: CBR/RAR and PDF pages (7-Zip and PdfCraft) | Implemented |
 | Reader: prefetch and decode off the UI thread | Implemented |
 | Open with player: resume position, player discovery, continue row for films; music plays in-app | Implemented |
-| Video posters from Plex, sidecars, preview thumbs, ffmpeg frames; photos use their own image, audio uses artist and album art | Implemented |
+| Video/audio/photo/ebook posters: Plex bundles, Calibre `cover.jpg`, sidecars, preview thumbs, ffmpeg frames; photos use their own image | Implemented | `poster.sweep` / dashboard **Sweep all**; sources tracked in `poster.stats` |
+| Metadata enrichment: Plex DB, Jellyfin Items API, Calibre `metadata.db` + OPF into inspector fields | Implemented | Dashboard **Harvest metadata** or MCP `media_onboard` `harvest`; never writes to Plex, Jellyfin or Calibre |
+| Browse: cards vs list, sort, filter, export TSV | Implemented | Preferences in settings |
 | Built-in decoder, subtitle rendering, transcoding, streaming server | Not built, by decision D8 |
 | Ctrl + wheel zoom; seven curated skins, Baroque Velvet trade dress by default | Implemented |
 | Per-kind accent colours, card shadows, procedural backdrops | Implemented |

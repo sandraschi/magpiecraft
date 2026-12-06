@@ -9,6 +9,8 @@
 //! install location.
 
 pub mod apps;
+pub mod calibre;
+pub mod jellyfin;
 pub mod plex;
 
 use serde::{Deserialize, Serialize};
@@ -464,6 +466,48 @@ pub fn launch(player: &Player, path: &Path, start_secs: Option<u64>) -> ToolResu
     cmd.spawn()
         .map(|_| ())
         .map_err(|e| ToolError::Failed(label, e.to_string()))
+}
+
+/// Open an `http` or `https` URL in the default browser, detached.
+pub fn open_url(url: &str) -> ToolResult<()> {
+    if !(url.starts_with("http://") || url.starts_with("https://")) {
+        return Err(ToolError::Missing("URL must be http or https".to_string()));
+    }
+    #[cfg(windows)]
+    {
+        use std::os::windows::process::CommandExt;
+        Command::new("cmd")
+            .arg("/C")
+            .arg("start")
+            .arg("")
+            .arg(url)
+            .stdout(std::process::Stdio::null())
+            .stderr(std::process::Stdio::null())
+            .creation_flags(0x0000_0200)
+            .spawn()
+            .map(|_| ())
+            .map_err(|e| ToolError::Failed("start".to_string(), e.to_string()))
+    }
+    #[cfg(target_os = "macos")]
+    {
+        Command::new("open")
+            .arg(url)
+            .stdout(std::process::Stdio::null())
+            .stderr(std::process::Stdio::null())
+            .spawn()
+            .map(|_| ())
+            .map_err(|e| ToolError::Failed("open".to_string(), e.to_string()))
+    }
+    #[cfg(all(unix, not(target_os = "macos")))]
+    {
+        Command::new("xdg-open")
+            .arg(url)
+            .stdout(std::process::Stdio::null())
+            .stderr(std::process::Stdio::null())
+            .spawn()
+            .map(|_| ())
+            .map_err(|e| ToolError::Failed("xdg-open".to_string(), e.to_string()))
+    }
 }
 
 /// Seconds as `h:mm:ss` or `m:ss`, for progress lines.

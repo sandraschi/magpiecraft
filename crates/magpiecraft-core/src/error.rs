@@ -30,6 +30,8 @@ pub enum MagpieError {
     NotImplemented(String),
     #[error("config: {0}")]
     Config(String),
+    #[error("not configured: {0}")]
+    NotConfigured(String),
     #[error("confirmation required: {0}")]
     ConfirmRequired(String),
     #[error("llm: {0}")]
@@ -50,6 +52,7 @@ impl MagpieError {
             MagpieError::NotFound(_) => "not_found",
             MagpieError::NotImplemented(_) => "not_implemented",
             MagpieError::Config(_) => "config",
+            MagpieError::NotConfigured(_) => "not_configured",
             MagpieError::ConfirmRequired(_) => "confirm_required",
             MagpieError::Llm(_) => "llm",
         }
@@ -69,6 +72,10 @@ impl MagpieError {
 
     pub fn not_implemented(msg: impl Into<String>) -> Self {
         MagpieError::NotImplemented(msg.into())
+    }
+
+    pub fn not_configured(msg: impl Into<String>) -> Self {
+        MagpieError::NotConfigured(msg.into())
     }
 
     pub fn llm(msg: impl Into<String>) -> Self {

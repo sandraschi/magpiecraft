@@ -105,6 +105,29 @@ pub fn cache_file_for(covers_dir: &Path, key: &str) -> PathBuf {
     covers_dir.join(format!("{short}.jpg"))
 }
 
+/// Sidecar recording how a poster JPEG was produced (`plex`, `calibre`, `ffmpeg`, …).
+pub fn poster_source_file(covers_dir: &Path, key: &str) -> PathBuf {
+    let (hash, _) = magpiecraft_health::hash_bytes(key.as_bytes());
+    let short = hash.get(..20).unwrap_or(&hash);
+    covers_dir.join(format!("{short}.source"))
+}
+
+pub fn write_poster_source(covers_dir: &Path, key: &str, source: &str) -> MagpieResult<()> {
+    let path = poster_source_file(covers_dir, key);
+    if let Some(dir) = path.parent() {
+        std::fs::create_dir_all(dir).map_err(|e| MagpieError::io(dir, e))?;
+    }
+    let tmp = path.with_extension("source.tmp");
+    std::fs::write(&tmp, source.trim()).map_err(|e| MagpieError::io(&tmp, e))?;
+    std::fs::rename(&tmp, &path).map_err(|e| MagpieError::io(&path, e))?;
+    Ok(())
+}
+
+pub fn read_poster_source(covers_dir: &Path, key: &str) -> Option<String> {
+    let path = poster_source_file(covers_dir, key);
+    std::fs::read_to_string(&path).ok()
+}
+
 #[cfg(test)]
 #[allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
 mod tests {

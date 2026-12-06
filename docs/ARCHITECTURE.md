@@ -82,6 +82,8 @@ One SQLite file, WAL, additive migrations (`SCHEMA_VERSION` in `magpiecraft-stor
 | `progress` | Last page, total, finished, title, timestamp, keyed by item key |
 | `scans` | One row per scan: counts, duration, full flag |
 | `items_fts` | FTS5 index over title, series, path, library (rowid = item id) |
+| `item_enrichment` | Read-only metadata copied from Plex, Jellyfin or Calibre: JSON payload per `(library_id, rel, source)` |
+| `harvest_runs` | Audit row per metadata harvest pass (counts and timing) |
 
 Three deliberate choices:
 
@@ -121,6 +123,22 @@ Page one of the item, or of the first readable item below a folder. Rendered on 
 JPEG in `cache/covers`, then decoded at card size and uploaded as a GPU texture. The UI thread never
 opens an archive. At most three covers are uploaded per frame, textures are capped at 400, and a card
 that fails gets a "no cover" label rather than an empty rectangle.
+
+Comics, manga and magazines use page-one covers from archives or folders (above). Video, audio, photo
+and ebook grids use the **poster cache** instead (see next section).
+
+## Poster cache vs metadata enrichment
+
+Two read-only pipelines from external apps. Neither mutates Plex, Jellyfin or Calibre.
+
+| Pipeline | What it copies | Where it lands | Trigger |
+|---|---|---|---|
+| Poster import / sweep | JPEG bytes (Plex bundles, Calibre `cover.jpg`, sidecars, preview thumbs, ffmpeg frames) | `cache/covers/<hash>.jpg` plus `.source` sidecar | `poster.import`, `poster.sweep`, dashboard **Sweep all**, background worker |
+| Metadata harvest | Titles, summaries, ratings, series, publisher, … as JSON | `item_enrichment` in `catalogue.db` | `harvest`, MCP `media_onboard` `harvest`, dashboard **Harvest metadata** |
+
+Matching is always by the catalogue file's absolute path: Plex `media_parts.file`, Jellyfin Items `Path`,
+Calibre `metadata.db` path prefix plus optional `metadata.opf` beside the book. The Inspector reads
+enrichment rows only after a harvest pass; until then it says so explicitly.
 
 ## The reader
 

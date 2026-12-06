@@ -144,6 +144,28 @@ enum Cmd {
     },
     /// Counts, sizes, pages and drives.
     Stats,
+    /// Poster coverage: eligible, cached, uncached, by source.
+    PosterStats,
+    /// Cross-library item list for a dashboard pillar.
+    BrowsePillar {
+        /// video, audio, pictures or text
+        pillar: String,
+    },
+    /// Write browse results as TSV under manifests/ (optional folder key).
+    ExportBrowse {
+        key: Option<String>,
+    },
+    /// Copy read-only metadata from plex, jellyfin or calibre.
+    Harvest {
+        source: String,
+    },
+    /// Enrichment row counts and last harvest runs.
+    HarvestStatus,
+    /// Missing on disk and unopened containers.
+    LibraryProblems {
+        #[arg(long, default_value_t = 200)]
+        limit: usize,
+    },
     /// Near duplicates: perceptual images, videos with the same title and year.
     NearDupes {
         #[arg(long, default_value_t = 200)]
@@ -203,6 +225,20 @@ enum Cmd {
         /// Level-1 folder name on every media drive.
         #[arg(long)]
         media_folder: Option<String>,
+        #[arg(long)]
+        butterchurn_web_url: Option<String>,
+        #[arg(long)]
+        visualizer_engine: Option<String>,
+        #[arg(long)]
+        visualizer_scene: Option<String>,
+        #[arg(long)]
+        card_decor: Option<String>,
+        #[arg(long)]
+        backdrop: Option<String>,
+        #[arg(long)]
+        browse_layout: Option<String>,
+        #[arg(long)]
+        browse_sort: Option<String>,
     },
     /// Synthetic scan benchmark. Writes only under the data home.
     BenchScan {
@@ -661,6 +697,28 @@ fn build(cmd: &Cmd, json_mode: bool) -> Result<(&'static str, Command), String> 
             (c.id(), c)
         }
         Cmd::Stats => (Command::Stats.id(), Command::Stats),
+        Cmd::PosterStats => (Command::PosterStats.id(), Command::PosterStats),
+        Cmd::BrowsePillar { pillar } => {
+            let c = Command::BrowsePillar {
+                pillar: pillar.clone(),
+            };
+            (c.id(), c)
+        }
+        Cmd::ExportBrowse { key } => {
+            let c = Command::ExportBrowseTsv { key: key.clone() };
+            (c.id(), c)
+        }
+        Cmd::Harvest { source } => {
+            let c = Command::Harvest {
+                source: source.clone(),
+            };
+            (c.id(), c)
+        }
+        Cmd::HarvestStatus => (Command::HarvestStatus.id(), Command::HarvestStatus),
+        Cmd::LibraryProblems { limit } => {
+            let c = Command::LibraryProblems { limit: *limit };
+            (c.id(), c)
+        }
         Cmd::Dupes { library, limit } => {
             let c = Command::Duplicates {
                 library: library.clone(),
@@ -722,6 +780,13 @@ fn build(cmd: &Cmd, json_mode: bool) -> Result<(&'static str, Command), String> 
             zoom,
             drive_roots,
             media_folder,
+            butterchurn_web_url,
+            visualizer_engine,
+            visualizer_scene,
+            card_decor,
+            backdrop,
+            browse_layout,
+            browse_sort,
         } => {
             let c = Command::SettingsSet {
                 mature_visible: *mature,
@@ -735,6 +800,13 @@ fn build(cmd: &Cmd, json_mode: bool) -> Result<(&'static str, Command), String> 
                     Some(drive_roots.clone())
                 },
                 media_folder: media_folder.clone(),
+                butterchurn_web_url: butterchurn_web_url.clone(),
+                visualizer_engine: visualizer_engine.clone(),
+                visualizer_scene: visualizer_scene.clone(),
+                card_decor: card_decor.clone(),
+                backdrop: backdrop.clone(),
+                browse_layout: browse_layout.clone(),
+                browse_sort: browse_sort.clone(),
             };
             (c.id(), c)
         }

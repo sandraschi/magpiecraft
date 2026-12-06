@@ -15,10 +15,11 @@ use crate::onboard::OnboardState;
 use crate::posters::PosterCache;
 use crate::reader::{Action, ReaderView};
 use crate::skins::{BackdropStyle, CardDecorStyle, SkinId, SkinPalette};
-use crate::theme::{self, DashKpi};
+use crate::theme::{self, DashKpi, DashMediaPillar};
 use magpiecraft_core::llm::{DiscoveredModel, LlmConfig, LlmProvider};
 use magpiecraft_core::{
-    Catalog, LibraryProblemsView, MediaKind, Paths, Settings, StatsView,
+    Catalog, HarvestStatusView, LibraryProblemsView, MediaKind, MediaPillar, Paths,
+    PosterStatsView, Settings, StatsView,
 };
 use serde_json::{json, Value};
 use std::sync::{
@@ -135,6 +136,7 @@ pub(crate) enum Act {
     Offset(i32),
     SaveSettings,
     GoLibraries,
+    BrowsePillar(MediaPillar),
     GoDashboard,
     GoBack,
     GoStats,
@@ -157,6 +159,7 @@ pub(crate) enum Act {
     LlmClassifierProvider(LlmProvider),
     LlmClassifierClear,
     ToggleChat,
+    ShowChat,
     ToggleInspector,
     HideRail,
     OpenSelection,
@@ -170,6 +173,8 @@ pub(crate) enum Act {
         subtitle: String,
     },
     ScanDrives,
+    PosterSweep,
+    Harvest(String),
     ProposeAdd {
         name: String,
         root: String,
@@ -217,6 +222,8 @@ pub struct MagpieApp {
     posters: PosterCache,
     /// In-app music player (rodio). Video still hands off to the player.
     audio: AudioPlayer,
+    /// Loopback stream for Butterchurn URL sync while a track is playing.
+    viz_stream: Option<crate::viz_stream::VizStream>,
     /// Slider drag position while scrubbing; None means follow the player.
     scrub_pos: Option<f32>,
     reader: Option<ReaderView>,
@@ -278,6 +285,13 @@ pub struct MagpieApp {
     drive_rx: Option<Receiver<Value>>,
     /// Cached missing/unopened rows for the dashboard hygiene card.
     library_problems: LibraryProblemsView,
+    poster_stats: PosterStatsView,
+    browse_toast: Option<String>,
+    poster_sweep_busy: bool,
+    poster_sweep_rx: Option<Receiver<Result<Value, String>>>,
+    harvest_status: HarvestStatusView,
+    harvest_busy: Option<String>,
+    harvest_rx: Option<Receiver<Result<magpiecraft_core::HarvestReportView, String>>>,
     /// First-run onboarding probe (disks plus media apps).
     onboard: OnboardState,
 }
@@ -343,7 +357,7 @@ impl MagpieApp {
         } else {
             RightTab::Chat
         };
-        cc.egui_ctx.set_visuals(theme::visuals(&skin.palette()));
+        theme::apply_visuals(&cc.egui_ctx, &skin.palette());
         cc.egui_ctx.set_zoom_factor(zoom);
         let mut app = MagpieApp {
             settings,
@@ -352,6 +366,7 @@ impl MagpieApp {
                 browse: empty_browse(),
                 filter: String::new(),
                 search: None,
+                pillar_filter: None,
                 continue_row: Vec::new(),
                 load_error: None,
             },
@@ -373,6 +388,7 @@ impl MagpieApp {
             covers: CoverCache::new(),
             posters: PosterCache::new(catalog.paths().clone()),
             audio: AudioPlayer::new(volume),
+            viz_stream: None,
             scrub_pos: None,
             reader: None,
             stats: None,
@@ -418,6 +434,13 @@ impl MagpieApp {
             drive_busy: false,
             drive_rx: None,
             library_problems: LibraryProblemsView::default(),
+            poster_stats: PosterStatsView::default(),
+            browse_toast: None,
+            poster_sweep_busy: false,
+            poster_sweep_rx: None,
+            harvest_status: HarvestStatusView::default(),
+            harvest_busy: None,
+            harvest_rx: None,
             onboard: OnboardState::new(),
             catalog,
         };
@@ -492,6 +515,12 @@ impl MagpieApp {
     fn set_skin(&mut self, skin: SkinId) {
         self.skin = skin;
         self.settings.skin = skin.id().to_string();
+        self.settings.theme = if skin.palette().is_light {
+            "light"
+        } else {
+            "dark"
+        }
+        .to_string();
         self.save_settings();
     }
 
@@ -503,6 +532,8 @@ impl MagpieApp {
         }
         self.stats = self.catalog.stats().ok();
         self.library_problems = self.catalog.library_problems(200).unwrap_or_default();
+        self.poster_stats = self.catalog.poster_stats().unwrap_or_default();
+        self.harvest_status = self.catalog.harvest_status().unwrap_or_default();
         self.libraries = self.catalog.libraries().unwrap_or_default();
         self.tree_ui.kids.clear();
         self.tree_ui.errors.clear();
@@ -564,6 +595,71 @@ impl MagpieApp {
         } else {
             self.status = format!("playing {title}");
             self.scrub_pos = None;
+        }
+    }
+
+    /// Butterchurn-mcp fullscreen visualizer synced to the now-playing track.
+    /// Native formats stream over loopback HTTP; WMA opens desktop-audio mode.
+    fn open_audio_visualizer(&mut self) {
+        let Some(path) = self.audio.current_path().map(std::path::Path::to_path_buf) else {
+            return;
+        };
+        let pos_secs = self.audio.position().as_secs();
+        let web = self.settings.butterchurn_web_url.trim().trim_end_matches('/');
+        let ext = path
+            .extension()
+            .and_then(|e| e.to_str())
+            .unwrap_or("")
+            .to_ascii_lowercase();
+        let engine = self.settings.visualizer_engine.trim();
+        let scene = self.settings.visualizer_scene.trim();
+        let engine_q = if engine == "butterchurn" {
+            "engine=butterchurn".to_string()
+        } else {
+            format!(
+                "engine=shader&scene={}",
+                if scene.is_empty() {
+                    "liquid-chrome"
+                } else {
+                    scene
+                }
+            )
+        };
+        let url = if ext == "wma" {
+            format!("{web}/visualizer?{engine_q}&audio=desktop")
+        } else {
+            let port = match &mut self.viz_stream {
+                Some(s) => {
+                    s.set_path(path);
+                    s.port()
+                }
+                None => match crate::viz_stream::VizStream::serve(path) {
+                    Ok(s) => {
+                        let port = s.port();
+                        self.viz_stream = Some(s);
+                        port
+                    }
+                    Err(e) => {
+                        self.status = format!("visualizer: {e}");
+                        return;
+                    }
+                },
+            };
+            let stream = format!("http://127.0.0.1:{port}/now-playing");
+            let enc = crate::viz_stream::pct_encode_query(&stream);
+            format!("{web}/visualizer?{engine_q}&audio=url&audioUrl={enc}&t={pos_secs}")
+        };
+        self.audio.pause();
+        match magpiecraft_tools::open_url(&url) {
+            Ok(()) => {
+                self.status = if ext == "wma" {
+                    "Visualizer: share desktop audio in the browser to match this track"
+                        .to_string()
+                } else {
+                    "Visualizer in browser (paused here; browser plays the same file)".to_string()
+                };
+            }
+            Err(e) => self.status = format!("visualizer: {e}"),
         }
     }
 
@@ -1297,6 +1393,56 @@ impl MagpieApp {
         }
     }
 
+    fn start_harvest(&mut self, source: String) {
+        if self.harvest_rx.is_some() {
+            self.status = "a harvest is already running".to_string();
+            return;
+        }
+        let paths = self.catalog.paths().clone();
+        let label = source.clone();
+        let (tx, rx) = channel::<Result<magpiecraft_core::HarvestReportView, String>>();
+        std::thread::Builder::new()
+            .name(format!("magpie-harvest-{label}"))
+            .spawn(move || {
+                let result = Catalog::open(paths)
+                    .map_err(|e| e.to_string())
+                    .and_then(|mut catalog| catalog.harvest(&label).map_err(|e| e.to_string()));
+                let _ = tx.send(result);
+            })
+            .ok();
+        self.harvest_rx = Some(rx);
+        self.harvest_busy = Some(source.clone());
+        self.status = format!("harvesting from {source} (read-only)...");
+    }
+
+    fn start_poster_sweep(&mut self, library: Option<String>) {
+        if self.poster_sweep_rx.is_some() {
+            self.status = "a poster sweep is already running".to_string();
+            return;
+        }
+        let paths = self.catalog.paths().clone();
+        let label = library
+            .clone()
+            .unwrap_or_else(|| "all libraries".to_string());
+        let (tx, rx) = channel::<Result<Value, String>>();
+        std::thread::Builder::new()
+            .name("magpie-poster-sweep".to_string())
+            .spawn(move || {
+                let result = Catalog::open(paths)
+                    .map_err(|e| e.to_string())
+                    .and_then(|mut catalog| {
+                        catalog
+                            .poster_sweep(library.as_deref(), 0)
+                            .map_err(|e| e.to_string())
+                    });
+                let _ = tx.send(result);
+            })
+            .ok();
+        self.poster_sweep_rx = Some(rx);
+        self.poster_sweep_busy = true;
+        self.status = format!("poster sweep on {label} (Plex, Calibre covers, then ffmpeg)...");
+    }
+
     fn apply_actions(&mut self, actions: Vec<Act>, ctx: &egui::Context) {
         for action in actions {
             match action {
@@ -1341,6 +1487,11 @@ impl MagpieApp {
                         self.right_open = true;
                         self.right_tab = RightTab::Chat;
                     }
+                    self.persist_shell();
+                }
+                Act::ShowChat => {
+                    self.right_open = true;
+                    self.right_tab = RightTab::Chat;
                     self.persist_shell();
                 }
                 Act::ToggleInspector => {
@@ -1391,6 +1542,8 @@ impl MagpieApp {
                     self.inspect_key = None;
                     self.refresh_inspector();
                 }
+                Act::PosterSweep => self.start_poster_sweep(None),
+                Act::Harvest(source) => self.start_harvest(source),
                 Act::ScanDrives => self.start_propose(),
                 Act::ProposeAdd { name, root, kind } => self.confirm_proposal(name, root, kind),
                 Act::ProposeAddAll => self.confirm_all_proposals(),
@@ -1433,8 +1586,10 @@ impl MagpieApp {
                     self.browse_key = None;
                     self.page = Page::Browse;
                     self.browse.search = None;
+                    self.browse.pillar_filter = None;
                     self.refresh();
                 }
+                Act::BrowsePillar(pillar) => self.open_pillar_browse(pillar),
                 Act::GoDashboard => {
                     self.stats = self.catalog.stats().ok();
                     self.refresh_organise();
@@ -1450,6 +1605,7 @@ impl MagpieApp {
                     self.browse_key = key;
                     self.page = Page::Browse;
                     self.browse.search = None;
+                    self.browse.pillar_filter = None;
                     self.refresh();
                 }
                 Act::GoStats => {
@@ -1545,6 +1701,21 @@ impl MagpieApp {
         self.save_settings();
     }
 
+    fn open_pillar_browse(&mut self, pillar: MediaPillar) {
+        match self.catalog.browse_pillar(pillar) {
+            Ok(view) => {
+                self.status = format!("{} items in {} pillar", view.count, pillar.label());
+                self.browse_key = None;
+                self.browse.filter.clear();
+                self.browse.pillar_filter = Some(pillar);
+                self.browse.search = Some(view);
+                self.page = Page::Browse;
+                self.refresh();
+            }
+            Err(e) => self.status = format!("pillar browse failed: {e}"),
+        }
+    }
+
     fn run_search(&mut self) {
         let query = self.search_query.trim().to_string();
         if query.is_empty() {
@@ -1556,6 +1727,7 @@ impl MagpieApp {
         {
             Ok(view) => {
                 self.status = format!("{} results for {query}", view.count);
+                self.browse.pillar_filter = None;
                 self.browse.search = Some(view);
                 self.page = Page::Browse;
             }
@@ -1563,7 +1735,57 @@ impl MagpieApp {
         }
     }
 
-    fn top_bar(&mut self, ui: &mut egui::Ui, actions: &mut Vec<Act>) {
+    fn chrome_top(&mut self, ui: &mut egui::Ui, palette: &SkinPalette, actions: &mut Vec<Act>) {
+        let loc = self.locale();
+        theme::top_bar_row(
+            ui,
+            palette,
+            "MagpieCraft",
+            "M",
+            |ui| {
+                let response = ui.add(
+                    egui::TextEdit::singleline(&mut self.search_query)
+                        .id_salt("global-search")
+                        .desired_width(280.0)
+                        .hint_text("Search whole collection (/)"),
+                );
+                if self.focus_search_next {
+                    response.request_focus();
+                    self.focus_search_next = false;
+                }
+                if response.lost_focus() && ui.input(|i| i.key_pressed(egui::Key::Enter)) {
+                    self.run_search();
+                }
+                if ui.button("Search").clicked() {
+                    self.run_search();
+                }
+                if self.browse.search.is_some() && ui.small_button("Clear").clicked() {
+                    self.browse.search = None;
+                }
+            },
+            |ui| {
+                if ui
+                    .small_button("Palette")
+                    .on_hover_text("Command palette")
+                    .clicked()
+                {
+                    actions.push(Act::Dialog(Dialog::Palette));
+                }
+                if ui.small_button(t(Str::BrowseLibraries, loc)).clicked() {
+                    actions.push(Act::GoLibraries);
+                }
+                if ui.small_button(t(Str::OpenSettings, loc)).clicked() {
+                    actions.push(Act::GoSettings);
+                }
+            },
+        );
+        ui.add_space(4.0);
+        ui.separator();
+        ui.add_space(2.0);
+        self.menu_bar(ui, actions);
+    }
+
+    fn menu_bar(&mut self, ui: &mut egui::Ui, actions: &mut Vec<Act>) {
         egui::MenuBar::new().ui(ui, |ui| {
             ui.menu_button("File", |ui| {
                 if ui.button("Add library...").clicked() {
@@ -1800,36 +2022,6 @@ impl MagpieApp {
         });
     }
 
-    fn search_row(&mut self, ui: &mut egui::Ui) {
-        let palette = self.palette();
-        ui.horizontal(|ui| {
-            ui.label("Search whole collection");
-            let response = ui.add(
-                egui::TextEdit::singleline(&mut self.search_query)
-                    .id_salt("global-search")
-                    .desired_width(360.0)
-                    .hint_text("words, Enter to search (/)"),
-            );
-            if self.focus_search_next {
-                response.request_focus();
-                self.focus_search_next = false;
-            }
-            if response.lost_focus() && ui.input(|i| i.key_pressed(egui::Key::Enter)) {
-                self.run_search();
-            }
-            if ui.button("Search").clicked() {
-                self.run_search();
-            }
-            if self.browse.search.is_some() && ui.button("Clear results").clicked() {
-                self.browse.search = None;
-            }
-            if !self.status.is_empty() {
-                ui.separator();
-                ui.label(egui::RichText::new(self.status.clone()).color(palette.accent));
-            }
-        });
-    }
-
     /// Now-playing bar above the status bar. Text buttons only, so the glyph
     /// rule stays trivially satisfied; the whole card is already the click
     /// target, this bar is transport.
@@ -1902,6 +2094,15 @@ impl MagpieApp {
                 if ui.small_button("X").clicked() {
                     self.audio.stop();
                     self.scrub_pos = None;
+                }
+                if ui
+                    .small_button("Visualizer")
+                    .on_hover_text(
+                        "Open Butterchurn (MilkDrop) in the browser, synced to this track",
+                    )
+                    .clicked()
+                {
+                    self.open_audio_visualizer();
                 }
             });
         });
@@ -2240,6 +2441,63 @@ impl MagpieApp {
             {
                 self.settings.imgdir_min_pages = min_pages;
                 self.save_settings();
+            }
+            ui.add_space(6.0);
+            ui.label(egui::RichText::new("Audio visualizer").size(16.0).strong());
+            ui.label(
+                egui::RichText::new(
+                    "Butterchurn-mcp webapp (port 10879). Shader engine is modern GLSL; butterchurn is classic MilkDrop.",
+                )
+                .color(theme::dim_text(ui)),
+            );
+            if ui
+                .add(
+                    egui::TextEdit::singleline(&mut self.settings.butterchurn_web_url)
+                        .desired_width(320.0)
+                        .hint_text("http://127.0.0.1:10879"),
+                )
+                .lost_focus()
+            {
+                self.save_settings();
+            }
+            ui.horizontal(|ui| {
+                ui.label("Engine:");
+                if ui
+                    .selectable_label(self.settings.visualizer_engine == "shader", "GLSL shader")
+                    .clicked()
+                {
+                    self.settings.visualizer_engine = "shader".to_string();
+                    self.save_settings();
+                }
+                if ui
+                    .selectable_label(
+                        self.settings.visualizer_engine == "butterchurn",
+                        "MilkDrop / butterchurn",
+                    )
+                    .clicked()
+                {
+                    self.settings.visualizer_engine = "butterchurn".to_string();
+                    self.save_settings();
+                }
+            });
+            if self.settings.visualizer_engine == "shader" {
+                if ui
+                    .add(
+                        egui::TextEdit::singleline(&mut self.settings.visualizer_scene)
+                            .desired_width(200.0)
+                            .hint_text("liquid-chrome"),
+                    )
+                    .lost_focus()
+                {
+                    self.save_settings();
+                }
+                ui.label(
+                    egui::RichText::new(
+                        "Scene ids: liquid-chrome, aurora-curtain, voronoi-pulse, prism-waves, gyroid-pulse, … (Toolbox in webapp).",
+                    )
+                    .small()
+                    .color(theme::dim_text(ui)),
+                );
             }
             ui.add_space(6.0);
             ui.label(egui::RichText::new("Skin").size(16.0).strong());
@@ -2736,6 +2994,9 @@ impl MagpieApp {
                         self.inspect_rows
                             .push(("Lookup failed".to_string(), e.to_string()));
                     }
+                }
+                for row in self.catalog.item_external_metadata(&sel.key) {
+                    self.inspect_rows.push(row);
                 }
             }
         }
@@ -3352,7 +3613,16 @@ impl MagpieApp {
         }
     }
 
-    /// Global overview: hero numbers, drives, the curation pipeline and warnings.
+    fn stats_kind_count(stats: &StatsView, kinds: &[&str]) -> usize {
+        stats
+            .per_kind
+            .iter()
+            .filter(|k| kinds.iter().any(|t| *t == k.kind.as_str()))
+            .map(|k| usize::try_from(k.items).unwrap_or(usize::MAX))
+            .sum()
+    }
+
+    /// Global overview: media pillars, enrichment, agent surface, drives, curation.
     fn dashboard_page(&mut self, ui: &mut egui::Ui, palette: &SkinPalette, actions: &mut Vec<Act>) {
         self.ensure_drive_data_fresh();
         let stats = self.stats.clone().unwrap_or_default();
@@ -3361,12 +3631,16 @@ impl MagpieApp {
         theme::card(ui, palette, Some(palette.accent), &decor, |ui| {
             ui.label(
                 egui::RichText::new(t(Str::DashboardHeroTitle, loc))
-                    .size(22.0)
+                    .size(24.0)
                     .strong(),
             );
-            ui.add_space(4.0);
-            ui.label(egui::RichText::new(t(Str::DashboardHeroSub, loc)).color(theme::dim_text(ui)));
-            ui.add_space(10.0);
+            ui.add_space(6.0);
+            ui.label(
+                egui::RichText::new(t(Str::DashboardHeroSub, loc))
+                    .size(13.5)
+                    .color(theme::dim_text(ui)),
+            );
+            ui.add_space(12.0);
             ui.horizontal(|ui| {
                 if ui.button(t(Str::BrowseLibraries, loc)).clicked() {
                     actions.push(Act::GoLibraries);
@@ -3378,6 +3652,9 @@ impl MagpieApp {
                     actions.push(Act::GoOnboarding);
                 }
                 ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                    if ui.small_button("Chat (Ctrl+J)").clicked() {
+                        actions.push(Act::ShowChat);
+                    }
                     if ui.small_button(t(Str::OpenSettings, loc)).clicked() {
                         actions.push(Act::GoSettings);
                     }
@@ -3390,7 +3667,50 @@ impl MagpieApp {
                 });
             });
         });
-        ui.add_space(8.0);
+        ui.add_space(10.0);
+        let pillars = [
+            DashMediaPillar {
+                title: t(Str::DashPillarVideo, loc),
+                subtitle: t(Str::DashPillarVideoSub, loc),
+                count: Self::stats_kind_count(&stats, &["video"]),
+                detail: "open with player",
+                accent: palette.kind_video,
+            },
+            DashMediaPillar {
+                title: t(Str::DashPillarAudio, loc),
+                subtitle: t(Str::DashPillarAudioSub, loc),
+                count: Self::stats_kind_count(&stats, &["audio"]),
+                detail: "in-app or handoff",
+                accent: palette.kind_audio,
+            },
+            DashMediaPillar {
+                title: t(Str::DashPillarPicture, loc),
+                subtitle: t(Str::DashPillarPictureSub, loc),
+                count: Self::stats_kind_count(&stats, &["photo"]),
+                detail: "image as its own cover",
+                accent: palette.kind_photo,
+            },
+            DashMediaPillar {
+                title: t(Str::DashPillarText, loc),
+                subtitle: t(Str::DashPillarTextSub, loc),
+                count: Self::stats_kind_count(
+                    &stats,
+                    &["ebook", "comics", "manga", "magazines"],
+                ),
+                detail: "reader or external",
+                accent: palette.kind_comics,
+            },
+        ];
+        if let Some(idx) = theme::media_pillar_row(ui, palette, &decor, &pillars) {
+            let pillar = match idx {
+                0 => MediaPillar::Video,
+                1 => MediaPillar::Audio,
+                2 => MediaPillar::Picture,
+                _ => MediaPillar::Text,
+            };
+            actions.push(Act::BrowsePillar(pillar));
+        }
+        ui.add_space(10.0);
         let missing_sub = if stats.missing > 0 {
             format!("{} unplugged or deleted", stats.missing)
         } else {
@@ -3433,18 +3753,169 @@ impl MagpieApp {
                 _ => actions.push(Act::GoLibraries),
             }
         }
-        ui.add_space(8.0);
-        if !stats.per_kind.is_empty() {
-            theme::card(ui, palette, None, &decor, |ui| {
-                let kinds: Vec<String> = stats
-                    .per_kind
-                    .iter()
-                    .map(|k| format!("{} {}", k.kind.as_str(), k.items))
-                    .collect();
-                ui.label(egui::RichText::new(kinds.join("   |   ")).color(theme::dim_text(ui)));
+        ui.add_space(10.0);
+
+        theme::card(ui, palette, Some(palette.accent_dim), &decor, |ui| {
+            ui.label(
+                egui::RichText::new(t(Str::DashSectionEnrichment, loc))
+                    .size(17.0)
+                    .strong(),
+            );
+            ui.label(
+                egui::RichText::new(
+                    "Read-only copies into MagpieCraft: JPEG posters in cache, JSON metadata in catalogue.db.",
+                )
+                .size(11.5)
+                .color(theme::dim_text(ui)),
+            );
+        });
+        ui.add_space(6.0);
+
+        let posters = &self.poster_stats;
+        let meta_rows: usize = self
+            .harvest_status
+            .stored_counts
+            .iter()
+            .map(|(_, n)| n)
+            .sum();
+        ui.horizontal_top(|ui| {
+            let w = (ui.available_width() - ui.spacing().item_spacing.x) * 0.5;
+            ui.allocate_ui_with_layout(
+                egui::vec2(w, 0.0),
+                egui::Layout::top_down(egui::Align::Min),
+                |ui| {
+                    theme::card(ui, palette, Some(palette.kind_photo), &decor, |ui| {
+                        ui.label(egui::RichText::new(t(Str::DashMetaVisual, loc)).strong());
+                        if posters.eligible > 0 {
+                            ui.label(
+                                egui::RichText::new(format!(
+                                    "{} of {} posters cached",
+                                    posters.cached, posters.eligible
+                                ))
+                                .size(20.0)
+                                .strong(),
+                            );
+                            ui.label(
+                                egui::RichText::new(format!("{} waiting for sweep", posters.uncached))
+                                    .size(11.5)
+                                    .color(theme::dim_text(ui)),
+                            );
+                        } else {
+                            ui.label(
+                                egui::RichText::new("Add libraries and scan to count poster-eligible items.")
+                                    .size(12.0)
+                                    .color(theme::dim_text(ui)),
+                            );
+                        }
+                        ui.horizontal(|ui| {
+                            if posters.eligible > 0
+                                && ui
+                                    .add_enabled(
+                                        !self.poster_sweep_busy,
+                                        egui::Button::new(if self.poster_sweep_busy {
+                                            "Sweeping..."
+                                        } else {
+                                            "Sweep all"
+                                        }),
+                                    )
+                                    .clicked()
+                            {
+                                actions.push(Act::PosterSweep);
+                            }
+                        });
+                        if !posters.by_source.is_empty() {
+                            let bits: Vec<String> = posters
+                                .by_source
+                                .iter()
+                                .take(5)
+                                .map(|(s, n)| format!("{s}: {n}"))
+                                .collect();
+                            ui.label(
+                                egui::RichText::new(bits.join("  |  "))
+                                    .size(11.0)
+                                    .color(theme::dim_text(ui)),
+                            );
+                        }
+                    });
+                },
+            );
+            ui.allocate_ui_with_layout(
+                egui::vec2(w, 0.0),
+                egui::Layout::top_down(egui::Align::Min),
+                |ui| {
+                    theme::card(ui, palette, Some(palette.kind_ebook), &decor, |ui| {
+                        ui.label(egui::RichText::new(t(Str::DashMetaFacts, loc)).strong());
+                        ui.label(
+                            egui::RichText::new(format!("{meta_rows} enrichment rows"))
+                                .size(20.0)
+                                .strong(),
+                        );
+                        ui.label(
+                            egui::RichText::new(
+                                "Plex, Jellyfin, Calibre (Immich and Audible reserved). Never writes to their stores.",
+                            )
+                            .size(11.5)
+                            .color(theme::dim_text(ui)),
+                        );
+                        let busy = self.harvest_busy.clone();
+                        ui.horizontal_wrapped(|ui| {
+                            for (source, label) in [
+                                ("plex", "Plex"),
+                                ("jellyfin", "Jellyfin"),
+                                ("calibre", "Calibre"),
+                                ("immich", "Immich"),
+                                ("audible", "Audible"),
+                            ] {
+                                let running = busy.as_deref() == Some(source);
+                                if ui
+                                    .add_enabled(
+                                        busy.is_none(),
+                                        egui::Button::new(if running {
+                                            format!("{label}...")
+                                        } else {
+                                            label.to_string()
+                                        }),
+                                    )
+                                    .clicked()
+                                {
+                                    actions.push(Act::Harvest(source.to_string()));
+                                }
+                            }
+                        });
+                        for (source, count) in self.harvest_status.stored_counts.iter().take(4) {
+                            ui.label(
+                                egui::RichText::new(format!("{source}: {count} rows"))
+                                    .size(11.0)
+                                    .color(theme::dim_text(ui)),
+                            );
+                        }
+                    });
+                },
+            );
+        });
+        ui.add_space(10.0);
+
+        theme::card(ui, palette, None, &decor, |ui| {
+            ui.label(egui::RichText::new(t(Str::DashAgentTitle, loc)).size(16.0).strong());
+            ui.label(
+                egui::RichText::new(t(Str::DashAgentSub, loc))
+                    .size(12.0)
+                    .color(theme::dim_text(ui)),
+            );
+            ui.add_space(6.0);
+            ui.horizontal(|ui| {
+                if ui.button("Open Chat").clicked() {
+                    actions.push(Act::ShowChat);
+                }
+                if ui.button("Getting started").clicked() {
+                    actions.push(Act::GoOnboarding);
+                }
+                if ui.button("Help: Skills").clicked() {
+                    actions.push(Act::HelpTab(HelpTab::Skills));
+                }
             });
-            ui.add_space(8.0);
-        }
+        });
+        ui.add_space(10.0);
 
         let alert_count = self
             .drive_report
@@ -4230,6 +4701,66 @@ impl MagpieApp {
         }
     }
 
+    fn poll_harvest(&mut self, ctx: &egui::Context) {
+        let mut done: Option<String> = None;
+        if let Some(rx) = self.harvest_rx.as_ref() {
+            match rx.try_recv() {
+                Ok(Ok(report)) => {
+                    done = Some(format!(
+                        "harvest {}: {} stored, {} missed, {} failed ({} ms)",
+                        report.source, report.stored, report.missed, report.failed, report.ms
+                    ));
+                }
+                Ok(Err(e)) => done = Some(format!("harvest failed: {e}")),
+                Err(std::sync::mpsc::TryRecvError::Empty) => {
+                    ctx.request_repaint();
+                    return;
+                }
+                Err(std::sync::mpsc::TryRecvError::Disconnected) => {
+                    done = Some("harvest thread stopped unexpectedly".to_string());
+                }
+            }
+        }
+        if let Some(message) = done {
+            self.status = message;
+            self.harvest_rx = None;
+            self.harvest_busy = None;
+            self.refresh();
+        }
+    }
+
+    fn poll_poster_sweep(&mut self, ctx: &egui::Context) {
+        let mut done: Option<String> = None;
+        if let Some(rx) = self.poster_sweep_rx.as_ref() {
+            match rx.try_recv() {
+                Ok(Ok(value)) => {
+                    let imported = value
+                        .get("imported")
+                        .and_then(Value::as_u64)
+                        .unwrap_or(0);
+                    let failed = value.get("failed").and_then(Value::as_u64).unwrap_or(0);
+                    done = Some(format!(
+                        "poster sweep: {imported} imported, {failed} failed (see poster.stats)"
+                    ));
+                }
+                Ok(Err(e)) => done = Some(format!("poster sweep failed: {e}")),
+                Err(std::sync::mpsc::TryRecvError::Empty) => {
+                    ctx.request_repaint();
+                    return;
+                }
+                Err(std::sync::mpsc::TryRecvError::Disconnected) => {
+                    done = Some("poster sweep thread stopped unexpectedly".to_string());
+                }
+            }
+        }
+        if let Some(message) = done {
+            self.status = message;
+            self.poster_sweep_rx = None;
+            self.poster_sweep_busy = false;
+            self.refresh();
+        }
+    }
+
     fn handle_app_keys(&mut self, ctx: &egui::Context) {
         // A text field holds keyboard focus: global shortcuts stay out of the way.
         let typing = ctx.egui_wants_keyboard_input();
@@ -4321,6 +4852,8 @@ impl eframe::App for MagpieApp {
             }
         }
         self.poll_scan(ctx);
+        self.poll_poster_sweep(ctx);
+        self.poll_harvest(ctx);
         self.poll_tree_browse(ctx);
         self.poll_llm(ctx);
         self.poll_drives(ctx);
@@ -4342,46 +4875,27 @@ impl eframe::App for MagpieApp {
 
     fn ui(&mut self, ui: &mut egui::Ui, _frame: &mut eframe::Frame) {
         let ctx = ui.ctx().clone();
-        // Set every frame, like djcraft: eframe may reset the style (system theme
-        // tracking), and a conditional set can silently lose.
-        ctx.set_visuals(theme::visuals(&self.palette()));
+        let palette = self.palette();
+        theme::apply_visuals(&ctx, &palette);
         let mut actions: Vec<Act> = Vec::new();
 
         let immersive_reader = self.page == Page::Reader && self.reader_fullscreen;
 
-        // `App::ui` hands over an unbounded Ui, so panels do not size themselves.
-        // Lay the chrome out in flow and give the page and the status bar explicit
-        // rects taken from the real window rect.
         if !immersive_reader {
-            self.top_bar(ui, &mut actions);
-            ui.separator();
-            self.search_row(ui);
-            ui.separator();
+            egui::Panel::top("magpie_top")
+                .frame(theme::chrome_frame(&palette))
+                .show(ui, |ui| self.chrome_top(ui, &palette, &mut actions));
+            egui::Panel::bottom("magpie_status")
+                .frame(theme::chrome_frame(&palette))
+                .show(ui, |ui| self.status_bar(ui, &mut actions));
+            if self.audio.current().is_some() {
+                egui::Panel::bottom("magpie_audio")
+                    .frame(theme::chrome_frame(&palette))
+                    .show(ui, |ui| self.audio_bar(ui));
+            }
         }
 
-        let window = ctx.content_rect();
-        let status_height = if immersive_reader { 0.0 } else { 26.0 };
-        let audio_height = if immersive_reader || self.audio.current().is_none() {
-            0.0
-        } else {
-            30.0
-        };
-        let content_top = if immersive_reader {
-            window.top()
-        } else {
-            ui.cursor().top()
-        };
-        let content = egui::Rect::from_min_max(
-            egui::pos2(window.left(), content_top),
-            egui::pos2(
-                window.right(),
-                (window.bottom() - status_height - audio_height).max(content_top + 80.0),
-            ),
-        );
-        let status = egui::Rect::from_min_max(
-            egui::pos2(window.left(), content.bottom() + audio_height),
-            egui::pos2(window.right(), window.bottom()),
-        );
+        let content = ui.max_rect();
         let show_left = self.left_open && self.page != Page::Reader;
         let show_right_rail = self.right_open && self.page != Page::Reader && !immersive_reader;
 
@@ -4494,9 +5008,18 @@ impl eframe::App for MagpieApp {
                         }
                         Page::Browse => {
                             let selected = self.selection.as_ref().map(|s| s.key.as_str());
+                            let mut save_browse_settings = false;
                             let nav = egui::ScrollArea::vertical()
                                 .auto_shrink([false, false])
                                 .show(ui, |ui| {
+                                    if let Some(msg) = self.browse_toast.clone() {
+                                        ui.label(
+                                            egui::RichText::new(msg)
+                                                .size(12.0)
+                                                .color(palette.accent),
+                                        );
+                                        ui.add_space(4.0);
+                                    }
                                     library::show(
                                         ui,
                                         &mut self.browse,
@@ -4505,9 +5028,15 @@ impl eframe::App for MagpieApp {
                                         &mut self.catalog,
                                         &palette,
                                         selected,
+                                        &mut self.settings,
+                                        &mut self.browse_toast,
+                                        &mut save_browse_settings,
                                     )
                                 })
                                 .inner;
+                            if save_browse_settings {
+                                self.save_settings();
+                            }
                             self.follow_nav(nav);
                         }
                         Page::Reader => {
@@ -4629,22 +5158,6 @@ impl eframe::App for MagpieApp {
                 }
             }
         });
-
-        if audio_height > 0.0 {
-            let bar = egui::Rect::from_min_max(
-                egui::pos2(content.left(), content.bottom()),
-                egui::pos2(content.right(), content.bottom() + audio_height),
-            );
-            ui.scope_builder(egui::UiBuilder::new().max_rect(bar), |ui| {
-                self.audio_bar(ui);
-            });
-        }
-
-        if !immersive_reader {
-            ui.scope_builder(egui::UiBuilder::new().max_rect(status), |ui| {
-                self.status_bar(ui, &mut actions);
-            });
-        }
 
         self.apply_actions(actions, &ctx);
         self.dialogs(&ctx);

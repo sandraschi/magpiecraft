@@ -2,6 +2,19 @@
 
 Launch-and-capture proof for shipped executables (Class C release standard).
 
+## v0.12.0 (2026-12-05)
+
+**Tree:** persisted `item_enrichment` / `harvest_runs` (schema 7); harvest Plex, Jellyfin (HTTP GET), Calibre;
+dashboard trade-dress rework (media pillars, enrichment studio, agent banner); `SANDRASCHI_TRADE_DRESS.md`.
+
+**Gates:** `cargo test --workspace` green.
+
+## v0.11.0 (2026-12-05)
+
+**Tree:** poster stats/sweep, Calibre covers and OPF, browse list/sort/export, Plex metadata in inspector.
+
+**Gates:** `cargo test --workspace` green.
+
 ## v0.10.1 (2026-12-05)
 
 **Tree:** dashboard drive health (snapshot, smartctl), library hygiene, sidebar batch folder counts.

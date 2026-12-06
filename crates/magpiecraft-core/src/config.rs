@@ -227,6 +227,41 @@ pub struct Settings {
     /// active skin default.
     #[serde(default)]
     pub backdrop: String,
+    /// Browse grid layout: `cards` or `list`.
+    #[serde(default = "default_browse_layout")]
+    pub browse_layout: String,
+    /// Browse sort: `title_asc`, `title_desc`, `size_desc`, `mtime_desc`.
+    #[serde(default = "default_browse_sort")]
+    pub browse_sort: String,
+    /// Butterchurn-mcp webapp base (Vite), for the in-browser MilkDrop visualizer.
+    #[serde(default = "default_butterchurn_web_url")]
+    pub butterchurn_web_url: String,
+    /// Visualizer engine: `shader` (modern GLSL) or `butterchurn` (MilkDrop presets).
+    #[serde(default = "default_visualizer_engine")]
+    pub visualizer_engine: String,
+    /// Shader scene id when `visualizer_engine` is `shader` (see butterchurn-mcp toolbox).
+    #[serde(default = "default_visualizer_scene")]
+    pub visualizer_scene: String,
+}
+
+fn default_browse_layout() -> String {
+    "cards".to_string()
+}
+
+fn default_browse_sort() -> String {
+    "title_asc".to_string()
+}
+
+fn default_butterchurn_web_url() -> String {
+    "http://127.0.0.1:10879".to_string()
+}
+
+fn default_visualizer_engine() -> String {
+    "shader".to_string()
+}
+
+fn default_visualizer_scene() -> String {
+    "liquid-chrome".to_string()
 }
 
 fn default_locale() -> String {
@@ -278,6 +313,11 @@ impl Default for Settings {
             locale: default_locale(),
             card_decor: String::new(),
             backdrop: String::new(),
+            browse_layout: default_browse_layout(),
+            browse_sort: default_browse_sort(),
+            butterchurn_web_url: default_butterchurn_web_url(),
+            visualizer_engine: default_visualizer_engine(),
+            visualizer_scene: default_visualizer_scene(),
         }
     }
 }
@@ -304,12 +344,34 @@ impl Settings {
         }
         self.card_decor = self.card_decor.trim().to_ascii_lowercase();
         self.backdrop = self.backdrop.trim().to_ascii_lowercase();
+        match self.browse_layout.trim().to_ascii_lowercase().as_str() {
+            "list" => self.browse_layout = "list".to_string(),
+            _ => self.browse_layout = "cards".to_string(),
+        }
+        match self.browse_sort.trim().to_ascii_lowercase().as_str() {
+            "title_desc" => self.browse_sort = "title_desc".to_string(),
+            "size_desc" => self.browse_sort = "size_desc".to_string(),
+            "mtime_desc" => self.browse_sort = "mtime_desc".to_string(),
+            _ => self.browse_sort = "title_asc".to_string(),
+        }
         self.drive_roots = self
             .drive_roots
             .iter()
             .map(|r| r.trim().to_string())
             .filter(|r| !r.is_empty())
             .collect();
+        self.butterchurn_web_url = self.butterchurn_web_url.trim().to_string();
+        if self.butterchurn_web_url.is_empty() {
+            self.butterchurn_web_url = default_butterchurn_web_url();
+        }
+        match self.visualizer_engine.trim().to_ascii_lowercase().as_str() {
+            "butterchurn" | "milkdrop" => self.visualizer_engine = "butterchurn".to_string(),
+            _ => self.visualizer_engine = "shader".to_string(),
+        }
+        self.visualizer_scene = self.visualizer_scene.trim().to_string();
+        if self.visualizer_scene.is_empty() {
+            self.visualizer_scene = default_visualizer_scene();
+        }
         if self.media_folder.trim().is_empty() {
             self.media_folder = "Multimedia Files".to_string();
         } else {

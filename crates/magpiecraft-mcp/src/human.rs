@@ -242,6 +242,46 @@ pub fn print(command: &str, value: &Value) {
                 println!("  (nothing readable here)");
             }
         }
+        "browse.pillar" => {
+            let hits = value
+                .get("hits")
+                .and_then(Value::as_array)
+                .cloned()
+                .unwrap_or_default();
+            println!(
+                "pillar {}: {} result{}{}",
+                s(value, "query"),
+                n(value, "count"),
+                if n(value, "count") == 1 { "" } else { "s" },
+                if value.get("truncated").and_then(Value::as_bool) == Some(true) {
+                    "+"
+                } else {
+                    ""
+                }
+            );
+            for item in hits {
+                println!(
+                    "  {:<44} {:<16} {}",
+                    s(&item, "title"),
+                    s(&item, "library"),
+                    s(&item, "key")
+                );
+            }
+        }
+        "item.enrichment" => {
+            if let Some(rows) = value.get("enrichment").and_then(Value::as_array) {
+                for row in rows {
+                    println!("  {}: {}", s(row, "field"), s(row, "value"));
+                }
+            }
+            if value
+                .get("enrichment")
+                .and_then(Value::as_array)
+                .is_none_or(|a| a.is_empty())
+            {
+                println!("  (empty — run harvest first)");
+            }
+        }
         "search" => {
             let hits = value
                 .get("hits")
@@ -643,6 +683,56 @@ pub fn print(command: &str, value: &Value) {
             }
             if value.get("truncated").and_then(Value::as_bool) == Some(true) {
                 println!("(list truncated; raise limit)");
+            }
+        }
+        "poster.stats" => {
+            println!(
+                "{} eligible, {} cached, {} uncached",
+                n(value, "eligible"),
+                n(value, "cached"),
+                n(value, "uncached")
+            );
+            if let Some(list) = value.get("by_source").and_then(Value::as_array) {
+                for row in list {
+                    if let Some(pair) = row.as_array() {
+                        if pair.len() >= 2 {
+                            println!(
+                                "  {} {:>7}",
+                                pair[0].as_str().unwrap_or("?"),
+                                pair[1].as_i64().unwrap_or(0)
+                            );
+                        }
+                    }
+                }
+            }
+        }
+        "browse.export_tsv" => {
+            println!("wrote {}", s(value, "path"));
+        }
+        "harvest" => {
+            println!(
+                "{}: {} stored, {} matched, {} missed, {} failed ({} ms)",
+                s(value, "source"),
+                n(value, "stored"),
+                n(value, "matched"),
+                n(value, "missed"),
+                n(value, "failed"),
+                n(value, "ms")
+            );
+        }
+        "harvest.status" => {
+            if let Some(counts) = value.get("stored_counts").and_then(Value::as_array) {
+                for row in counts {
+                    if let Some(pair) = row.as_array() {
+                        if pair.len() >= 2 {
+                            println!(
+                                "  {} {:>7} rows",
+                                pair[0].as_str().unwrap_or("?"),
+                                pair[1].as_i64().unwrap_or(0)
+                            );
+                        }
+                    }
+                }
             }
         }
         "stats" => {

@@ -75,13 +75,34 @@ pub fn tcp_open(port: u16, timeout: Duration) -> bool {
 
 /// Plain HTTP GET through curl (invoked, never linked). Returns the body on
 /// HTTP 200, an error otherwise. Identity endpoints need no credentials.
-fn http_get(url: &str, secs: u64) -> ToolResult<String> {
+pub(crate) fn http_get(url: &str, secs: u64) -> ToolResult<String> {
+    http_get_with_token(url, None, secs)
+}
+
+/// GET with an optional Jellyfin / Emby API token header (read-only).
+pub(crate) fn http_get_with_token(
+    url: &str,
+    token: Option<&str>,
+    secs: u64,
+) -> ToolResult<String> {
     let curl = which("curl").ok_or_else(|| ToolError::Missing("curl".to_string()))?;
-    run_timeout(
-        &curl,
-        &["--silent", "--fail", "--max-time", &secs.to_string(), url],
-        secs.saturating_add(5),
-    )
+    let max_time = secs.to_string();
+    let header;
+    let args: Vec<&str> = if let Some(key) = token {
+        header = format!("X-Emby-Token: {key}");
+        vec![
+            "--silent",
+            "--fail",
+            "--max-time",
+            &max_time,
+            "-H",
+            &header,
+            url,
+        ]
+    } else {
+        vec!["--silent", "--fail", "--max-time", &max_time, url]
+    };
+    run_timeout(&curl, &args, secs.saturating_add(5))
 }
 
 fn check(name: &str, ok: bool, detail: impl Into<String>) -> AppCheck {

@@ -850,6 +850,47 @@ impl Catalog {
         })
     }
 
+    /// Cross-library item list for a dashboard media pillar (browse grid).
+    pub fn browse_pillar(&self, pillar: crate::model::MediaPillar) -> MagpieResult<SearchView> {
+        use crate::model::MediaPillar;
+        let limit = self.settings.search_limit;
+        let rows = self
+            .store
+            .items_of_media_kinds(pillar.kinds(), limit)?;
+        let libs = self.store.libraries()?;
+        let hits = rows
+            .iter()
+            .map(|row| {
+                let library = libs
+                    .iter()
+                    .find(|l| l.id == row.library_id)
+                    .map(|l| l.name.clone())
+                    .unwrap_or_default();
+                SearchHit {
+                    key: row.key(),
+                    title: row.title.clone(),
+                    library,
+                    where_: row.parent.clone(),
+                    container: ContainerKind::parse(&row.container).unwrap_or(ContainerKind::File),
+                    page_count: row.page_count,
+                }
+            })
+            .collect::<Vec<_>>();
+        let label = match pillar {
+            MediaPillar::Video => "Video",
+            MediaPillar::Audio => "Audio",
+            MediaPillar::Picture => "Pictures",
+            MediaPillar::Text => "Text",
+        };
+        Ok(SearchView {
+            count: hits.len(),
+            truncated: hits.len() >= limit,
+            mode: "pillar".to_string(),
+            query: format!("All {label}"),
+            hits,
+        })
+    }
+
     // ---------------------------------------------------------------- item
     pub fn item(&self, key: &str) -> MagpieResult<ItemView> {
         let ik = ItemKey::parse(key)
@@ -1006,7 +1047,7 @@ impl Catalog {
 
     /// Absolute file path behind an item key (the first readable item when
     /// the key is a folder).
-    fn item_abs_path(&self, key: &str) -> MagpieResult<PathBuf> {
+    pub(crate) fn item_abs_path(&self, key: &str) -> MagpieResult<PathBuf> {
         let ik = ItemKey::parse(key)
             .ok_or_else(|| MagpieError::invalid(format!("not an item key: {key}")))?;
         let lib = self.library_row(&ik.library_id.to_string())?;
@@ -1040,48 +1081,75 @@ impl Catalog {
         Ok(magpiecraft_tools::plex::sidecar_for(&abs))
     }
 
-    /// Fast poster layers only: cached file, own image content, sidecar.
-    /// No Plex database, no bundle walk, no ffmpeg. The app worker tries
-    /// this first so swept libraries and photos paint instantly; only a
-    /// miss graduates to the full chain with its Plex walk and frame grab.
-    /// Returns true when the cached JPEG exists afterwards.
-    pub fn import_poster_fast(&self, key: &str) -> MagpieResult<bool> {
-        let abs = self.item_abs_path(key)?;
+    fn sidecar_source_tag(path: &Path) -> &'static str {
+        path.file_name()
+            .and_then(|n| n.to_str())
+            .map(|n| n.to_ascii_lowercase())
+            .map(|n| {
+                if n.starts_with("cover.") {
+                    "calibre"
+                } else {
+                    "sidecar"
+                }
+            })
+            .unwrap_or("sidecar")
+    }
+
+    fn store_poster_jpeg(&self, key: &str, source: &str, bytes: &[u8]) -> MagpieResult<()> {
         let cache = self.poster_cache_for(key);
-        if cache.is_file() {
-            return Ok(true);
-        }
-        let found = if let Some(bytes) = Self::self_thumbnail(&abs)? {
-            Some(("content", bytes))
-        } else if let Some(path) = magpiecraft_tools::plex::sidecar_for(&abs) {
-            let bytes = std::fs::read(&path).map_err(|e| MagpieError::io(&path, e))?;
-            Some(("sidecar", bytes))
-        } else {
-            None
-        };
-        let Some((_source, bytes)) = found else {
-            return Ok(false);
-        };
         crate::cover::render_poster(
             &cache,
-            &bytes,
+            bytes,
             self.settings.cover_width,
             self.settings.cover_height,
             self.settings.cover_quality,
         )?;
+        crate::cover::write_poster_source(&self.paths.covers_dir(), key, source)?;
+        Ok(())
+    }
+
+    fn read_sidecar_bytes(abs: &Path) -> MagpieResult<Option<(&'static str, Vec<u8>)>> {
+        if let Some(path) = magpiecraft_tools::calibre::cover_for(abs) {
+            let bytes = std::fs::read(&path).map_err(|e| MagpieError::io(&path, e))?;
+            return Ok(Some(("calibre", bytes)));
+        }
+        if let Some(path) = magpiecraft_tools::plex::sidecar_for(abs) {
+            let tag = Self::sidecar_source_tag(&path);
+            let bytes = std::fs::read(&path).map_err(|e| MagpieError::io(&path, e))?;
+            return Ok(Some((tag, bytes)));
+        }
+        Ok(None)
+    }
+
+    /// Fast poster layers only: cached file, own image content, Calibre cover,
+    /// sidecar. No Plex database, no bundle walk, no ffmpeg.
+    pub fn import_poster_fast(&self, key: &str) -> MagpieResult<bool> {
+        let cache = self.poster_cache_for(key);
+        if cache.is_file() {
+            return Ok(true);
+        }
+        let abs = self.item_abs_path(key)?;
+        let found = if let Some(bytes) = Self::self_thumbnail(&abs)? {
+            Some(("content", bytes))
+        } else if let Some((tag, bytes)) = Self::read_sidecar_bytes(&abs)? {
+            Some((tag, bytes))
+        } else {
+            None
+        };
+        let Some((source, bytes)) = found else {
+            return Ok(false);
+        };
+        self.store_poster_jpeg(key, source, &bytes)?;
         Ok(cache.is_file())
     }
 
     /// Import the best available poster for one item into the cover cache.
-    /// Layer order: the file itself for photos, Plex bundle art, sidecar,
-    /// Plex preview thumb, ffmpeg frame.
-    /// Files under the library are only read; the only write is the cached
-    /// JPEG beside the other covers.
     pub fn import_poster(
         &self,
         plex: &magpiecraft_tools::plex::PlexIndex,
         key: &str,
     ) -> MagpieResult<Value> {
+        let item = self.item(key)?;
         let abs = self.item_abs_path(key)?;
         let cache = self.poster_cache_for(key);
         if cache.is_file() {
@@ -1092,9 +1160,12 @@ impl Catalog {
         } else if let Some(path) = plex.poster_for_file(&abs) {
             let bytes = std::fs::read(&path).map_err(|e| MagpieError::io(&path, e))?;
             ("plex", bytes)
-        } else if let Some(path) = magpiecraft_tools::plex::sidecar_for(&abs) {
-            let bytes = std::fs::read(&path).map_err(|e| MagpieError::io(&path, e))?;
-            ("sidecar", bytes)
+        } else if let Some((tag, bytes)) = Self::read_sidecar_bytes(&abs)? {
+            (tag, bytes)
+        } else if item.kind == MediaKind::Ebook {
+            return Err(MagpieError::not_found(format!(
+                "no Calibre cover for {key}"
+            )));
         } else if let Some(bytes) = plex.preview_for_file(&abs) {
             ("plex_preview", bytes)
         } else {
@@ -1105,13 +1176,7 @@ impl Catalog {
             ("ffmpeg", bytes)
         };
         let size = bytes.len();
-        crate::cover::render_poster(
-            &cache,
-            &bytes,
-            self.settings.cover_width,
-            self.settings.cover_height,
-            self.settings.cover_quality,
-        )?;
+        self.store_poster_jpeg(key, source, &bytes)?;
         Ok(json!({ "ok": true, "key": key, "cached": false, "source": source, "bytes": size }))
     }
 
@@ -1139,10 +1204,90 @@ impl Catalog {
         Ok(Some(bytes))
     }
 
-    /// Import posters for video, audio and photo items missing a cached
+    /// Poster coverage for items that use imported art (not comic page covers).
+    pub fn poster_stats(&self) -> MagpieResult<PosterStatsView> {
+        use std::collections::HashMap;
+        let mut eligible = 0usize;
+        let mut cached = 0usize;
+        let mut by_source: HashMap<String, usize> = HashMap::new();
+        let covers = self.paths.covers_dir();
+        for lib in self.store.libraries()? {
+            for item in self.store.items_in_library(lib.id, usize::MAX)? {
+                if item.missing || !Self::poster_eligible_media_kind(&item.media_kind) {
+                    continue;
+                }
+                eligible += 1;
+                let key = item.key();
+                if !self.poster_cache_for(&key).is_file() {
+                    continue;
+                }
+                cached += 1;
+                let tag = crate::cover::read_poster_source(&covers, &key)
+                    .unwrap_or_else(|| "unknown".to_string());
+                *by_source.entry(tag).or_insert(0) += 1;
+            }
+        }
+        let mut pairs: Vec<(String, usize)> = by_source.into_iter().collect();
+        pairs.sort_by(|a, b| b.1.cmp(&a.1).then_with(|| a.0.cmp(&b.0)));
+        Ok(PosterStatsView {
+            eligible,
+            cached,
+            uncached: eligible.saturating_sub(cached),
+            by_source: pairs,
+        })
+    }
+
+    fn poster_eligible_media_kind(kind: &str) -> bool {
+        matches!(kind, "video" | "audio" | "photo" | "ebook")
+    }
+
+    /// Inspector metadata from the persisted enrichment store (run Harvest on the dashboard).
+    pub fn item_external_metadata(&self, key: &str) -> Vec<(String, String)> {
+        let mut rows = self.item_enrichment_rows(key).unwrap_or_default();
+        if let Some(src) = crate::cover::read_poster_source(&self.paths.covers_dir(), key) {
+            rows.push(("Poster source".to_string(), src));
+        }
+        if rows.is_empty() {
+            rows.push((
+                "Metadata".to_string(),
+                "Not harvested yet. Use Harvest from Plex, Jellyfin or Calibre on the dashboard."
+                    .to_string(),
+            ));
+        }
+        rows
+    }
+
+    /// Write a tab-separated file list for the current browse folder.
+    pub fn export_browse_tsv(&self, key: Option<&str>, include_folders: bool) -> MagpieResult<PathBuf> {
+        let view = self.browse(key)?;
+        let stamp = chrono::Utc::now().format("%Y%m%d-%H%M%S");
+        let name = format!("browse-export-{stamp}.tsv");
+        let path = self.paths.manifests_dir().join(name);
+        let manifests = self.paths.manifests_dir();
+        std::fs::create_dir_all(&manifests).map_err(|e| MagpieError::io(&manifests, e))?;
+        let mut lines = vec!["kind\tkey\ttitle\trel\tsize_bytes".to_string()];
+        if include_folders {
+            for folder in &view.folders {
+                lines.push(format!(
+                    "folder\t{}\t{}\t{}\t0",
+                    folder.key, folder.name, folder.key.split_once('|').map(|(_, r)| r).unwrap_or("")
+                ));
+            }
+        }
+        for item in &view.items {
+            lines.push(format!(
+                "item\t{}\t{}\t{}\t{}",
+                item.key, item.title, item.rel, item.size
+            ));
+        }
+        let body = lines.join("\n");
+        std::fs::write(&path, body).map_err(|e| MagpieError::io(&path, e))?;
+        Ok(path)
+    }
+
+    /// Import posters for video, audio, photo and ebook items missing a cached
     /// cover. `limit` of 0 means every matching item; otherwise the first
-    /// `limit` in path order. Comics, books and other page-based kinds
-    /// already have covers and are skipped.
+    /// `limit` in path order.
     pub fn poster_sweep(&mut self, library: Option<&str>, limit: usize) -> MagpieResult<Value> {
         let rows: Vec<LibraryRow> = match library {
             Some(key) => vec![self.library_row(key)?],
@@ -1161,7 +1306,7 @@ impl Catalog {
             let items = self.store.items_in_library(row.id, usize::MAX)?;
             for item in items
                 .iter()
-                .filter(|i| matches!(i.media_kind.as_str(), "video" | "audio" | "photo"))
+                .filter(|i| Self::poster_eligible_media_kind(&i.media_kind))
             {
                 if imported + skipped_cached + failed >= cap {
                     break 'libs;
@@ -1201,6 +1346,7 @@ impl Catalog {
     /// sidecar, then ffmpeg frame. Built on an empty index so no Plex
     /// database is ever opened.
     pub fn import_poster_without_plex(&self, key: &str) -> MagpieResult<Value> {
+        let item = self.item(key)?;
         let abs = self.item_abs_path(key)?;
         let cache = self.poster_cache_for(key);
         if cache.is_file() {
@@ -1208,9 +1354,12 @@ impl Catalog {
         }
         let (source, bytes) = if let Some(bytes) = Self::self_thumbnail(&abs)? {
             ("content", bytes)
-        } else if let Some(path) = magpiecraft_tools::plex::sidecar_for(&abs) {
-            let bytes = std::fs::read(&path).map_err(|e| MagpieError::io(&path, e))?;
-            ("sidecar", bytes)
+        } else if let Some((tag, bytes)) = Self::read_sidecar_bytes(&abs)? {
+            (tag, bytes)
+        } else if item.kind == MediaKind::Ebook {
+            return Err(MagpieError::not_found(format!(
+                "no Calibre cover for {key}"
+            )));
         } else {
             let frame = cache.with_extension("frame.jpg");
             magpiecraft_tools::video_frame(&self.tools, &abs, &frame, 90)?;
@@ -1219,13 +1368,7 @@ impl Catalog {
             ("ffmpeg", bytes)
         };
         let size = bytes.len();
-        crate::cover::render_poster(
-            &cache,
-            &bytes,
-            self.settings.cover_width,
-            self.settings.cover_height,
-            self.settings.cover_quality,
-        )?;
+        self.store_poster_jpeg(key, source, &bytes)?;
         Ok(json!({ "ok": true, "key": key, "cached": false, "source": source, "bytes": size }))
     }
 

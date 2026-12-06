@@ -18,7 +18,16 @@ is recorded and resumes on the next launch.
   `browse` walks season folders.
 - `media_posters` operation `import` fetches the best available cover for one
   item (Plex bundle art, sidecar, preview thumb, ffmpeg frame); `sweep`
-  fills gaps for video items missing a cached poster.
+  fills gaps for video, audio, photo and ebook items missing a cached poster.
+  External libraries are read-only; only the JPEG cache is written.
+
+## Metadata (not posters)
+
+- `media_onboard` operation `harvest` with `source: plex` or `jellyfin` copies
+  title, year, summary and ratings into `item_enrichment` by file path match.
+  Jellyfin needs a running server and usually `MAGPIECRAFT_JELLYFIN_API_KEY`.
+- `harvest_status` lists stored row counts and last runs. The Inspector shows
+  enrichment after harvest; it does not live-scrape Plex on every click.
 
 ## Subtitles
 

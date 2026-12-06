@@ -12,10 +12,22 @@
 //! payloads are used, anything else is skipped with a reason.
 
 use rusqlite::{Connection, OpenFlags};
+use serde::{Deserialize, Serialize};
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 
 use crate::{ToolError, ToolResult};
+
+/// Selected Plex library fields for one file (read-only database lookup).
+#[derive(Debug, Clone, Default, Serialize, Deserialize)]
+pub struct PlexItemMetadata {
+    pub title: Option<String>,
+    pub year: Option<i32>,
+    pub summary: Option<String>,
+    pub rating: Option<f64>,
+    pub studio: Option<String>,
+    pub content_rating: Option<String>,
+}
 
 /// Home of a Plex Media Server installation. `MAGPIECRAFT_PLEX_HOME`
 /// overrides; otherwise `%LOCALAPPDATA%\Plex Media Server`.
@@ -173,6 +185,51 @@ impl PlexIndex {
             None
         }
     }
+
+    /// Plex titles and tags for one absolute file path (no poster walk).
+    pub fn metadata_for_file(&self, abs: &Path) -> Option<PlexItemMetadata> {
+        let conn = self.library.as_ref()?;
+        let metadata_id = self.metadata_id_for_file(abs)?;
+        conn.query_row(
+            "SELECT title, year, summary, rating, studio, content_rating
+             FROM metadata_items WHERE id = ?1",
+            rusqlite::params![metadata_id],
+            |r| {
+                Ok(PlexItemMetadata {
+                    title: r.get(0)?,
+                    year: r.get(1)?,
+                    summary: r.get(2)?,
+                    rating: r.get(3)?,
+                    studio: r.get(4)?,
+                    content_rating: r.get(5)?,
+                })
+            },
+        )
+        .ok()
+    }
+
+    fn metadata_id_for_file(&self, abs: &Path) -> Option<i64> {
+        let conn = self.library.as_ref()?;
+        let display = abs.display().to_string();
+        let canonical = canon(&display);
+        let media_item: Option<i64> = [display.as_str(), canonical.as_str()]
+            .iter()
+            .filter_map(|p| {
+                conn.query_row(
+                    "SELECT media_item_id FROM media_parts WHERE file = ?1 LIMIT 1",
+                    rusqlite::params![p],
+                    |r| r.get(0),
+                )
+                .ok()
+            })
+            .next();
+        conn.query_row(
+            "SELECT metadata_item_id FROM media_items WHERE id = ?1",
+            rusqlite::params![media_item?],
+            |r| r.get(0),
+        )
+        .ok()
+    }
 }
 
 /// Recursively map poster file name -> full path for every
@@ -227,7 +284,10 @@ pub fn is_jpeg(data: &[u8]) -> bool {
 /// `poster.jpg`, `folder.jpg`, `<stem>.jpg` and their `.jpeg` twins.
 pub fn sidecar_for(abs_file: &Path) -> Option<PathBuf> {
     let dir = abs_file.parent()?;
-    let mut names: Vec<String> = vec![
+    let mut     names: Vec<String> = vec![
+        "cover.jpg".to_string(),
+        "cover.jpeg".to_string(),
+        "cover.png".to_string(),
         "poster.jpg".to_string(),
         "poster.jpeg".to_string(),
         "folder.jpg".to_string(),

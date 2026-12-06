@@ -10,6 +10,7 @@ pub mod command;
 pub mod config;
 pub mod cover;
 pub mod drives;
+pub mod enrichment;
 pub mod error;
 pub mod images;
 pub mod llm;
@@ -28,7 +29,9 @@ pub use config::{load_settings, save_settings, Paths, Settings, SkinId};
 pub use error::{MagpieError, MagpieResult};
 pub use model::{
     BrowseView, Crumb, DriveView, DupGroupView, DuplicatesView, FolderView, ItemKey, ItemView,
-    Library, LibraryProblem, LibraryProblemsView, LibraryStatsView, MediaKind, PageSetInfo,
+    HarvestReportView, HarvestRunView, HarvestStatusView, Library, LibraryProblem,
+    LibraryProblemsView, LibraryStatsView, MediaKind, MediaPillar, PageSetInfo,
+    PosterStatsView,
     ProgressView, ScanItemReport,
     ScanReportView, SearchHit, SearchView, StatsView,
 };
