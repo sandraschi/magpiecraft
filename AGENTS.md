@@ -71,7 +71,7 @@ Report test counts as measured from `cargo test --workspace`, never estimated.
 - **External tools are invoked, never linked** (ffprobe, 7-Zip, PdfCraft). PDF pages come from PdfCraft
   (`pdfcraft-cli info` / `render`), not from a PDF library.
 - **No stubs presented as features.** An unbuilt path returns `not_implemented` with a reason. The
-  README matrix says Partial or Planned where that is the truth.
+  docs/FEATURE_MATRIX.md says Partial or Planned where that is the truth.
 
 ## Code rules
 

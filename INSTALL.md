@@ -106,11 +106,16 @@ Check with `magpiecraft-mcp tools`.
 
 Optional installs. Missing pieces return `not_configured`; MagpieCraft never writes into their libraries.
 
-| App | Posters (`poster.sweep`) | Metadata (`harvest`) | Variables |
+| App | Posters (`poster.sweep`) | Metadata (`harvest`) | Doc |
 |---|---|---|---|
-| Plex | Bundle art under `%LOCALAPPDATA%\Plex Media Server\Metadata`, preview blobs | `com.plexapp.plugins.library.db` read-only | `MAGPIECRAFT_PLEX_HOME` |
-| Calibre | `cover.jpg` beside each book | `metadata.db` + `metadata.opf` | `MAGPIECRAFT_CALIBRE_LIBRARY` (and library roots on disk) |
-| Jellyfin | Not yet (API posters planned) | Running server, Items API by `Path` | `MAGPIECRAFT_JELLYFIN_URL` (default `http://127.0.0.1:8096`), `MAGPIECRAFT_JELLYFIN_API_KEY` |
+| Plex | Bundle art under `%LOCALAPPDATA%\Plex Media Server\Metadata` | `com.plexapp.plugins.library.db` read-only | [docs/PLEX.md](docs/PLEX.md) |
+| Jellyfin | API posters planned | Running server, Items API by `Path` | [docs/JELLYFIN.md](docs/JELLYFIN.md) |
+| Calibre | `cover.jpg` beside each book | `metadata.db` + `metadata.opf` | [docs/CALIBRE.md](docs/CALIBRE.md) |
+| Immich | Planned | Detection only today (`not_configured` on harvest) | [docs/IMMICH.md](docs/IMMICH.md) |
+
+Env vars: `MAGPIECRAFT_PLEX_HOME`, `MAGPIECRAFT_JELLYFIN_URL` (default `http://127.0.0.1:8096`),
+`MAGPIECRAFT_JELLYFIN_API_KEY`, `MAGPIECRAFT_CALIBRE_LIBRARY`, `MAGPIECRAFT_IMMICH_URL` (default
+`http://127.0.0.1:2283`).
 
 Poster sweep and metadata harvest are separate: sweep fills `cache/covers`; harvest fills `item_enrichment`
 in `catalogue.db` for the Inspector.

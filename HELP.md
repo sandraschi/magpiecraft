@@ -10,27 +10,30 @@ No telemetry, no cloud account. This file mirrors the in-app Help Center.
 MagpieCraft is a desktop catalogue and reader for comics, manga, magazines, film,
 music, books and photos you already store on your disks. It indexes folders you
 choose into `catalogue.db` under its own data home, shows covers and metadata,
-opens comics in a built-in reader, and hands video, audio and ebooks to VLC, mpv
-or the OS. Optional harvest copies facts and poster JPEGs read-only from Plex,
-Jellyfin and Calibre. Chat and MCP can search and inspect that catalogue. It never
+opens comics, photos and video in built-in viewers (video uses **ffmpeg** through
+the **ffmpeg-sidecar** crate), plays music in the audio bar, and opens ebooks with
+the OS handler. Optional harvest copies facts and poster JPEGs read-only from
+**Plex**, **Jellyfin**, **Calibre**, and detects **Immich** — see
+[docs/PLEX.md](docs/PLEX.md), [docs/JELLYFIN.md](docs/JELLYFIN.md),
+[docs/CALIBRE.md](docs/CALIBRE.md), [docs/IMMICH.md](docs/IMMICH.md). Chat and MCP
+can search and inspect that catalogue. It never
 writes into your library folders.
 
 ### What this app is not
 
 Not a downloader, torrenter, stream ripper, or DRM stripper. Not a bulk fix-every-path
 database scrubber: missing files are tracked on the dashboard; the **Renames** page
-is for uncertain filenames and rename plans you approve. Not an in-app video engine
-(except the small audio bar); films launch externally with resume positions stored
-in the catalogue.
+is for uncertain filenames and rename plans you approve. Video plays in-app when
+ffmpeg is available; viewer audio is muted for now. CLI `open` on a film may still
+hand off to VLC/mpv for automation.
 
 ### Five steps
 
 1. Open Settings and add a library: a name, the folder on your disk, its kind.
 2. Scan it. File menu, Scan all libraries, or the Scan button on the library row.
 3. Browse: folders and volumes on the Libraries page, whole-collection search with `/`.
-4. Read: Enter opens a comic, manga or magazine in the reader. Anything else
-   offers Launch, which hands the file to VLC, mpv or your system handler.
-   Nothing plays inside this app.
+4. Read: Enter opens comics in the reader, photos and video in-app, music in the
+   audio bar. Ebooks use Launch (system handler).
 5. Renames: review uncertain scanner names, build rename plans, read the diff,
    apply on confirm; the journal supports undo.
 
@@ -42,8 +45,9 @@ in the catalogue.
   ComicInfo metadata, spreads, half-page and right-to-left, fit page or fit
   width (wheel pans vertically in width mode; Ctrl + wheel zooms page or window
   depending on fit).
-- Playback handoff: films, tracks, books and photos launch in VLC, mpv or the
-  system handler with resume positions. No decoder lives here.
+- Playback: in-app photo and video viewers; audio bar for music; ebooks via OS.
+  Resume seconds stored in the catalogue. See [docs/PLEX.md](docs/PLEX.md) for
+  enrichment from servers you already run.
 - Renames: film and TV naming presets, rename plans with diff, journal and
   undo, quarantine instead of delete, review queue.
 - Verify: BLAKE3 manifests, duplicate and near-duplicate grouping,

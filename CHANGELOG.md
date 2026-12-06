@@ -327,7 +327,7 @@ Added:
   Ctrl + wheel zoom, dark and light high-contrast themes, menu bar with the five-item Help suite.
 - 117 tests, clippy clean with the deny gates, fmt clean, MCP probe verified.
 
-Not in this version (see the README matrix): CBR/RAR and PDF page reading, identify/tag/rename,
+Not in this version (see [docs/FEATURE_MATRIX.md](docs/FEATURE_MATRIX.md)): CBR/RAR and PDF page reading, identify/tag/rename,
 near-duplicates, backup planner, conversions, federated sources, the collection guide, installer.
 
 ## Unreleased

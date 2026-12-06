@@ -17,6 +17,7 @@ This repository's own documents:
 - [READER_PARITY.md](READER_PARITY.md) - behaviour contract against the browser prototype.
 - [BENCHMARKS.md](BENCHMARKS.md) - measured numbers.
 - [TOOLS.md](TOOLS.md) - CLI and MCP reference.
+- [FEATURE_MATRIX.md](FEATURE_MATRIX.md) - implemented / partial / planned features (README points here).
 - [ATTRIBUTION.md](ATTRIBUTION.md) - provider terms and tool licences.
 - [DEVELOPMENT.md](DEVELOPMENT.md) - gates and conventions.
 
