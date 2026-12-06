@@ -192,6 +192,7 @@ fn ingest_items_page(
 }
 
 #[cfg(test)]
+#[allow(clippy::unwrap_used)]
 mod tests {
     use super::*;
 

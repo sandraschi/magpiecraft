@@ -1704,6 +1704,8 @@ impl Store {
         Ok(usize::try_from(n).unwrap_or(usize::MAX))
     }
 
+    /// One row per harvest pass; the columns map one to one onto arguments.
+    #[allow(clippy::too_many_arguments)]
     pub fn record_harvest_run(
         &self,
         source: &str,

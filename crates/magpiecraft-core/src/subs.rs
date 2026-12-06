@@ -152,7 +152,7 @@ pub fn plain_subtitle_text(raw: &str) -> String {
     while let Some(c) = chars.next() {
         if c == '{' {
             let mut depth = 1usize;
-            while let Some(c2) = chars.next() {
+            for c2 in chars.by_ref() {
                 if c2 == '{' {
                     depth += 1;
                 } else if c2 == '}' {

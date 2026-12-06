@@ -42,21 +42,31 @@ pub struct CalibreOpf {
     pub series_index: Option<String>,
 }
 
+/// `books` columns: title, author_sort, series_index, pubdate, publisher, comments.
+type BookRow = (
+    Option<String>,
+    Option<String>,
+    Option<f64>,
+    Option<String>,
+    Option<String>,
+    Option<String>,
+);
+
 /// Parse Dublin Core and a few Calibre `meta` tags from an OPF file.
 pub fn read_opf(path: &Path) -> Result<CalibreOpf, String> {
     let text = std::fs::read_to_string(path).map_err(|e| e.to_string())?;
-    let mut out = CalibreOpf::default();
-    out.title = dc_first(&text, "title");
-    out.authors = dc_all(&text, "creator");
-    out.publisher = dc_first(&text, "publisher");
-    out.published = dc_first(&text, "date");
-    out.language = dc_first(&text, "language");
-    out.description = dc_first(&text, "description").map(|s| collapse_ws(&s));
-    out.subjects = dc_all(&text, "subject");
-    out.identifiers = dc_all(&text, "identifier");
-    out.series = meta_content(&text, "calibre:series");
-    out.series_index = meta_content(&text, "calibre:series_index");
-    Ok(out)
+    Ok(CalibreOpf {
+        title: dc_first(&text, "title"),
+        authors: dc_all(&text, "creator"),
+        publisher: dc_first(&text, "publisher"),
+        published: dc_first(&text, "date"),
+        language: dc_first(&text, "language"),
+        description: dc_first(&text, "description").map(|s| collapse_ws(&s)),
+        subjects: dc_all(&text, "subject"),
+        identifiers: dc_all(&text, "identifier"),
+        series: meta_content(&text, "calibre:series"),
+        series_index: meta_content(&text, "calibre:series_index"),
+    })
 }
 
 fn dc_first(xml: &str, local: &str) -> Option<String> {
@@ -121,7 +131,7 @@ pub fn discover_library_roots() -> Vec<PathBuf> {
     if let Ok(raw) = std::env::var("USERPROFILE").or_else(|_| std::env::var("HOME")) {
         push_library_root(&mut out, PathBuf::from(raw).join("Calibre Library"));
     }
-    out.sort_by(|a, b| a.display().to_string().cmp(&b.display().to_string()));
+    out.sort_by_key(|p| p.display().to_string());
     out.dedup();
     out
 }
@@ -169,7 +179,7 @@ impl CalibreLibraryIndex {
                 prefixes.push((folder, id));
             }
         }
-        prefixes.sort_by(|a, b| b.0.as_os_str().len().cmp(&a.0.as_os_str().len()));
+        prefixes.sort_by_key(|p| std::cmp::Reverse(p.0.as_os_str().len()));
         Ok(CalibreLibraryIndex {
             root: root.to_path_buf(),
             prefixes,
@@ -192,14 +202,7 @@ impl CalibreLibraryIndex {
     }
 
     fn fetch_book(&self, book_id: i64) -> Result<CalibreDbMeta, String> {
-        let row: (
-            Option<String>,
-            Option<String>,
-            Option<f64>,
-            Option<String>,
-            Option<String>,
-            Option<String>,
-        ) = self
+        let row: BookRow = self
             .conn
             .query_row(
                 "SELECT title, author_sort, series_index, pubdate, publisher, comments
