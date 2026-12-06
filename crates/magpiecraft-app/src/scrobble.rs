@@ -193,8 +193,14 @@ mod tests {
 
     #[test]
     fn scrobble_threshold_follows_lastfm_rules() {
-        assert!(!should_scrobble(Duration::from_secs(20), Some(Duration::from_secs(200))));
-        assert!(should_scrobble(Duration::from_secs(120), Some(Duration::from_secs(200))));
+        assert!(!should_scrobble(
+            Duration::from_secs(20),
+            Some(Duration::from_secs(200))
+        ));
+        assert!(should_scrobble(
+            Duration::from_secs(120),
+            Some(Duration::from_secs(200))
+        ));
         assert!(should_scrobble(Duration::from_secs(240), None));
         assert!(unix_now() > 0);
     }

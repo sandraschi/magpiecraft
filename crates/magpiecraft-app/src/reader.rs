@@ -453,8 +453,7 @@ impl ReaderView {
                 self.page_zoom = page_zoom_step(scroll, self.page_zoom);
                 self.pan_y = clamp_vertical_pan(self.pan_y, max_draw_h, canvas.height());
             } else {
-                self.pan_y =
-                    clamp_vertical_pan(self.pan_y - scroll, max_draw_h, canvas.height());
+                self.pan_y = clamp_vertical_pan(self.pan_y - scroll, max_draw_h, canvas.height());
             }
             return;
         }

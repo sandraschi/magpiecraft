@@ -42,10 +42,7 @@ impl Slideshow {
         if keys.is_empty() {
             keys.push(start_key.to_string());
         }
-        let index = keys
-            .iter()
-            .position(|k| k == start_key)
-            .unwrap_or(0);
+        let index = keys.iter().position(|k| k == start_key).unwrap_or(0);
         let multi = keys.len() > 1;
         Self {
             keys,
@@ -168,14 +165,14 @@ fn resize_for_display(img: DynamicImage, max_edge: u32) -> Result<image::RgbaIma
         .resize(
             &src_img,
             &mut dst,
-            &fir::ResizeOptions::new().resize_alg(fir::ResizeAlg::Convolution(
-                fir::FilterType::Lanczos3,
-            )),
+            &fir::ResizeOptions::new()
+                .resize_alg(fir::ResizeAlg::Convolution(fir::FilterType::Lanczos3)),
         )
         .map_err(|e| e.to_string())?;
     let (dw, dh) = (dst.width(), dst.height());
     let buf = dst.into_vec();
-    image::RgbaImage::from_raw(dw, dh, buf).ok_or_else(|| "resize produced invalid buffer".to_string())
+    image::RgbaImage::from_raw(dw, dh, buf)
+        .ok_or_else(|| "resize produced invalid buffer".to_string())
 }
 
 fn spawn_decode(path: PathBuf) -> Receiver<Result<LoadDone, String>> {
@@ -241,12 +238,7 @@ impl PhotoView {
         self.pan = egui::Vec2::ZERO;
     }
 
-    pub fn open_slideshow(
-        catalog: &Catalog,
-        key: &str,
-        keys: Vec<String>,
-        autoplay: bool,
-    ) -> Self {
+    pub fn open_slideshow(catalog: &Catalog, key: &str, keys: Vec<String>, autoplay: bool) -> Self {
         let slideshow = Slideshow::new(keys, key, autoplay);
         Self::begin_load(catalog, slideshow)
     }
@@ -370,8 +362,8 @@ impl PhotoView {
         {
             self.step_slide(catalog, 1);
         }
-        let remaining = self.slideshow.seconds_per_slide
-            - self.slideshow.slide_started.elapsed().as_secs_f32();
+        let remaining =
+            self.slideshow.seconds_per_slide - self.slideshow.slide_started.elapsed().as_secs_f32();
         let wait = remaining.clamp(0.05, 0.5);
         ctx.request_repaint_after(Duration::from_secs_f32(wait));
     }
@@ -390,18 +382,19 @@ impl PhotoView {
             egui::pos2(bar_rect.left(), bar_rect.bottom() - bar_h),
             egui::vec2(bar_rect.width(), bar_h),
         );
-        ui.painter().rect_filled(
-            bar,
-            0.0,
-            egui::Color32::from_black_alpha(190),
-        );
+        ui.painter()
+            .rect_filled(bar, 0.0, egui::Color32::from_black_alpha(190));
         ui.scope_builder(egui::UiBuilder::new().max_rect(bar), |ui| {
             ui.horizontal_centered(|ui| {
                 ui.spacing_mut().item_spacing.x = 10.0;
                 if ui.button("◀ Prev").clicked() {
                     self.step_slide(catalog, -1);
                 }
-                let play_label = if self.slideshow.playing { "⏸ Pause" } else { "▶ Play" };
+                let play_label = if self.slideshow.playing {
+                    "⏸ Pause"
+                } else {
+                    "▶ Play"
+                };
                 if ui.button(play_label).clicked() {
                     self.slideshow.playing = !self.slideshow.playing;
                     self.slideshow.slide_started = Instant::now();
@@ -443,11 +436,7 @@ impl PhotoView {
                 } else {
                     "Fullscreen"
                 };
-                if ui
-                    .button(fs_label)
-                    .on_hover_text("F11")
-                    .clicked()
-                {
+                if ui.button(fs_label).on_hover_text("F11").clicked() {
                     *action = Action::ToggleFullscreen;
                 }
             });
@@ -492,8 +481,7 @@ impl PhotoView {
 
         let mut action = Action::None;
 
-        ui.painter()
-            .rect_filled(viewport, 0.0, palette.canvas);
+        ui.painter().rect_filled(viewport, 0.0, palette.canvas);
 
         ui.scope_builder(egui::UiBuilder::new().max_rect(viewport), |ui| {
             let chrome_h = if self.controls_visible { 28.0 } else { 0.0 };
@@ -526,7 +514,10 @@ impl PhotoView {
             } else {
                 let inner = egui::Rect::from_min_max(
                     canvas.left_top(),
-                    egui::pos2(canvas.right(), canvas.bottom() - if self.controls_visible { 52.0 } else { 0.0 }),
+                    egui::pos2(
+                        canvas.right(),
+                        canvas.bottom() - if self.controls_visible { 52.0 } else { 0.0 },
+                    ),
                 );
                 let response = ui.allocate_rect(inner, egui::Sense::click_and_drag());
                 if let Some(tex) = &self.texture {
@@ -553,9 +544,8 @@ impl PhotoView {
                     if response.dragged() {
                         if !self.dragging {
                             self.dragging = true;
-                            self.drag_origin = response
-                                .interact_pointer_pos()
-                                .unwrap_or(inner.center());
+                            self.drag_origin =
+                                response.interact_pointer_pos().unwrap_or(inner.center());
                             self.pan_origin = self.pan;
                         }
                         if let Some(pos) = response.interact_pointer_pos() {

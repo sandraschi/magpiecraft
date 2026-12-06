@@ -10,8 +10,7 @@ use crate::skins::SkinPalette;
 use crate::theme;
 use egui::Color32;
 use magpiecraft_core::{
-    config::Settings, BrowseView, Catalog, FolderView, ItemView, MediaKind, MediaPillar,
-    SearchView,
+    config::Settings, BrowseView, Catalog, FolderView, ItemView, MediaKind, MediaPillar, SearchView,
 };
 use serde_json::Value;
 use std::path::PathBuf;
@@ -30,7 +29,10 @@ pub enum Nav {
     /// Hand an item to the player or the OS handler (video, audio, book, photo).
     Launch(String),
     /// Photo folder slideshow (autoplay advances on a timer).
-    PhotoSlideshow { key: String, autoplay: bool },
+    PhotoSlideshow {
+        key: String,
+        autoplay: bool,
+    },
     /// Select a card without opening it. Single click selects; double-click
     /// and Enter open. The inspector shows whatever is selected.
     Select(Selection),
@@ -128,11 +130,7 @@ impl BrowseState {
 }
 
 /// Photo item keys in the same order as the browse grid (filter + sort).
-pub fn photo_slideshow_keys(
-    state: &BrowseState,
-    catalog: &Catalog,
-    sort: &str,
-) -> Vec<String> {
+pub fn photo_slideshow_keys(state: &BrowseState, catalog: &Catalog, sort: &str) -> Vec<String> {
     use magpiecraft_core::MediaKind;
     if let Some(search) = &state.search {
         let mut keys: Vec<String> = search
@@ -288,11 +286,17 @@ pub fn show(
         }
         ui.separator();
         ui.label("View");
-        if ui.selectable_label(settings.browse_layout == "cards", "Cards").clicked() {
+        if ui
+            .selectable_label(settings.browse_layout == "cards", "Cards")
+            .clicked()
+        {
             settings.browse_layout = "cards".to_string();
             *save_settings = true;
         }
-        if ui.selectable_label(settings.browse_layout == "list", "List").clicked() {
+        if ui
+            .selectable_label(settings.browse_layout == "list", "List")
+            .clicked()
+        {
             settings.browse_layout = "list".to_string();
             *save_settings = true;
         }
@@ -377,7 +381,9 @@ pub fn show(
                 } else {
                     CoverFace::Label(kind)
                 };
-                let art = cover(ui, width, key, covers, posters, catalog, palette, decor, face);
+                let art = cover(
+                    ui, width, key, covers, posters, catalog, palette, decor, face,
+                );
                 let label = format!("{title}  {label_text}");
                 let sub_kind = magpiecraft_core::MediaKind::parse(kind);
                 let response = card_label(ui, &label, kind, sub_kind, palette);
@@ -418,11 +424,7 @@ pub fn show(
             .cloned()
             .collect();
         sort_folders(&mut visible, &sort);
-        section(
-            ui,
-            palette,
-            &format!("Folders ({})", visible.len()),
-        );
+        section(ui, palette, &format!("Folders ({})", visible.len()));
         if list_mode {
             for folder in &visible {
                 let sub = if folder.items == 1 {
@@ -508,8 +510,7 @@ pub fn show(
             for item in &visible {
                 let sub = item_subtitle(item);
                 let is_sel = selected == Some(item.key.as_str());
-                let response =
-                    ui.selectable_label(is_sel, format!("{}  ({sub})", item.title));
+                let response = ui.selectable_label(is_sel, format!("{}  ({sub})", item.title));
                 let open = if item.kind.is_comicish() {
                     SelOpen::Read
                 } else {
@@ -539,63 +540,63 @@ pub fn show(
                 selected,
                 |item: &ItemView| item.key.as_str(),
                 |ui, item, width| {
-                let comicish = matches!(
-                    item.kind,
-                    magpiecraft_core::MediaKind::Comics
-                        | magpiecraft_core::MediaKind::Manga
-                        | magpiecraft_core::MediaKind::Magazines
-                );
-                let art = if comicish {
-                    cover(
-                        ui,
-                        width,
-                        &item.key,
-                        covers,
-                        posters,
-                        catalog,
-                        palette,
-                        decor,
-                        CoverFace::Page(Some(palette.kind_color(item.kind))),
-                    )
-                } else {
-                    // A film or a book has no page to use as a cover, so the card
-                    // says what it is instead of asking for an image that cannot exist.
-                    cover(
-                        ui,
-                        width,
-                        &item.key,
-                        covers,
-                        posters,
-                        catalog,
-                        palette,
-                        decor,
-                        CoverFace::Label(item.kind.as_str()),
-                    )
-                };
-                let sub = item_subtitle(item);
-                let response = card_label(ui, &item.title, &sub, Some(item.kind), palette);
-                let open = if item.kind.is_comicish() {
-                    SelOpen::Read
-                } else {
-                    SelOpen::Launch
-                };
-                if response.double_clicked() || art.double_clicked() {
-                    nav = if item.kind.is_comicish() {
-                        Nav::Read(item.key.clone())
+                    let comicish = matches!(
+                        item.kind,
+                        magpiecraft_core::MediaKind::Comics
+                            | magpiecraft_core::MediaKind::Manga
+                            | magpiecraft_core::MediaKind::Magazines
+                    );
+                    let art = if comicish {
+                        cover(
+                            ui,
+                            width,
+                            &item.key,
+                            covers,
+                            posters,
+                            catalog,
+                            palette,
+                            decor,
+                            CoverFace::Page(Some(palette.kind_color(item.kind))),
+                        )
                     } else {
-                        Nav::Launch(item.key.clone())
+                        // A film or a book has no page to use as a cover, so the card
+                        // says what it is instead of asking for an image that cannot exist.
+                        cover(
+                            ui,
+                            width,
+                            &item.key,
+                            covers,
+                            posters,
+                            catalog,
+                            palette,
+                            decor,
+                            CoverFace::Label(item.kind.as_str()),
+                        )
                     };
-                } else if response.clicked() || art.clicked() {
-                    nav = Nav::Select(Selection {
-                        open,
-                        key: item.key.clone(),
-                        title: item.title.clone(),
-                        subtitle: sub,
-                        library: Some(item.library.clone()),
-                    });
-                }
-            },
-        );
+                    let sub = item_subtitle(item);
+                    let response = card_label(ui, &item.title, &sub, Some(item.kind), palette);
+                    let open = if item.kind.is_comicish() {
+                        SelOpen::Read
+                    } else {
+                        SelOpen::Launch
+                    };
+                    if response.double_clicked() || art.double_clicked() {
+                        nav = if item.kind.is_comicish() {
+                            Nav::Read(item.key.clone())
+                        } else {
+                            Nav::Launch(item.key.clone())
+                        };
+                    } else if response.clicked() || art.clicked() {
+                        nav = Nav::Select(Selection {
+                            open,
+                            key: item.key.clone(),
+                            title: item.title.clone(),
+                            subtitle: sub,
+                            library: Some(item.library.clone()),
+                        });
+                    }
+                },
+            );
         }
     }
 
@@ -1005,7 +1006,11 @@ fn search_results(
             "{} item{}{}",
             search.count,
             if search.count == 1 { "" } else { "s" },
-            if search.truncated { " (list capped)" } else { "" }
+            if search.truncated {
+                " (list capped)"
+            } else {
+                ""
+            }
         )
     } else {
         format!(

@@ -7,19 +7,19 @@
 //! and MCP use, in process.
 
 use crate::audio::{fmt_time, AudioPlayer};
-use crate::scrobble::{self, ActiveScrobble};
 use crate::chat::{ChatDock, ChatLine};
 use crate::covers::CoverCache;
+use crate::epub_view::EbookView;
 use crate::i18n::{t, AppLocale, Str};
 use crate::library::{self, BrowseState, Nav, Selection};
 use crate::onboard::OnboardState;
-use crate::posters::PosterCache;
 use crate::photo::PhotoView;
-use crate::video::VideoView;
-use crate::epub_view::EbookView;
+use crate::posters::PosterCache;
 use crate::reader::{Action, ReaderView};
+use crate::scrobble::{self, ActiveScrobble};
 use crate::skins::{BackdropStyle, CardDecorStyle, SkinId, SkinPalette};
 use crate::theme::{self, DashKpi, DashMediaPillar};
+use crate::video::VideoView;
 use magpiecraft_core::llm::{DiscoveredModel, LlmConfig, LlmProvider};
 use magpiecraft_core::{
     Catalog, HarvestStatusView, LibraryProblemsView, MediaKind, MediaPillar, Paths,
@@ -220,7 +220,8 @@ pub struct MagpieApp {
     left_open: bool,
     left_width: f32,
     tree_ui: crate::tree::TreeUi,
-    tree_browse_tx: Option<std::sync::mpsc::Sender<(String, Result<magpiecraft_core::BrowseView, String>)>>,
+    tree_browse_tx:
+        Option<std::sync::mpsc::Sender<(String, Result<magpiecraft_core::BrowseView, String>)>>,
     tree_browse_rx: Option<Receiver<(String, Result<magpiecraft_core::BrowseView, String>)>>,
     /// Libraries list for the tree, refreshed with everything else.
     libraries: Vec<magpiecraft_core::Library>,
@@ -694,11 +695,8 @@ impl MagpieApp {
     }
 
     fn open_photo(&mut self, key: &str, autoplay: bool) {
-        let keys = library::photo_slideshow_keys(
-            &self.browse,
-            &self.catalog,
-            &self.settings.browse_sort,
-        );
+        let keys =
+            library::photo_slideshow_keys(&self.browse, &self.catalog, &self.settings.browse_sort);
         self.photo = Some(PhotoView::open_slideshow(
             &self.catalog,
             key,
@@ -868,12 +866,8 @@ impl MagpieApp {
         };
         let scene_norm =
             crate::viz_stream::normalize_builtin_scene(self.settings.visualizer_scene.trim());
-        let builtin = crate::viz_stream::builtin_visualizer_url(
-            port,
-            pos_secs,
-            desktop,
-            scene_norm,
-        );
+        let builtin =
+            crate::viz_stream::builtin_visualizer_url(port, pos_secs, desktop, scene_norm);
 
         let external = magpiecraft_core::config::butterchurn_visualizer_web_base(
             &self.settings.butterchurn_web_url,
@@ -920,8 +914,7 @@ impl MagpieApp {
                             .to_string()
                     }
                 } else if desktop {
-                    "Visualizer: share desktop audio in the browser to match this track"
-                        .to_string()
+                    "Visualizer: share desktop audio in the browser to match this track".to_string()
                 } else {
                     "Visualizer in browser (paused here; browser plays the same file)".to_string()
                 };
@@ -964,8 +957,7 @@ impl MagpieApp {
                             } else {
                                 match self.catalog.open_item(&key) {
                                     Ok(report) => {
-                                        let player =
-                                            report["player"].as_str().unwrap_or("handler");
+                                        let player = report["player"].as_str().unwrap_or("handler");
                                         self.status = format!("opened in {player}");
                                         self.refresh();
                                     }
@@ -1570,10 +1562,9 @@ impl MagpieApp {
 
     fn on_drive_report(&mut self, report: Value) {
         if report.get("ok").and_then(Value::as_bool) != Some(false) {
-            if let Some(volumes) = report
-                .get("volumes")
-                .and_then(|v| serde_json::from_value::<Vec<magpiecraft_health::smart::VolumeInfo>>(v.clone()).ok())
-            {
+            if let Some(volumes) = report.get("volumes").and_then(|v| {
+                serde_json::from_value::<Vec<magpiecraft_health::smart::VolumeInfo>>(v.clone()).ok()
+            }) {
                 let snap_path = self.catalog.paths().drive_snapshot_file();
                 let prev = magpiecraft_health::volume_snapshot::load(&snap_path);
                 self.drive_growth_notes =
@@ -1733,13 +1724,14 @@ impl MagpieApp {
         std::thread::Builder::new()
             .name("magpie-poster-sweep".to_string())
             .spawn(move || {
-                let result = Catalog::open(paths)
-                    .map_err(|e| e.to_string())
-                    .and_then(|mut catalog| {
-                        catalog
-                            .poster_sweep(library.as_deref(), 0)
-                            .map_err(|e| e.to_string())
-                    });
+                let result =
+                    Catalog::open(paths)
+                        .map_err(|e| e.to_string())
+                        .and_then(|mut catalog| {
+                            catalog
+                                .poster_sweep(library.as_deref(), 0)
+                                .map_err(|e| e.to_string())
+                        });
                 let _ = tx.send(result);
             })
             .ok();
@@ -2159,255 +2151,259 @@ impl MagpieApp {
     }
 
     fn paint_menu_entries(&mut self, ui: &mut egui::Ui, actions: &mut Vec<Act>) {
-            ui.menu_button("File", |ui| {
-                if ui.button("Add library...").clicked() {
-                    actions.push(Act::AddLibrary);
-                    ui.close();
-                }
-                if ui.button("Scan all libraries").clicked() {
-                    actions.push(Act::ScanAll);
-                    ui.close();
-                }
-                if ui.button("Scan this library").clicked() {
-                    actions.push(Act::ScanThis);
-                    ui.close();
-                }
-                if ui.button("Full rescan (re-read unchanged files)").clicked() {
-                    actions.push(Act::ScanFull);
-                    ui.close();
-                }
-                ui.separator();
-                if ui.button("Refresh view").clicked() {
-                    actions.push(Act::Refresh);
-                    ui.close();
-                }
-                ui.separator();
-                if ui.button("Quit").clicked() {
-                    actions.push(Act::Quit);
-                    ui.close();
-                }
-            });
-            ui.menu_button("Edit", |ui| {
-                if ui.button("Settings").clicked() {
-                    actions.push(Act::GoSettings);
-                    ui.close();
-                }
-                if ui.button("Save settings now").clicked() {
-                    actions.push(Act::SaveSettings);
-                    ui.close();
-                }
-            });
-            ui.menu_button("View", |ui| {
-                let mut left = self.left_open;
-                if ui.checkbox(&mut left, "Sidebar (Ctrl+B)").changed() {
-                    self.left_open = left;
-                    self.persist_shell();
-                    ui.close();
-                }
-                ui.separator();
-                let menubar = !self.chrome_uses_buttonbar();
-                if ui.selectable_label(menubar, "Menu bar").clicked() && !menubar {
-                    self.settings.chrome_menu = "menubar".to_string();
-                    actions.push(Act::SaveSettings);
-                    ui.close();
-                }
-                if ui.selectable_label(!menubar, "Compact button bar").clicked() && menubar {
-                    self.settings.chrome_menu = "buttonbar".to_string();
-                    actions.push(Act::SaveSettings);
-                    ui.close();
-                }
-                ui.separator();
-                ui.menu_button("Skin", |ui| {
-                    for skin in SkinId::ALL {
-                        let mut checked = self.skin == skin;
-                        if ui.checkbox(&mut checked, skin.label()).changed() && checked {
-                            actions.push(Act::Skin(skin));
-                            ui.close();
-                        }
-                    }
-                });
-                ui.separator();
-                if ui.button("Zoom in (Ctrl +)").clicked() {
-                    actions.push(Act::ZoomIn);
-                    ui.close();
-                }
-                if ui.button("Zoom out (Ctrl -)").clicked() {
-                    actions.push(Act::ZoomOut);
-                    ui.close();
-                }
-                if ui.button("Zoom 100%").clicked() {
-                    actions.push(Act::ZoomReset);
-                    ui.close();
-                }
-                ui.separator();
-                if ui.button("Statistics").clicked() {
-                    actions.push(Act::GoStats);
-                    ui.close();
-                }
-            });
-            ui.menu_button("Reading", |ui| {
-                let (two, half) = self
-                    .reader
-                    .as_ref()
-                    .map(|r| (r.two_pages(), r.half()))
-                    .unwrap_or((false, false));
-                if ui.checkbox(&mut { two }, "Two pages (T)").clicked() {
-                    actions.push(Act::TwoPages(!two));
-                    ui.close();
-                }
-                if ui.checkbox(&mut { half }, "Half page (H)").clicked() {
-                    actions.push(Act::HalfPage(!half));
-                    ui.close();
-                }
-                if ui.button("Right to left (R)").clicked() {
-                    actions.push(Act::Rtl);
-                    ui.close();
-                }
-                ui.separator();
-                if ui.button("Page offset -1").clicked() {
-                    actions.push(Act::Offset(-1));
-                    ui.close();
-                }
-                if ui.button("Page offset +1").clicked() {
-                    actions.push(Act::Offset(1));
-                    ui.close();
-                }
-                if matches!(
-                    self.page,
-                    Page::Reader | Page::Photo | Page::Video | Page::Ebook
-                ) {
-                    ui.separator();
-                    let fs = if self.reader_fullscreen {
-                        t(Str::ExitFullscreen, self.locale())
-                    } else {
-                        t(Str::Fullscreen, self.locale())
-                    };
-                    if ui.button(fs).clicked() {
-                        actions.push(Act::ToggleFullscreen);
+        ui.menu_button("File", |ui| {
+            if ui.button("Add library...").clicked() {
+                actions.push(Act::AddLibrary);
+                ui.close();
+            }
+            if ui.button("Scan all libraries").clicked() {
+                actions.push(Act::ScanAll);
+                ui.close();
+            }
+            if ui.button("Scan this library").clicked() {
+                actions.push(Act::ScanThis);
+                ui.close();
+            }
+            if ui.button("Full rescan (re-read unchanged files)").clicked() {
+                actions.push(Act::ScanFull);
+                ui.close();
+            }
+            ui.separator();
+            if ui.button("Refresh view").clicked() {
+                actions.push(Act::Refresh);
+                ui.close();
+            }
+            ui.separator();
+            if ui.button("Quit").clicked() {
+                actions.push(Act::Quit);
+                ui.close();
+            }
+        });
+        ui.menu_button("Edit", |ui| {
+            if ui.button("Settings").clicked() {
+                actions.push(Act::GoSettings);
+                ui.close();
+            }
+            if ui.button("Save settings now").clicked() {
+                actions.push(Act::SaveSettings);
+                ui.close();
+            }
+        });
+        ui.menu_button("View", |ui| {
+            let mut left = self.left_open;
+            if ui.checkbox(&mut left, "Sidebar (Ctrl+B)").changed() {
+                self.left_open = left;
+                self.persist_shell();
+                ui.close();
+            }
+            ui.separator();
+            let menubar = !self.chrome_uses_buttonbar();
+            if ui.selectable_label(menubar, "Menu bar").clicked() && !menubar {
+                self.settings.chrome_menu = "menubar".to_string();
+                actions.push(Act::SaveSettings);
+                ui.close();
+            }
+            if ui
+                .selectable_label(!menubar, "Compact button bar")
+                .clicked()
+                && menubar
+            {
+                self.settings.chrome_menu = "buttonbar".to_string();
+                actions.push(Act::SaveSettings);
+                ui.close();
+            }
+            ui.separator();
+            ui.menu_button("Skin", |ui| {
+                for skin in SkinId::ALL {
+                    let mut checked = self.skin == skin;
+                    if ui.checkbox(&mut checked, skin.label()).changed() && checked {
+                        actions.push(Act::Skin(skin));
                         ui.close();
                     }
                 }
             });
-            ui.menu_button("Go", |ui| {
-                if ui.button("Dashboard").clicked() {
-                    actions.push(Act::GoDashboard);
-                    ui.close();
-                }
-                if ui.button("Libraries").clicked() {
-                    actions.push(Act::GoLibraries);
-                    ui.close();
-                }
-                if ui.button("Up one folder").clicked() {
-                    actions.push(Act::GoBack);
-                    ui.close();
-                }
+            ui.separator();
+            if ui.button("Zoom in (Ctrl +)").clicked() {
+                actions.push(Act::ZoomIn);
+                ui.close();
+            }
+            if ui.button("Zoom out (Ctrl -)").clicked() {
+                actions.push(Act::ZoomOut);
+                ui.close();
+            }
+            if ui.button("Zoom 100%").clicked() {
+                actions.push(Act::ZoomReset);
+                ui.close();
+            }
+            ui.separator();
+            if ui.button("Statistics").clicked() {
+                actions.push(Act::GoStats);
+                ui.close();
+            }
+        });
+        ui.menu_button("Reading", |ui| {
+            let (two, half) = self
+                .reader
+                .as_ref()
+                .map(|r| (r.two_pages(), r.half()))
+                .unwrap_or((false, false));
+            if ui.checkbox(&mut { two }, "Two pages (T)").clicked() {
+                actions.push(Act::TwoPages(!two));
+                ui.close();
+            }
+            if ui.checkbox(&mut { half }, "Half page (H)").clicked() {
+                actions.push(Act::HalfPage(!half));
+                ui.close();
+            }
+            if ui.button("Right to left (R)").clicked() {
+                actions.push(Act::Rtl);
+                ui.close();
+            }
+            ui.separator();
+            if ui.button("Page offset -1").clicked() {
+                actions.push(Act::Offset(-1));
+                ui.close();
+            }
+            if ui.button("Page offset +1").clicked() {
+                actions.push(Act::Offset(1));
+                ui.close();
+            }
+            if matches!(
+                self.page,
+                Page::Reader | Page::Photo | Page::Video | Page::Ebook
+            ) {
                 ui.separator();
-                if ui.button("Statistics").clicked() {
-                    actions.push(Act::GoStats);
-                    ui.close();
-                }
-                if ui.button("Renames").clicked() {
-                    actions.push(Act::GoOrganise);
-                    ui.close();
-                }
-                if ui.button("Getting started").clicked() {
-                    actions.push(Act::GoOnboarding);
-                    ui.close();
-                }
-            });
-            ui.menu_button("Window", |ui| {
-                if ui.button("Dashboard").clicked() {
-                    actions.push(Act::GoDashboard);
-                    ui.close();
-                }
-                if ui.button("Browse").clicked() {
-                    actions.push(Act::GoLibraries);
-                    ui.close();
-                }
-                if ui.button("Renames").clicked() {
-                    actions.push(Act::GoOrganise);
-                    ui.close();
-                }
-                if ui.button("Settings").clicked() {
-                    actions.push(Act::GoSettings);
-                    ui.close();
-                }
-                if ui.button("Statistics").clicked() {
-                    actions.push(Act::GoStats);
-                    ui.close();
-                }
-                if ui.button("Help").clicked() {
-                    actions.push(Act::GoHelp);
-                    ui.close();
-                }
-                ui.separator();
-                let chat_label = if self.right_open && self.right_tab == RightTab::Chat {
-                    "Close chat"
+                let fs = if self.reader_fullscreen {
+                    t(Str::ExitFullscreen, self.locale())
                 } else {
-                    "Chat (Ctrl+J)"
+                    t(Str::Fullscreen, self.locale())
                 };
-                if ui.button(chat_label).clicked() {
-                    actions.push(Act::ToggleChat);
+                if ui.button(fs).clicked() {
+                    actions.push(Act::ToggleFullscreen);
                     ui.close();
                 }
-                let insp_label = if self.right_open && self.right_tab == RightTab::Metadata {
-                    "Close metadata"
-                } else {
-                    "Metadata (Ctrl+I)"
-                };
-                if ui.button(insp_label).clicked() {
-                    actions.push(Act::ToggleMetadata);
-                    ui.close();
-                }
-            });
-            ui.menu_button("Help", |ui| {
-                if ui.button("Command Palette...").clicked() {
-                    actions.push(Act::Dialog(Dialog::Palette));
-                    ui.close();
-                }
-                if ui.button("Keyboard Shortcuts...").clicked() {
-                    actions.push(Act::Dialog(Dialog::Shortcuts));
-                    ui.close();
-                }
-                ui.separator();
-                if ui.button("Getting Started...").clicked() {
-                    actions.push(Act::HelpTab(HelpTab::GettingStarted));
-                    ui.close();
-                }
-                if ui.button("Usage (GUI, CLI and MCP)...").clicked() {
-                    actions.push(Act::HelpTab(HelpTab::Usage));
-                    ui.close();
-                }
-                if ui.button("Tips and Tricks...").clicked() {
-                    actions.push(Act::HelpTab(HelpTab::Tips));
-                    ui.close();
-                }
-                if ui.button("Common Pitfalls and Safety...").clicked() {
-                    actions.push(Act::HelpTab(HelpTab::Pitfalls));
-                    ui.close();
-                }
-                if ui.button("Planned Extensions...").clicked() {
-                    actions.push(Act::HelpTab(HelpTab::Planned));
-                    ui.close();
-                }
-                if ui.button("Bundled Skills...").clicked() {
-                    actions.push(Act::HelpTab(HelpTab::Skills));
-                    ui.close();
-                }
-                if ui.button("Project Files and Docs...").clicked() {
-                    actions.push(Act::Dialog(Dialog::Docs));
-                    ui.close();
-                }
-                ui.separator();
-                if ui.button("Licenses and Notices...").clicked() {
-                    actions.push(Act::Dialog(Dialog::Licences));
-                    ui.close();
-                }
-                if ui.button("About MagpieCraft").clicked() {
-                    actions.push(Act::Dialog(Dialog::About));
-                    ui.close();
-                }
-            });
+            }
+        });
+        ui.menu_button("Go", |ui| {
+            if ui.button("Dashboard").clicked() {
+                actions.push(Act::GoDashboard);
+                ui.close();
+            }
+            if ui.button("Libraries").clicked() {
+                actions.push(Act::GoLibraries);
+                ui.close();
+            }
+            if ui.button("Up one folder").clicked() {
+                actions.push(Act::GoBack);
+                ui.close();
+            }
+            ui.separator();
+            if ui.button("Statistics").clicked() {
+                actions.push(Act::GoStats);
+                ui.close();
+            }
+            if ui.button("Renames").clicked() {
+                actions.push(Act::GoOrganise);
+                ui.close();
+            }
+            if ui.button("Getting started").clicked() {
+                actions.push(Act::GoOnboarding);
+                ui.close();
+            }
+        });
+        ui.menu_button("Window", |ui| {
+            if ui.button("Dashboard").clicked() {
+                actions.push(Act::GoDashboard);
+                ui.close();
+            }
+            if ui.button("Browse").clicked() {
+                actions.push(Act::GoLibraries);
+                ui.close();
+            }
+            if ui.button("Renames").clicked() {
+                actions.push(Act::GoOrganise);
+                ui.close();
+            }
+            if ui.button("Settings").clicked() {
+                actions.push(Act::GoSettings);
+                ui.close();
+            }
+            if ui.button("Statistics").clicked() {
+                actions.push(Act::GoStats);
+                ui.close();
+            }
+            if ui.button("Help").clicked() {
+                actions.push(Act::GoHelp);
+                ui.close();
+            }
+            ui.separator();
+            let chat_label = if self.right_open && self.right_tab == RightTab::Chat {
+                "Close chat"
+            } else {
+                "Chat (Ctrl+J)"
+            };
+            if ui.button(chat_label).clicked() {
+                actions.push(Act::ToggleChat);
+                ui.close();
+            }
+            let insp_label = if self.right_open && self.right_tab == RightTab::Metadata {
+                "Close metadata"
+            } else {
+                "Metadata (Ctrl+I)"
+            };
+            if ui.button(insp_label).clicked() {
+                actions.push(Act::ToggleMetadata);
+                ui.close();
+            }
+        });
+        ui.menu_button("Help", |ui| {
+            if ui.button("Command Palette...").clicked() {
+                actions.push(Act::Dialog(Dialog::Palette));
+                ui.close();
+            }
+            if ui.button("Keyboard Shortcuts...").clicked() {
+                actions.push(Act::Dialog(Dialog::Shortcuts));
+                ui.close();
+            }
+            ui.separator();
+            if ui.button("Getting Started...").clicked() {
+                actions.push(Act::HelpTab(HelpTab::GettingStarted));
+                ui.close();
+            }
+            if ui.button("Usage (GUI, CLI and MCP)...").clicked() {
+                actions.push(Act::HelpTab(HelpTab::Usage));
+                ui.close();
+            }
+            if ui.button("Tips and Tricks...").clicked() {
+                actions.push(Act::HelpTab(HelpTab::Tips));
+                ui.close();
+            }
+            if ui.button("Common Pitfalls and Safety...").clicked() {
+                actions.push(Act::HelpTab(HelpTab::Pitfalls));
+                ui.close();
+            }
+            if ui.button("Planned Extensions...").clicked() {
+                actions.push(Act::HelpTab(HelpTab::Planned));
+                ui.close();
+            }
+            if ui.button("Bundled Skills...").clicked() {
+                actions.push(Act::HelpTab(HelpTab::Skills));
+                ui.close();
+            }
+            if ui.button("Project Files and Docs...").clicked() {
+                actions.push(Act::Dialog(Dialog::Docs));
+                ui.close();
+            }
+            ui.separator();
+            if ui.button("Licenses and Notices...").clicked() {
+                actions.push(Act::Dialog(Dialog::Licences));
+                ui.close();
+            }
+            if ui.button("About MagpieCraft").clicked() {
+                actions.push(Act::Dialog(Dialog::About));
+                ui.close();
+            }
+        });
     }
 
     /// Now-playing bar above the status bar. Text buttons only, so the glyph
@@ -2676,11 +2672,7 @@ impl MagpieApp {
                 } else {
                     format!("Library hygiene ({missing_n} missing, {unopened_n} unopened)")
                 };
-                ui.label(
-                    egui::RichText::new(heading)
-                        .strong()
-                        .color(palette.accent),
-                );
+                ui.label(egui::RichText::new(heading).strong().color(palette.accent));
                 if library_filter.is_some() {
                     if ui.small_button("Show all libraries").clicked() {
                         actions.push(Act::ClearProblemsFilter);
@@ -2707,10 +2699,8 @@ impl MagpieApp {
                     .auto_shrink([false, false])
                     .show(ui, |ui| {
                         for p in rows.iter().take(80) {
-                            let label = format!(
-                                "[{}] {} - {} ({})",
-                                p.issue, p.title, p.library, p.detail
-                            );
+                            let label =
+                                format!("[{}] {} - {} ({})", p.issue, p.title, p.library, p.detail);
                             if ui
                                 .selectable_label(false, egui::RichText::new(label).small())
                                 .clicked()
@@ -2760,10 +2750,7 @@ impl MagpieApp {
                     .size(19.0)
                     .strong(),
             );
-            ui.label(
-                egui::RichText::new(t(Str::OrganisePageLead, loc))
-                    .color(theme::dim_text(ui)),
-            );
+            ui.label(egui::RichText::new(t(Str::OrganisePageLead, loc)).color(theme::dim_text(ui)));
             ui.add_space(4.0);
             ui.label(
                 "Apply renames only after reading the diff. Deletes go to quarantine; applied plans are journalled and undoable.",
@@ -2987,7 +2974,11 @@ impl MagpieApp {
                 self.save_settings();
             }
             ui.add_space(6.0);
-            ui.label(egui::RichText::new("Last.fm scrobbling").size(16.0).strong());
+            ui.label(
+                egui::RichText::new("Last.fm scrobbling")
+                    .size(16.0)
+                    .strong(),
+            );
             ui.label(
                 egui::RichText::new(
                     "Set LASTFM_API_KEY and LASTFM_API_SECRET in the environment, then paste your username and session key from https://www.last.fm/api/auth . Uses harvested Plex/Jellyfin artist and title when available.",
@@ -3636,58 +3627,56 @@ impl MagpieApp {
         ui.style_mut().wrap_mode = Some(egui::TextWrapMode::Wrap);
         let decor = self.decor();
         theme::card(ui, palette, None, &decor, |ui| {
-                ui.horizontal(|ui| {
-                    ui.label(egui::RichText::new("Metadata").size(17.0).strong());
-                    ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                        if self.selection.is_some()
-                            && ui.small_button("Open").clicked()
-                        {
-                            actions.push(Act::OpenSelection);
-                        }
-                    });
+            ui.horizontal(|ui| {
+                ui.label(egui::RichText::new("Metadata").size(17.0).strong());
+                ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                    if self.selection.is_some() && ui.small_button("Open").clicked() {
+                        actions.push(Act::OpenSelection);
+                    }
                 });
-                if self.selection.is_none() {
-                    ui.label(
-                        egui::RichText::new(
-                            "Single-click any card or tree node to inspect it here. \
+            });
+            if self.selection.is_none() {
+                ui.label(
+                    egui::RichText::new(
+                        "Single-click any card or tree node to inspect it here. \
                              Double-click or Enter opens it.",
-                        )
-                        .color(theme::dim_text(ui)),
-                    );
-                    return;
-                }
-                self.refresh_metadata();
-                egui::ScrollArea::vertical()
-                    .auto_shrink([false, false])
-                    .show(ui, |ui| {
-                        ui.label(egui::RichText::new(self.inspect_kind.clone()).strong());
-                        ui.label(egui::RichText::new(self.inspect_title.clone()).size(16.0));
-                        if !self.inspect_description.is_empty() {
-                            ui.add_space(4.0);
-                            ui.label(egui::RichText::new("Description").strong());
-                            ui.label(&self.inspect_description);
-                        } else if !self.inspect_sub.is_empty() {
-                            ui.label(
-                                egui::RichText::new(self.inspect_sub.clone())
-                                    .color(theme::dim_text(ui)),
-                            );
-                        }
-                        ui.add_space(6.0);
-                        egui::Grid::new("metadata_grid")
-                            .num_columns(2)
-                            .spacing([8.0, 4.0])
-                            .show(ui, |ui| {
-                                for (k, v) in self.inspect_rows.clone() {
-                                    ui.label(egui::RichText::new(k).color(theme::dim_text(ui)));
-                                    ui.label(v);
-                                    ui.end_row();
-                                }
-                            });
-                        ui.add_space(8.0);
-                        if ui.button("Open").clicked() {
-                            actions.push(Act::OpenSelection);
-                        }
-                    });
+                    )
+                    .color(theme::dim_text(ui)),
+                );
+                return;
+            }
+            self.refresh_metadata();
+            egui::ScrollArea::vertical()
+                .auto_shrink([false, false])
+                .show(ui, |ui| {
+                    ui.label(egui::RichText::new(self.inspect_kind.clone()).strong());
+                    ui.label(egui::RichText::new(self.inspect_title.clone()).size(16.0));
+                    if !self.inspect_description.is_empty() {
+                        ui.add_space(4.0);
+                        ui.label(egui::RichText::new("Description").strong());
+                        ui.label(&self.inspect_description);
+                    } else if !self.inspect_sub.is_empty() {
+                        ui.label(
+                            egui::RichText::new(self.inspect_sub.clone())
+                                .color(theme::dim_text(ui)),
+                        );
+                    }
+                    ui.add_space(6.0);
+                    egui::Grid::new("metadata_grid")
+                        .num_columns(2)
+                        .spacing([8.0, 4.0])
+                        .show(ui, |ui| {
+                            for (k, v) in self.inspect_rows.clone() {
+                                ui.label(egui::RichText::new(k).color(theme::dim_text(ui)));
+                                ui.label(v);
+                                ui.end_row();
+                            }
+                        });
+                    ui.add_space(8.0);
+                    if ui.button("Open").clicked() {
+                        actions.push(Act::OpenSelection);
+                    }
+                });
         });
     }
 
@@ -4132,10 +4121,7 @@ impl MagpieApp {
         let gb = 1024.0 * 1024.0 * 1024.0;
         for drive in &drives {
             let name = drive.get("name").and_then(Value::as_str).unwrap_or("?");
-            let health = drive
-                .get("health")
-                .and_then(Value::as_str)
-                .unwrap_or("?");
+            let health = drive.get("health").and_then(Value::as_str).unwrap_or("?");
             let id = drive.get("id").and_then(|v| {
                 v.as_str()
                     .map(str::to_string)
@@ -4369,10 +4355,7 @@ impl MagpieApp {
             DashMediaPillar {
                 title: t(Str::DashPillarText, loc),
                 subtitle: t(Str::DashPillarTextSub, loc),
-                count: Self::stats_kind_count(
-                    &stats,
-                    &["ebook", "comics", "manga", "magazines"],
-                ),
+                count: Self::stats_kind_count(&stats, &["ebook", "comics", "manga", "magazines"]),
                 detail: "reader or external",
                 accent: palette.kind_comics,
             },
@@ -4529,7 +4512,11 @@ impl MagpieApp {
         ui.add_space(10.0);
 
         theme::card(ui, palette, None, &decor, |ui| {
-            ui.label(egui::RichText::new(t(Str::DashAgentTitle, loc)).size(16.0).strong());
+            ui.label(
+                egui::RichText::new(t(Str::DashAgentTitle, loc))
+                    .size(16.0)
+                    .strong(),
+            );
             ui.label(
                 egui::RichText::new(t(Str::DashAgentSub, loc))
                     .size(12.0)
@@ -4576,15 +4563,7 @@ impl MagpieApp {
         let problems = &self.library_problems;
         let problem_total = problems.missing_total + problems.unopened_total;
         if problem_total > 0 {
-            self.paint_library_hygiene_card(
-                ui,
-                palette,
-                &decor,
-                actions,
-                None,
-                false,
-                loc,
-            );
+            self.paint_library_hygiene_card(ui, palette, &decor, actions, None, false, loc);
             ui.add_space(8.0);
         }
 
@@ -4758,8 +4737,9 @@ impl MagpieApp {
                                                         ui.close();
                                                     }
                                                     if ui.button("Scan this library").clicked() {
-                                                        actions
-                                                            .push(Act::ScanLibrary(lib_name.clone()));
+                                                        actions.push(Act::ScanLibrary(
+                                                            lib_name.clone(),
+                                                        ));
                                                         ui.close();
                                                     }
                                                     if let Some(root) = &root {
@@ -4783,8 +4763,7 @@ impl MagpieApp {
                                                         ui.close();
                                                     }
                                                     if ui.button("Export TSV manifest").clicked() {
-                                                        actions
-                                                            .push(Act::ExportLibraryTsv(lib_id));
+                                                        actions.push(Act::ExportLibraryTsv(lib_id));
                                                         ui.close();
                                                     }
                                                     ui.menu_button("Harvest metadata", |ui| {
@@ -4873,9 +4852,7 @@ impl MagpieApp {
                                         .color(palette.accent),
                                     );
                                 } else if lib.mature {
-                                    ui.label(
-                                        egui::RichText::new("mature").color(palette.accent),
-                                    );
+                                    ui.label(egui::RichText::new("mature").color(palette.accent));
                                 }
                             });
                             if response.clicked() {
@@ -4905,8 +4882,7 @@ impl MagpieApp {
                             };
                             theme::card(ui, &palette, Some(accent), &decor, |ui| {
                                 ui.label(
-                                    egui::RichText::new(format!("Drive {}", drive.volume))
-                                        .strong(),
+                                    egui::RichText::new(format!("Drive {}", drive.volume)).strong(),
                                 );
                                 ui.label(
                                     egui::RichText::new(if drive.online {
@@ -4936,9 +4912,9 @@ impl MagpieApp {
                                     .and_then(Value::as_array)
                                 {
                                     for vol in volumes.iter().filter(|v| {
-                                        v.get("letter").and_then(Value::as_str).is_some_and(
-                                            |l| l.eq_ignore_ascii_case(&drive.volume),
-                                        )
+                                        v.get("letter")
+                                            .and_then(Value::as_str)
+                                            .is_some_and(|l| l.eq_ignore_ascii_case(&drive.volume))
                                     }) {
                                         let (size, free) = Self::json_vol_size_free(vol);
                                         if let (Some(size), Some(free)) = (size, free) {
@@ -5441,7 +5417,10 @@ impl MagpieApp {
             self.tree_browse_tx = Some(tx.clone());
             self.tree_browse_rx = Some(rx);
         }
-        self.tree_browse_tx.as_ref().expect("tree browse channel").clone()
+        self.tree_browse_tx
+            .as_ref()
+            .expect("tree browse channel")
+            .clone()
     }
 
     fn drain_tree_browse_queue(&mut self) {
@@ -5581,10 +5560,7 @@ impl MagpieApp {
         if let Some(rx) = self.poster_sweep_rx.as_ref() {
             match rx.try_recv() {
                 Ok(Ok(value)) => {
-                    let imported = value
-                        .get("imported")
-                        .and_then(Value::as_u64)
-                        .unwrap_or(0);
+                    let imported = value.get("imported").and_then(Value::as_u64).unwrap_or(0);
                     let failed = value.get("failed").and_then(Value::as_u64).unwrap_or(0);
                     done = Some(format!(
                         "poster sweep: {imported} imported, {failed} failed (see poster.stats)"
@@ -5837,380 +5813,351 @@ impl eframe::App for MagpieApp {
             } else {
                 0.0
             };
-            let max_left_w = (content.width() - MIN_BROWSE_W - rail_reserve - LEFT_SPLITTER_W)
-                .max(0.0);
-                let mut rest = content;
-                let mut audio_strip: Option<egui::Rect> = None;
-                if show_left && max_left_w >= MIN_LEFT_W {
-                    let left_w = self
-                        .left_width
+            let max_left_w =
+                (content.width() - MIN_BROWSE_W - rail_reserve - LEFT_SPLITTER_W).max(0.0);
+            let mut rest = content;
+            let mut audio_strip: Option<egui::Rect> = None;
+            if show_left && max_left_w >= MIN_LEFT_W {
+                let left_w = self
+                    .left_width
+                    .clamp(MIN_LEFT_W, MAX_LEFT_W)
+                    .min(max_left_w);
+                let left_rect = egui::Rect::from_min_max(
+                    content.min,
+                    egui::pos2(content.left() + left_w, content.bottom()),
+                );
+                let sel_key = self.selection.as_ref().map(|s| s.key.as_str());
+                let tree_out = ui.scope_builder(egui::UiBuilder::new().max_rect(left_rect), |ui| {
+                    ui.set_min_width(left_rect.width());
+                    ui.set_max_width(left_rect.width());
+                    ui.set_min_height(left_rect.height());
+                    theme::tree_surface_frame(&palette)
+                        .show(ui, |ui| {
+                            ui.set_min_height(left_rect.height() - 12.0);
+                            crate::tree::show_tree(
+                                ui,
+                                &palette,
+                                &self.catalog,
+                                &self.libraries,
+                                &mut self.tree_ui,
+                                &self.browse_key,
+                                sel_key,
+                            )
+                        })
+                        .inner
+                });
+                self.drain_tree_browse_queue();
+                match tree_out.inner {
+                    crate::tree::TreeOut::None => {}
+                    crate::tree::TreeOut::Open { key, select } => {
+                        self.open_browse_at(key, select);
+                    }
+                    crate::tree::TreeOut::Select(select) => {
+                        self.selection = Some(select);
+                        self.right_open = true;
+                        self.right_tab = RightTab::Metadata;
+                    }
+                }
+                let split_x = left_rect.right();
+                let splitter_rect = egui::Rect::from_min_max(
+                    egui::pos2(split_x, content.top()),
+                    egui::pos2(split_x + LEFT_SPLITTER_W, content.bottom()),
+                );
+                let split_id = ui.scope_id().with("left_tree_splitter");
+                let split_resp = ui.interact(splitter_rect, split_id, egui::Sense::drag());
+                if split_resp.dragged() {
+                    self.left_width = (self.left_width + split_resp.drag_delta().x)
                         .clamp(MIN_LEFT_W, MAX_LEFT_W)
                         .min(max_left_w);
-                    let left_rect = egui::Rect::from_min_max(
-                        content.min,
-                        egui::pos2(content.left() + left_w, content.bottom()),
-                    );
-                    let sel_key = self.selection.as_ref().map(|s| s.key.as_str());
-                    let tree_out = ui.scope_builder(
-                        egui::UiBuilder::new().max_rect(left_rect),
-                        |ui| {
-                            ui.set_min_width(left_rect.width());
-                            ui.set_max_width(left_rect.width());
-                            ui.set_min_height(left_rect.height());
-                            theme::tree_surface_frame(&palette)
-                                .show(ui, |ui| {
-                                    ui.set_min_height(left_rect.height() - 12.0);
-                                    crate::tree::show_tree(
-                                        ui,
-                                        &palette,
-                                        &self.catalog,
-                                        &self.libraries,
-                                        &mut self.tree_ui,
-                                        &self.browse_key,
-                                        sel_key,
-                                    )
-                                })
-                                .inner
+                }
+                if split_resp.drag_stopped() {
+                    self.persist_shell();
+                }
+                if split_resp.hovered() || split_resp.dragged() {
+                    ui.ctx().set_cursor_icon(egui::CursorIcon::ResizeHorizontal);
+                }
+                ui.painter().line_segment(
+                    [
+                        egui::pos2(split_x + LEFT_SPLITTER_W * 0.5, content.top()),
+                        egui::pos2(split_x + LEFT_SPLITTER_W * 0.5, content.bottom()),
+                    ],
+                    egui::Stroke::new(
+                        if split_resp.hovered() || split_resp.dragged() {
+                            2.0
+                        } else {
+                            1.0
                         },
-                    );
-                    self.drain_tree_browse_queue();
-                    match tree_out.inner {
-                        crate::tree::TreeOut::None => {}
-                        crate::tree::TreeOut::Open { key, select } => {
-                            self.open_browse_at(key, select);
-                        }
-                        crate::tree::TreeOut::Select(select) => {
-                            self.selection = Some(select);
-                            self.right_open = true;
-                            self.right_tab = RightTab::Metadata;
-                        }
-                    }
-                    let split_x = left_rect.right();
-                    let splitter_rect = egui::Rect::from_min_max(
-                        egui::pos2(split_x, content.top()),
-                        egui::pos2(split_x + LEFT_SPLITTER_W, content.bottom()),
-                    );
-                    let split_id = ui.scope_id().with("left_tree_splitter");
-                    let split_resp =
-                        ui.interact(splitter_rect, split_id, egui::Sense::drag());
-                    if split_resp.dragged() {
-                        self.left_width = (self.left_width + split_resp.drag_delta().x)
-                            .clamp(MIN_LEFT_W, MAX_LEFT_W)
-                            .min(max_left_w);
-                    }
-                    if split_resp.drag_stopped() {
-                        self.persist_shell();
-                    }
-                    if split_resp.hovered() || split_resp.dragged() {
-                        ui.ctx()
-                            .set_cursor_icon(egui::CursorIcon::ResizeHorizontal);
-                    }
-                    ui.painter().line_segment(
-                        [
-                            egui::pos2(split_x + LEFT_SPLITTER_W * 0.5, content.top()),
-                            egui::pos2(split_x + LEFT_SPLITTER_W * 0.5, content.bottom()),
-                        ],
-                        egui::Stroke::new(
-                            if split_resp.hovered() || split_resp.dragged() {
-                                2.0
-                            } else {
-                                1.0
-                            },
-                            theme::shell_divider_color(&palette),
-                        ),
-                    );
-                    rest = egui::Rect::from_min_max(
-                        egui::pos2(split_x + LEFT_SPLITTER_W, content.top()),
-                        content.right_bottom(),
-                    );
-                }
-                let rail_w = if show_right_rail {
-                    let max_rail =
-                        (rest.width() - MIN_BROWSE_W - RIGHT_SPLITTER_W).max(0.0);
-                    if max_rail < 220.0 {
-                        0.0
-                    } else {
-                        self.right_width
-                            .clamp(220.0, 520.0)
-                            .min(max_rail)
-                    }
-                } else {
+                        theme::shell_divider_color(&palette),
+                    ),
+                );
+                rest = egui::Rect::from_min_max(
+                    egui::pos2(split_x + LEFT_SPLITTER_W, content.top()),
+                    content.right_bottom(),
+                );
+            }
+            let rail_w = if show_right_rail {
+                let max_rail = (rest.width() - MIN_BROWSE_W - RIGHT_SPLITTER_W).max(0.0);
+                if max_rail < 220.0 {
                     0.0
-                };
-                let page_rect = if rail_w > 0.0 {
-                    egui::Rect::from_min_max(
-                        rest.min,
-                        egui::pos2(rest.right() - rail_w - RIGHT_SPLITTER_W, rest.bottom()),
-                    )
                 } else {
-                    rest
-                };
-                if audio_height > 0.0 {
-                    audio_strip = Some(egui::Rect::from_min_max(
-                        egui::pos2(page_rect.left(), content.bottom()),
-                        egui::pos2(page_rect.right(), content.bottom() + audio_height),
-                    ));
+                    self.right_width.clamp(220.0, 520.0).min(max_rail)
                 }
-                ui.scope_builder(egui::UiBuilder::new().max_rect(page_rect), |ui| {
-                    ui.set_min_width(page_rect.width());
-                    if !matches!(self.page, Page::Dashboard) {
-                        ui.set_min_height(page_rect.height());
+            } else {
+                0.0
+            };
+            let page_rect = if rail_w > 0.0 {
+                egui::Rect::from_min_max(
+                    rest.min,
+                    egui::pos2(rest.right() - rail_w - RIGHT_SPLITTER_W, rest.bottom()),
+                )
+            } else {
+                rest
+            };
+            if audio_height > 0.0 {
+                audio_strip = Some(egui::Rect::from_min_max(
+                    egui::pos2(page_rect.left(), content.bottom()),
+                    egui::pos2(page_rect.right(), content.bottom() + audio_height),
+                ));
+            }
+            ui.scope_builder(egui::UiBuilder::new().max_rect(page_rect), |ui| {
+                ui.set_min_width(page_rect.width());
+                if !matches!(self.page, Page::Dashboard) {
+                    ui.set_min_height(page_rect.height());
+                }
+                match self.page {
+                    Page::Dashboard => {
+                        egui::ScrollArea::vertical()
+                            .id_salt(theme::MAIN_PAGE_SCROLL_DASHBOARD)
+                            .auto_shrink([false, true])
+                            .show(ui, |ui| self.dashboard_page(ui, &palette, &mut actions));
                     }
-                    match self.page {
-                        Page::Dashboard => {
-                            egui::ScrollArea::vertical()
-                                .id_salt(theme::MAIN_PAGE_SCROLL_DASHBOARD)
-                                .auto_shrink([false, true])
-                                .show(ui, |ui| self.dashboard_page(ui, &palette, &mut actions));
-                        }
-                        Page::Browse => {
-                            let selected = self.selection.as_ref().map(|s| s.key.as_str());
-                            let browse_decor = self.decor();
-                            let mut save_browse_settings = false;
-                            let nav = egui::ScrollArea::vertical()
-                                .auto_shrink([false, false])
-                                .show(ui, |ui| {
-                                    if let Some(msg) = self.browse_toast.clone() {
-                                        ui.label(
-                                            egui::RichText::new(msg)
-                                                .size(12.0)
-                                                .color(palette.accent),
-                                        );
-                                        ui.add_space(4.0);
-                                    }
-                                    library::show(
-                                        ui,
-                                        &mut self.browse,
-                                        &mut self.covers,
-                                        &mut self.posters,
-                                        &mut self.catalog,
-                                        &palette,
-                                        &browse_decor,
-                                        selected,
-                                        &mut self.settings,
-                                        &mut self.browse_toast,
-                                        &mut save_browse_settings,
-                                    )
-                                })
-                                .inner;
-                            if save_browse_settings {
-                                self.save_settings();
-                            }
-                            self.follow_nav(nav);
-                        }
-                        Page::Reader => {
-                            let mut back = false;
-                            let viewport = ui.max_rect();
-                            if let Some(reader) = self.reader.as_mut() {
-                                match reader.show(
-                                    ui,
-                                    &mut self.catalog,
-                                    viewport,
-                                    &palette,
-                                    self.reader_fullscreen,
-                                ) {
-                                    Action::Back => back = true,
-                                    Action::ToggleFullscreen => {
-                                        actions.push(Act::ToggleFullscreen);
-                                    }
-                                    Action::None => {}
-                                }
-                            } else {
-                                ui.label("No item is open.");
-                            }
-                            if back {
-                                if self.reader_fullscreen {
-                                    self.reader_fullscreen = false;
-                                    ctx.send_viewport_cmd(egui::ViewportCommand::Fullscreen(false));
-                                }
-                                self.page = Page::Browse;
-                                self.reader = None;
-                                self.refresh();
-                            }
-                        }
-                        Page::Photo => {
-                            let mut back = false;
-                            let viewport = ui.max_rect();
-                            if let Some(photo) = self.photo.as_mut() {
-                                match photo.show(
-                                    ui,
-                                    viewport,
-                                    &palette,
-                                    &self.catalog,
-                                    self.reader_fullscreen,
-                                ) {
-                                    Action::Back => back = true,
-                                    Action::ToggleFullscreen => {
-                                        actions.push(Act::ToggleFullscreen);
-                                    }
-                                    Action::None => {}
-                                }
-                            } else {
-                                ui.label("No photo is open.");
-                                back = true;
-                            }
-                            if back {
-                                if self.reader_fullscreen {
-                                    self.reader_fullscreen = false;
-                                    ctx.send_viewport_cmd(egui::ViewportCommand::Fullscreen(
-                                        false,
-                                    ));
-                                }
-                                self.page = Page::Browse;
-                                self.photo = None;
-                            }
-                        }
-                        Page::Video => {
-                            let mut back = false;
-                            let viewport = ui.max_rect();
-                            if let Some(video) = self.video.as_mut() {
-                                match video.show(
-                                    ui,
-                                    viewport,
-                                    &palette,
-                                    self.reader_fullscreen,
-                                ) {
-                                    Action::Back => back = true,
-                                    Action::ToggleFullscreen => {
-                                        actions.push(Act::ToggleFullscreen);
-                                    }
-                                    Action::None => {}
-                                }
-                            } else {
-                                ui.label("No video is open.");
-                                back = true;
-                            }
-                            if back {
-                                self.persist_video_position();
-                                if self.reader_fullscreen {
-                                    self.reader_fullscreen = false;
-                                    ctx.send_viewport_cmd(egui::ViewportCommand::Fullscreen(
-                                        false,
-                                    ));
-                                }
-                                self.page = Page::Browse;
-                                self.video = None;
-                            }
-                        }
-                        Page::Ebook => {
-                            let mut back = false;
-                            let viewport = ui.max_rect();
-                            if let Some(book) = self.ebook.as_mut() {
-                                match book.show(
-                                    ui,
-                                    viewport,
-                                    &palette,
-                                    self.reader_fullscreen,
-                                ) {
-                                    Action::Back => back = true,
-                                    Action::ToggleFullscreen => {
-                                        actions.push(Act::ToggleFullscreen);
-                                    }
-                                    Action::None => {}
-                                }
-                            } else {
-                                ui.label("No book is open.");
-                                back = true;
-                            }
-                            if back {
-                                if let Some(book) = self.ebook.as_mut() {
-                                    book.persist_progress(&mut self.catalog);
-                                }
-                                if self.reader_fullscreen {
-                                    self.reader_fullscreen = false;
-                                    ctx.send_viewport_cmd(egui::ViewportCommand::Fullscreen(
-                                        false,
-                                    ));
-                                }
-                                self.page = Page::Browse;
-                                self.ebook = None;
-                            }
-                        }
-                        Page::Stats => {
-                            egui::ScrollArea::vertical()
-                                .auto_shrink([false, false])
-                                .show(ui, |ui| self.stats_page(ui, &mut actions));
-                        }
-                        Page::Organise => {
-                            egui::ScrollArea::vertical()
-                                .auto_shrink([false, false])
-                                .show(ui, |ui| self.organise_page(ui, &mut actions));
-                        }
-                        Page::Settings => {
-                            egui::ScrollArea::vertical()
-                                .auto_shrink([false, false])
-                                .show(ui, |ui| self.settings_page(&ctx, ui, &mut actions));
-                        }
-                        Page::Help => {
-                            egui::ScrollArea::vertical()
-                                .auto_shrink([false, false])
-                                .show(ui, |ui| self.help_page(ui));
-                        }
-                        Page::Onboarding => {
-                            egui::ScrollArea::vertical()
-                                .auto_shrink([false, false])
-                                .show(ui, |ui| {
-                                    let stats = self.stats.clone().unwrap_or_default();
-                                    let decor = self.decor();
-                                    crate::onboard::show(
-                                        ui,
-                                        &mut self.onboard,
-                                        &palette,
-                                        &decor,
-                                        &mut actions,
-                                        stats.libraries,
-                                        stats.items,
+                    Page::Browse => {
+                        let selected = self.selection.as_ref().map(|s| s.key.as_str());
+                        let browse_decor = self.decor();
+                        let mut save_browse_settings = false;
+                        let nav = egui::ScrollArea::vertical()
+                            .auto_shrink([false, false])
+                            .show(ui, |ui| {
+                                if let Some(msg) = self.browse_toast.clone() {
+                                    ui.label(
+                                        egui::RichText::new(msg).size(12.0).color(palette.accent),
                                     );
-                                });
+                                    ui.add_space(4.0);
+                                }
+                                library::show(
+                                    ui,
+                                    &mut self.browse,
+                                    &mut self.covers,
+                                    &mut self.posters,
+                                    &mut self.catalog,
+                                    &palette,
+                                    &browse_decor,
+                                    selected,
+                                    &mut self.settings,
+                                    &mut self.browse_toast,
+                                    &mut save_browse_settings,
+                                )
+                            })
+                            .inner;
+                        if save_browse_settings {
+                            self.save_settings();
+                        }
+                        self.follow_nav(nav);
+                    }
+                    Page::Reader => {
+                        let mut back = false;
+                        let viewport = ui.max_rect();
+                        if let Some(reader) = self.reader.as_mut() {
+                            match reader.show(
+                                ui,
+                                &mut self.catalog,
+                                viewport,
+                                &palette,
+                                self.reader_fullscreen,
+                            ) {
+                                Action::Back => back = true,
+                                Action::ToggleFullscreen => {
+                                    actions.push(Act::ToggleFullscreen);
+                                }
+                                Action::None => {}
+                            }
+                        } else {
+                            ui.label("No item is open.");
+                        }
+                        if back {
+                            if self.reader_fullscreen {
+                                self.reader_fullscreen = false;
+                                ctx.send_viewport_cmd(egui::ViewportCommand::Fullscreen(false));
+                            }
+                            self.page = Page::Browse;
+                            self.reader = None;
+                            self.refresh();
                         }
                     }
-                });
-                if show_right_rail && rail_w > 0.0 {
-                    let split_x = rest.right() - rail_w - RIGHT_SPLITTER_W;
-                    let splitter_rect = egui::Rect::from_min_max(
-                        egui::pos2(split_x, rest.top()),
-                        egui::pos2(split_x + RIGHT_SPLITTER_W, rest.bottom()),
-                    );
-                    let split_id = ui.scope_id().with("right_rail_splitter");
-                    let split_resp =
-                        ui.interact(splitter_rect, split_id, egui::Sense::drag());
-                    if split_resp.dragged() {
-                        let max_rail =
-                            (rest.width() - MIN_BROWSE_W - RIGHT_SPLITTER_W).max(0.0);
-                        self.right_width = (self.right_width - split_resp.drag_delta().x)
-                            .clamp(220.0, 520.0)
-                            .min(max_rail.max(220.0));
+                    Page::Photo => {
+                        let mut back = false;
+                        let viewport = ui.max_rect();
+                        if let Some(photo) = self.photo.as_mut() {
+                            match photo.show(
+                                ui,
+                                viewport,
+                                &palette,
+                                &self.catalog,
+                                self.reader_fullscreen,
+                            ) {
+                                Action::Back => back = true,
+                                Action::ToggleFullscreen => {
+                                    actions.push(Act::ToggleFullscreen);
+                                }
+                                Action::None => {}
+                            }
+                        } else {
+                            ui.label("No photo is open.");
+                            back = true;
+                        }
+                        if back {
+                            if self.reader_fullscreen {
+                                self.reader_fullscreen = false;
+                                ctx.send_viewport_cmd(egui::ViewportCommand::Fullscreen(false));
+                            }
+                            self.page = Page::Browse;
+                            self.photo = None;
+                        }
                     }
-                    if split_resp.drag_stopped() {
-                        self.persist_shell();
+                    Page::Video => {
+                        let mut back = false;
+                        let viewport = ui.max_rect();
+                        if let Some(video) = self.video.as_mut() {
+                            match video.show(ui, viewport, &palette, self.reader_fullscreen) {
+                                Action::Back => back = true,
+                                Action::ToggleFullscreen => {
+                                    actions.push(Act::ToggleFullscreen);
+                                }
+                                Action::None => {}
+                            }
+                        } else {
+                            ui.label("No video is open.");
+                            back = true;
+                        }
+                        if back {
+                            self.persist_video_position();
+                            if self.reader_fullscreen {
+                                self.reader_fullscreen = false;
+                                ctx.send_viewport_cmd(egui::ViewportCommand::Fullscreen(false));
+                            }
+                            self.page = Page::Browse;
+                            self.video = None;
+                        }
                     }
-                    if split_resp.hovered() || split_resp.dragged() {
-                        ui.ctx()
-                            .set_cursor_icon(egui::CursorIcon::ResizeHorizontal);
+                    Page::Ebook => {
+                        let mut back = false;
+                        let viewport = ui.max_rect();
+                        if let Some(book) = self.ebook.as_mut() {
+                            match book.show(ui, viewport, &palette, self.reader_fullscreen) {
+                                Action::Back => back = true,
+                                Action::ToggleFullscreen => {
+                                    actions.push(Act::ToggleFullscreen);
+                                }
+                                Action::None => {}
+                            }
+                        } else {
+                            ui.label("No book is open.");
+                            back = true;
+                        }
+                        if back {
+                            if let Some(book) = self.ebook.as_mut() {
+                                book.persist_progress(&mut self.catalog);
+                            }
+                            if self.reader_fullscreen {
+                                self.reader_fullscreen = false;
+                                ctx.send_viewport_cmd(egui::ViewportCommand::Fullscreen(false));
+                            }
+                            self.page = Page::Browse;
+                            self.ebook = None;
+                        }
                     }
-                    ui.painter().line_segment(
-                        [
-                            egui::pos2(split_x + RIGHT_SPLITTER_W * 0.5, rest.top()),
-                            egui::pos2(split_x + RIGHT_SPLITTER_W * 0.5, rest.bottom()),
-                        ],
-                        egui::Stroke::new(
-                            if split_resp.hovered() || split_resp.dragged() {
-                                2.0
-                            } else {
-                                1.0
-                            },
-                            theme::shell_divider_color(&palette),
-                        ),
-                    );
-                    let rail_rect = egui::Rect::from_min_max(
-                        egui::pos2(split_x + RIGHT_SPLITTER_W + 2.0, rest.top()),
-                        egui::pos2(rest.right(), rest.bottom()),
-                    );
-                    ui.scope_builder(egui::UiBuilder::new().max_rect(rail_rect), |ui| {
-                        let palette = self.palette();
-                        ui.set_min_height(rail_rect.height());
-                        let mut tab_changed = false;
-                        theme::tree_surface_frame(&palette).show(ui, |ui| {
+                    Page::Stats => {
+                        egui::ScrollArea::vertical()
+                            .auto_shrink([false, false])
+                            .show(ui, |ui| self.stats_page(ui, &mut actions));
+                    }
+                    Page::Organise => {
+                        egui::ScrollArea::vertical()
+                            .auto_shrink([false, false])
+                            .show(ui, |ui| self.organise_page(ui, &mut actions));
+                    }
+                    Page::Settings => {
+                        egui::ScrollArea::vertical()
+                            .auto_shrink([false, false])
+                            .show(ui, |ui| self.settings_page(&ctx, ui, &mut actions));
+                    }
+                    Page::Help => {
+                        egui::ScrollArea::vertical()
+                            .auto_shrink([false, false])
+                            .show(ui, |ui| self.help_page(ui));
+                    }
+                    Page::Onboarding => {
+                        egui::ScrollArea::vertical()
+                            .auto_shrink([false, false])
+                            .show(ui, |ui| {
+                                let stats = self.stats.clone().unwrap_or_default();
+                                let decor = self.decor();
+                                crate::onboard::show(
+                                    ui,
+                                    &mut self.onboard,
+                                    &palette,
+                                    &decor,
+                                    &mut actions,
+                                    stats.libraries,
+                                    stats.items,
+                                );
+                            });
+                    }
+                }
+            });
+            if show_right_rail && rail_w > 0.0 {
+                let split_x = rest.right() - rail_w - RIGHT_SPLITTER_W;
+                let splitter_rect = egui::Rect::from_min_max(
+                    egui::pos2(split_x, rest.top()),
+                    egui::pos2(split_x + RIGHT_SPLITTER_W, rest.bottom()),
+                );
+                let split_id = ui.scope_id().with("right_rail_splitter");
+                let split_resp = ui.interact(splitter_rect, split_id, egui::Sense::drag());
+                if split_resp.dragged() {
+                    let max_rail = (rest.width() - MIN_BROWSE_W - RIGHT_SPLITTER_W).max(0.0);
+                    self.right_width = (self.right_width - split_resp.drag_delta().x)
+                        .clamp(220.0, 520.0)
+                        .min(max_rail.max(220.0));
+                }
+                if split_resp.drag_stopped() {
+                    self.persist_shell();
+                }
+                if split_resp.hovered() || split_resp.dragged() {
+                    ui.ctx().set_cursor_icon(egui::CursorIcon::ResizeHorizontal);
+                }
+                ui.painter().line_segment(
+                    [
+                        egui::pos2(split_x + RIGHT_SPLITTER_W * 0.5, rest.top()),
+                        egui::pos2(split_x + RIGHT_SPLITTER_W * 0.5, rest.bottom()),
+                    ],
+                    egui::Stroke::new(
+                        if split_resp.hovered() || split_resp.dragged() {
+                            2.0
+                        } else {
+                            1.0
+                        },
+                        theme::shell_divider_color(&palette),
+                    ),
+                );
+                let rail_rect = egui::Rect::from_min_max(
+                    egui::pos2(split_x + RIGHT_SPLITTER_W + 2.0, rest.top()),
+                    egui::pos2(rest.right(), rest.bottom()),
+                );
+                ui.scope_builder(egui::UiBuilder::new().max_rect(rail_rect), |ui| {
+                    let palette = self.palette();
+                    ui.set_min_height(rail_rect.height());
+                    let mut tab_changed = false;
+                    theme::tree_surface_frame(&palette).show(ui, |ui| {
                         ui.set_min_height(rail_rect.height() - 12.0);
                         ui.horizontal(|ui| {
                             if ui
@@ -6221,10 +6168,7 @@ impl eframe::App for MagpieApp {
                                 tab_changed = true;
                             }
                             if ui
-                                .selectable_label(
-                                    self.right_tab == RightTab::Metadata,
-                                    "Metadata",
-                                )
+                                .selectable_label(self.right_tab == RightTab::Metadata, "Metadata")
                                 .clicked()
                             {
                                 self.right_tab = RightTab::Metadata;
@@ -6242,9 +6186,7 @@ impl eframe::App for MagpieApp {
                         ui.separator();
                         let pane = ui.available_rect_before_wrap();
                         match self.right_tab {
-                            RightTab::Chat => {
-                                self.show_chat(ui, pane, &palette, &mut actions)
-                            }
+                            RightTab::Chat => self.show_chat(ui, pane, &palette, &mut actions),
                             RightTab::Metadata => {
                                 self.show_metadata(ui, pane, &palette, &mut actions)
                             }
@@ -6252,21 +6194,21 @@ impl eframe::App for MagpieApp {
                         if tab_changed {
                             self.persist_shell();
                         }
-                        });
                     });
-                }
-                if audio_height > 0.0 && audio_strip.is_none() {
-                    audio_strip = Some(egui::Rect::from_min_max(
-                        egui::pos2(content.left(), content.bottom()),
-                        egui::pos2(content.right(), content.bottom() + audio_height),
-                    ));
-                }
-                if let Some(bar) = audio_strip {
-                    ui.scope_builder(egui::UiBuilder::new().max_rect(bar), |ui| {
-                        theme::chrome_frame(&palette).show(ui, |ui| self.audio_bar(ui));
-                    });
-                }
-                ui.advance_cursor_after_rect(content);
+                });
+            }
+            if audio_height > 0.0 && audio_strip.is_none() {
+                audio_strip = Some(egui::Rect::from_min_max(
+                    egui::pos2(content.left(), content.bottom()),
+                    egui::pos2(content.right(), content.bottom() + audio_height),
+                ));
+            }
+            if let Some(bar) = audio_strip {
+                ui.scope_builder(egui::UiBuilder::new().max_rect(bar), |ui| {
+                    theme::chrome_frame(&palette).show(ui, |ui| self.audio_bar(ui));
+                });
+            }
+            ui.advance_cursor_after_rect(content);
         });
 
         if !immersive_reader {
@@ -6382,9 +6324,6 @@ mod tests {
             parent_browse_key_for_item("lib:1|Steamboat Willie/Steamboat Willie (1928).cbz"),
             "lib:1|Steamboat Willie"
         );
-        assert_eq!(
-            parent_browse_key_for_item("lib:4|still.png"),
-            "lib:4|"
-        );
+        assert_eq!(parent_browse_key_for_item("lib:4|still.png"), "lib:4|");
     }
 }

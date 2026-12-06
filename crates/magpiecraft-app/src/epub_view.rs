@@ -32,7 +32,9 @@ impl EbookView {
     pub fn open(catalog: &Catalog, key: &str) -> Self {
         let item = match catalog.item(key) {
             Ok(i) => i,
-            Err(e) => return Self::error_only(key, String::new(), format!("cannot open book: {e}")),
+            Err(e) => {
+                return Self::error_only(key, String::new(), format!("cannot open book: {e}"))
+            }
         };
         let path = match catalog.item_file(key) {
             Ok(p) => p,
@@ -120,10 +122,7 @@ impl EbookView {
             return Self::error_only(
                 key,
                 fallback_title,
-                format!(
-                    "PDF has no pages ({})",
-                    path.display()
-                ),
+                format!("PDF has no pages ({})", path.display()),
             );
         }
         let has_text = pages.iter().any(|p| !p.trim().is_empty());
@@ -246,8 +245,7 @@ impl EbookView {
         }
 
         let mut action = Action::None;
-        ui.painter()
-            .rect_filled(viewport, 0.0, palette.canvas);
+        ui.painter().rect_filled(viewport, 0.0, palette.canvas);
         ui.scope_builder(egui::UiBuilder::new().max_rect(viewport), |ui| {
             let show_title = !viewer_fullscreen;
             let chrome_h = if show_title { 28.0 } else { 0.0 };
@@ -257,14 +255,16 @@ impl EbookView {
             );
             if show_title {
                 ui.horizontal(|ui| {
-                    ui.label(egui::RichText::new(&self.title).strong().color(palette.text));
+                    ui.label(
+                        egui::RichText::new(&self.title)
+                            .strong()
+                            .color(palette.text),
+                    );
                     ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                         ui.label(
-                            egui::RichText::new(
-                                "Left/Right page - Esc back - F11 fullscreen",
-                            )
-                            .small()
-                            .color(palette.text_dim),
+                            egui::RichText::new("Left/Right page - Esc back - F11 fullscreen")
+                                .small()
+                                .color(palette.text_dim),
                         );
                     });
                 });
@@ -287,8 +287,7 @@ impl EbookView {
                             ui.set_width(text_area.width() - 16.0);
                             if self.body.is_empty() && self.error.is_none() {
                                 ui.label(
-                                    egui::RichText::new("(empty page)")
-                                        .color(palette.text_dim),
+                                    egui::RichText::new("(empty page)").color(palette.text_dim),
                                 );
                             } else {
                                 ui.label(egui::RichText::new(&self.body).color(palette.text));
@@ -307,11 +306,17 @@ impl EbookView {
                         let label = self.nav_label();
                         let can_prev = self.chapter > 0;
                         let can_next = self.chapter + 1 < total;
-                        if ui.add_enabled(can_prev, egui::Button::new("Prev")).clicked() {
+                        if ui
+                            .add_enabled(can_prev, egui::Button::new("Prev"))
+                            .clicked()
+                        {
                             self.prev_chapter(72);
                         }
                         ui.label(format!("{label} {} / {}", self.chapter + 1, total.max(1)));
-                        if ui.add_enabled(can_next, egui::Button::new("Next")).clicked() {
+                        if ui
+                            .add_enabled(can_next, egui::Button::new("Next"))
+                            .clicked()
+                        {
                             self.next_chapter(72);
                         }
                         ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {

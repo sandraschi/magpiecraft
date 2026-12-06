@@ -257,9 +257,7 @@ impl SkinId {
 
     pub fn parse(s: &str) -> Option<Self> {
         match s.trim().to_ascii_lowercase().as_str() {
-            "baroque-velvet" | "baroque" | "velvet" | "baroque-gold" => {
-                Some(SkinId::BaroqueVelvet)
-            }
+            "baroque-velvet" | "baroque" | "velvet" | "baroque-gold" => Some(SkinId::BaroqueVelvet),
             "magpie-ink" | "ink" | "dark" => Some(SkinId::MagpieInk),
             "paper-library" | "paper" => Some(SkinId::PaperLibrary),
             "light" | "daylight-studio" | "daylight" => Some(SkinId::DaylightStudio),

@@ -255,7 +255,10 @@ pub fn card(
             painter.rect_filled(left_bar, CornerRadius::same(3), palette.accent);
             let top_pill = egui::Rect::from_min_max(
                 egui::pos2(rect.left() + 10.0, rect.top() + 1.0),
-                egui::pos2((rect.left() + 72.0).min(rect.right() - 12.0), rect.top() + 5.0),
+                egui::pos2(
+                    (rect.left() + 72.0).min(rect.right() - 12.0),
+                    rect.top() + 5.0,
+                ),
             );
             painter.rect_filled(top_pill, CornerRadius::same(2), palette.accent_dim);
         }
@@ -368,17 +371,9 @@ pub fn paint_cover_chrome(
     match palette.decor {
         CardDecorStyle::Clean => {}
         CardDecorStyle::DropShadow => {
-            let shadow_color = Color32::from_rgba_unmultiplied(
-                0,
-                0,
-                0,
-                if palette.is_light { 70 } else { 150 },
-            );
-            painter.rect_filled(
-                rect.translate(egui::vec2(3.0, 4.0)),
-                corner,
-                shadow_color,
-            );
+            let shadow_color =
+                Color32::from_rgba_unmultiplied(0, 0, 0, if palette.is_light { 70 } else { 150 });
+            painter.rect_filled(rect.translate(egui::vec2(3.0, 4.0)), corner, shadow_color);
         }
         CardDecorStyle::DoubleFrame => {
             let shadow_color = Color32::from_rgba_unmultiplied(
@@ -387,11 +382,7 @@ pub fn paint_cover_chrome(
                 palette.border.b(),
                 68,
             );
-            painter.rect_filled(
-                rect.translate(egui::vec2(2.0, 3.0)),
-                corner,
-                shadow_color,
-            );
+            painter.rect_filled(rect.translate(egui::vec2(2.0, 3.0)), corner, shadow_color);
         }
         CardDecorStyle::NeonGlow => {
             painter.rect_filled(
@@ -439,7 +430,10 @@ pub fn paint_cover_chrome(
             painter.rect_filled(left_bar, CornerRadius::same(3), palette.accent);
             let top_pill = egui::Rect::from_min_max(
                 egui::pos2(rect.left() + 10.0, rect.top() + 1.0),
-                egui::pos2((rect.left() + 68.0).min(rect.right() - 12.0), rect.top() + 4.5),
+                egui::pos2(
+                    (rect.left() + 68.0).min(rect.right() - 12.0),
+                    rect.top() + 4.5,
+                ),
             );
             painter.rect_filled(top_pill, CornerRadius::same(2), palette.accent_dim);
         }
@@ -554,8 +548,7 @@ pub fn paint_backdrop(
                     palette.kind_video
                 };
                 let alpha = backdrop_alpha((70.0 + 185.0 * twinkle) as u8, amount);
-                let c =
-                    Color32::from_rgba_unmultiplied(col.r(), col.g(), col.b(), alpha);
+                let c = Color32::from_rgba_unmultiplied(col.r(), col.g(), col.b(), alpha);
                 let sz = (2.2 + 4.4 * twinkle) * 0.55;
                 painter.circle_filled(egui::pos2(x, y), sz, c);
                 if twinkle > 0.40 {
@@ -935,11 +928,7 @@ pub fn dashboard_header(
             });
             if !hint.is_empty() {
                 ui.add_space(4.0);
-                ui.label(
-                    egui::RichText::new(hint)
-                        .size(11.5)
-                        .color(dim_text(ui)),
-                );
+                ui.label(egui::RichText::new(hint).size(11.5).color(dim_text(ui)));
             }
         });
     let rect = resp.response.rect;
@@ -1028,15 +1017,13 @@ pub fn media_pillar_row(
 
 /// Dimmed secondary text; uses `weak_text_color` from the active skin visuals.
 pub fn dim_text(ui: &egui::Ui) -> Color32 {
-    ui.visuals()
-        .weak_text_color
-        .unwrap_or_else(|| {
-            if ui.visuals().dark_mode {
-                Color32::from_rgb(186, 194, 206)
-            } else {
-                Color32::from_rgb(92, 85, 74)
-            }
-        })
+    ui.visuals().weak_text_color.unwrap_or_else(|| {
+        if ui.visuals().dark_mode {
+            Color32::from_rgb(186, 194, 206)
+        } else {
+            Color32::from_rgb(92, 85, 74)
+        }
+    })
 }
 
 /// Ctrl + mouse wheel zoom, 0.6 to 2.5. Returns the new factor when it changed.
