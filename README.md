@@ -15,7 +15,9 @@ command bus in process.
 > indexers, trackers, shadow libraries, scene sources), automating such downloads, breaking DRM, or
 > scraping metadata from grey sources. Metadata comes from embedded data, your own files, openly
 > licensed dumps and official APIs under their terms. Issues and pull requests that add any of the
-> above are rejected.
+> above are rejected. **It does not second-guess where your existing files came from** — we are not
+> the copyright police; MagpieCraft indexes and organises folders you choose and does not audit the
+> provenance of what is already on your disks.
 
 ## Preview
 

@@ -42,14 +42,22 @@ Three responses, no log text on stdout.
 
 ## Screenshots and the UI without a human
 
-Two scripts make the window verifiable by an agent:
+Two scripts make the window verifiable by an agent. To refresh every PNG in the README
+Preview section in one pass:
+
+```powershell
+cargo build --release -p magpiecraft-app -p magpiecraft-mcp
+pwsh -File scripts/capture-readme-screenshots.ps1
+```
+
+Individual captures (comics demo home only):
 
 ```powershell
 pwsh -File scripts/make-demo-library.ps1          # 5 synthetic volumes in data/demo
 magpiecraft-mcp --home data/demo-home library-add Demo data/demo --kind comics
 magpiecraft-mcp --home data/demo-home scan
 cargo build --release -p magpiecraft-app
-pwsh -File scripts/capture-window.ps1 -DataHome data/demo-home -Key "lib:1|" -Name library-grid
+pwsh -File scripts/capture-window.ps1 -DataHome data/demo-home -Page browse -Key "lib:1|" -Name library-grid
 pwsh -File scripts/capture-window.ps1 -DataHome data/demo-home -Key "lib:1|Neon Tales/Neon Tales v01 The Long Night.cbz" -Name reader-page
 ```
 
@@ -58,9 +66,9 @@ settings file, so the demo home keeps whatever was set last):
 
 ```powershell
 magpiecraft-mcp --home data/demo-home set-settings --skin neon-shelf
-pwsh -File scripts/capture-window.ps1 -DataHome data/demo-home -Key "lib:1|" -Name skins-neon-grid
+pwsh -File scripts/capture-window.ps1 -DataHome data/demo-home -Page browse -Key "lib:1|" -Name skins-neon-grid
 magpiecraft-mcp --home data/demo-home set-settings --skin paper-library
-pwsh -File scripts/capture-window.ps1 -DataHome data/demo-home -Key "lib:1|Neon Tales" -Name skins-paper-volumes
+pwsh -File scripts/capture-window.ps1 -DataHome data/demo-home -Page browse -Key "lib:1|Neon Tales" -Name skins-paper-volumes
 pwsh -File scripts/capture-window.ps1 -DataHome data/demo-home -Page settings -Name skins-settings
 ```
 
