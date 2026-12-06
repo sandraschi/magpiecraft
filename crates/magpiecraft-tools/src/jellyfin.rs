@@ -160,9 +160,7 @@ fn ingest_items_page(
             .get("Overview")
             .and_then(|v| v.as_str())
             .map(str::to_string);
-        let rating = item
-            .get("CommunityRating")
-            .and_then(|v| v.as_f64());
+        let rating = item.get("CommunityRating").and_then(|v| v.as_f64());
         let content_rating = item
             .get("OfficialRating")
             .and_then(|v| v.as_str())

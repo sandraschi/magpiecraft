@@ -14,10 +14,10 @@ pub mod jellyfin;
 pub mod plex;
 
 use serde::{Deserialize, Serialize};
-use std::path::{Path, PathBuf};
-use std::process::{Child, Command, Stdio};
 #[cfg(windows)]
 use std::os::windows::process::CommandExt;
+use std::path::{Path, PathBuf};
+use std::process::{Child, Command, Stdio};
 
 pub type ToolResult<T> = Result<T, ToolError>;
 
@@ -694,9 +694,8 @@ pub fn smartctl_disk_json(disk_id: &str) -> ToolResult<serde_json::Value> {
     if id.is_empty() || !id.chars().all(|c| c.is_ascii_digit()) {
         return Err(ToolError::Parse(format!("not a disk id: {disk_id:?}")));
     }
-    let exe = which("smartctl").ok_or_else(|| {
-        ToolError::Missing("smartctl is not on PATH".to_string())
-    })?;
+    let exe = which("smartctl")
+        .ok_or_else(|| ToolError::Missing("smartctl is not on PATH".to_string()))?;
     let device = format!("/dev/pd{id}");
     let out = run_timeout(&exe, &["-a", "-j", &device], 20)?;
     serde_json::from_str(&out).map_err(|e| ToolError::Parse(e.to_string()))
@@ -785,8 +784,7 @@ pub fn parse_ffprobe(json: &str) -> ToolResult<MediaInfo> {
 }
 
 pub fn ffprobe(tool: &Toolchain, path: &Path) -> ToolResult<MediaInfo> {
-    let exe = resolve_ffprobe(tool)
-        .ok_or_else(|| ToolError::Missing("ffprobe".to_string()))?;
+    let exe = resolve_ffprobe(tool).ok_or_else(|| ToolError::Missing("ffprobe".to_string()))?;
     let out = run(
         &exe,
         &[
@@ -906,8 +904,7 @@ pub fn spawn_video_audio_pcm(
         "48000",
         "-",
     ]);
-    cmd.spawn()
-        .map_err(|e| ToolError::Io(e.to_string()))
+    cmd.spawn().map_err(|e| ToolError::Io(e.to_string()))
 }
 
 /// Generate an SRT sidecar with whisperx (preferred: CUDA, word-level) or

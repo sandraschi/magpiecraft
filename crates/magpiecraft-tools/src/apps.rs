@@ -80,11 +80,7 @@ pub(crate) fn http_get(url: &str, secs: u64) -> ToolResult<String> {
 }
 
 /// GET with an optional Jellyfin / Emby API token header (read-only).
-pub(crate) fn http_get_with_token(
-    url: &str,
-    token: Option<&str>,
-    secs: u64,
-) -> ToolResult<String> {
+pub(crate) fn http_get_with_token(url: &str, token: Option<&str>, secs: u64) -> ToolResult<String> {
     let curl = which("curl").ok_or_else(|| ToolError::Missing("curl".to_string()))?;
     let max_time = secs.to_string();
     let header;

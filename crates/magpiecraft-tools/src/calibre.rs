@@ -71,10 +71,7 @@ fn dc_all(xml: &str, local: &str) -> Vec<String> {
     let mut search_from = 0usize;
     while let Some(start) = lower[search_from..].find(&open) {
         let abs = search_from + start;
-        let after_open = xml[abs..]
-            .find('>')
-            .map(|i| abs + i + 1)
-            .unwrap_or(abs);
+        let after_open = xml[abs..].find('>').map(|i| abs + i + 1).unwrap_or(abs);
         if let Some(end_rel) = lower[after_open..].find(&close) {
             let body = xml[after_open..after_open + end_rel].trim();
             if !body.is_empty() {
@@ -195,19 +192,41 @@ impl CalibreLibraryIndex {
     }
 
     fn fetch_book(&self, book_id: i64) -> Result<CalibreDbMeta, String> {
-        let row: (Option<String>, Option<String>, Option<f64>, Option<String>, Option<String>, Option<String>) =
-            self.conn
-                .query_row(
-                    "SELECT title, author_sort, series_index, pubdate, publisher, comments
+        let row: (
+            Option<String>,
+            Option<String>,
+            Option<f64>,
+            Option<String>,
+            Option<String>,
+            Option<String>,
+        ) = self
+            .conn
+            .query_row(
+                "SELECT title, author_sort, series_index, pubdate, publisher, comments
                      FROM books WHERE id = ?1",
-                    rusqlite::params![book_id],
-                    |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?, r.get(4)?, r.get(5)?)),
-                )
-                .map_err(|e| e.to_string())?;
+                rusqlite::params![book_id],
+                |r| {
+                    Ok((
+                        r.get(0)?,
+                        r.get(1)?,
+                        r.get(2)?,
+                        r.get(3)?,
+                        r.get(4)?,
+                        r.get(5)?,
+                    ))
+                },
+            )
+            .map_err(|e| e.to_string())?;
         let authors = row
             .1
             .as_deref()
-            .map(|s| s.split(" & ").map(str::trim).filter(|p| !p.is_empty()).map(str::to_string).collect())
+            .map(|s| {
+                s.split(" & ")
+                    .map(str::trim)
+                    .filter(|p| !p.is_empty())
+                    .map(str::to_string)
+                    .collect()
+            })
             .unwrap_or_default();
         Ok(CalibreDbMeta {
             title: row.0,

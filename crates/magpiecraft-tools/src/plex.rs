@@ -284,7 +284,7 @@ pub fn is_jpeg(data: &[u8]) -> bool {
 /// `poster.jpg`, `folder.jpg`, `<stem>.jpg` and their `.jpeg` twins.
 pub fn sidecar_for(abs_file: &Path) -> Option<PathBuf> {
     let dir = abs_file.parent()?;
-    let mut     names: Vec<String> = vec![
+    let mut names: Vec<String> = vec![
         "cover.jpg".to_string(),
         "cover.jpeg".to_string(),
         "cover.png".to_string(),
