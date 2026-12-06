@@ -14,6 +14,7 @@ mod onboard;
 mod posters;
 mod photo;
 mod reader;
+mod scrobble;
 mod skins;
 mod theme;
 mod tree;

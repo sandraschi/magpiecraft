@@ -7,6 +7,7 @@
 //! and MCP use, in process.
 
 use crate::audio::{fmt_time, AudioPlayer};
+use crate::scrobble::{self, ActiveScrobble};
 use crate::chat::{ChatDock, ChatLine};
 use crate::covers::CoverCache;
 use crate::i18n::{t, AppLocale, Str};
@@ -148,6 +149,12 @@ pub(crate) enum Act {
     OnboardRefresh,
     GoOrganise,
     ScanLibrary(String),
+    BrowseLibrary(i64),
+    GoSettingsLibraries,
+    ShowLibraryProblems(String),
+    ExportLibraryTsv(i64),
+    ArmRemoveLibrary(String),
+    ClearProblemsFilter,
     CancelScan,
     RemoveLibrary(String),
     HelpTab(HelpTab),
@@ -232,6 +239,7 @@ pub struct MagpieApp {
     viz_stream: Option<crate::viz_stream::VizStream>,
     /// Slider drag position while scrubbing; None means follow the player.
     scrub_pos: Option<f32>,
+    scrobble: Option<ActiveScrobble>,
     reader: Option<ReaderView>,
     photo: Option<PhotoView>,
     stats: Option<StatsView>,
@@ -292,6 +300,8 @@ pub struct MagpieApp {
     drive_rx: Option<Receiver<Value>>,
     /// Cached missing/unopened rows for the dashboard hygiene card.
     library_problems: LibraryProblemsView,
+    /// When set, Organise and hygiene lists show only this library's missing rows.
+    problems_library_filter: Option<String>,
     poster_stats: PosterStatsView,
     browse_toast: Option<String>,
     poster_sweep_busy: bool,
@@ -401,6 +411,7 @@ impl MagpieApp {
             audio: AudioPlayer::new(volume),
             viz_stream: None,
             scrub_pos: None,
+            scrobble: None,
             reader: None,
             photo: None,
             stats: None,
@@ -446,6 +457,7 @@ impl MagpieApp {
             drive_busy: false,
             drive_rx: None,
             library_problems: LibraryProblemsView::default(),
+            problems_library_filter: None,
             poster_stats: PosterStatsView::default(),
             browse_toast: None,
             poster_sweep_busy: false,
@@ -548,6 +560,23 @@ impl MagpieApp {
         }
     }
 
+    fn open_library_browse(&mut self, library_id: i64) {
+        let Some(lib) = self.libraries.iter().find(|l| l.id == library_id) else {
+            self.status = format!("library id {library_id} not found");
+            return;
+        };
+        self.open_browse_at(
+            Some(lib.key.clone()),
+            Selection {
+                open: library::SelOpen::Folder,
+                key: lib.key.clone(),
+                title: lib.name.clone(),
+                subtitle: lib.kind.as_str().to_string(),
+                library: Some(lib.name.clone()),
+            },
+        );
+    }
+
     /// Navigate from the tree or breadcrumbs: always leave the dashboard and show the grid.
     fn open_browse_at(&mut self, key: Option<String>, select: Selection) {
         self.browse_key = key;
@@ -602,7 +631,7 @@ impl MagpieApp {
         self.status = if autoplay {
             "Slideshow: Space pause, arrows or side-click for prev/next, Esc back".to_string()
         } else {
-            "Photo viewer: arrows prev/next, Space play, Ctrl+wheel zoom, Esc back".to_string()
+            "Photo viewer: wheel zoom, arrows prev/next, F11 fullscreen, Esc back".to_string()
         };
     }
 
@@ -656,7 +685,54 @@ impl MagpieApp {
         } else {
             self.status = format!("playing {title}");
             self.scrub_pos = None;
+            self.begin_scrobble(&item);
         }
+    }
+
+    fn scrobble_ready(&self) -> bool {
+        self.settings.scrobble_enabled
+            && !self.settings.lastfm_session_key.is_empty()
+            && !self.settings.lastfm_username.is_empty()
+            && scrobble::api_credentials().is_some()
+    }
+
+    fn begin_scrobble(&mut self, item: &magpiecraft_core::ItemView) {
+        if !self.scrobble_ready() {
+            self.scrobble = None;
+            return;
+        }
+        let meta = scrobble::meta_from_item(item, &self.catalog);
+        scrobble::spawn_now_playing(
+            &self.settings.lastfm_username,
+            &self.settings.lastfm_session_key,
+            &meta,
+        );
+        let mut active = ActiveScrobble::new(meta);
+        active.now_playing_sent = true;
+        self.scrobble = Some(active);
+    }
+
+    fn try_scrobble(&mut self, elapsed: std::time::Duration, total: Option<std::time::Duration>) {
+        if !self.scrobble_ready() {
+            return;
+        }
+        let Some(active) = self.scrobble.as_mut() else {
+            return;
+        };
+        if active.scrobbled || !scrobble::should_scrobble(elapsed, total) {
+            return;
+        }
+        let user = self.settings.lastfm_username.clone();
+        let sk = self.settings.lastfm_session_key.clone();
+        let meta = active.meta.clone();
+        let ts = active.started_unix;
+        active.scrobbled = true;
+        scrobble::spawn_scrobble(&user, &sk, &meta, ts);
+    }
+
+    fn end_scrobble(&mut self, elapsed: std::time::Duration, total: Option<std::time::Duration>) {
+        self.try_scrobble(elapsed, total);
+        self.scrobble = None;
     }
 
     fn viz_stream_port(&mut self, track: std::path::PathBuf) -> Result<u16, String> {
@@ -846,12 +922,18 @@ impl MagpieApp {
                 .current()
                 .map(|t| t.title.clone())
                 .unwrap_or_default();
+            let pos = self.audio.position();
+            let total = self.audio.duration();
+            self.end_scrobble(pos, total);
             self.audio.stop();
             self.scrub_pos = None;
             if !title.is_empty() {
                 self.status = format!("finished {title}");
             }
         } else if self.audio.current().is_some() {
+            let pos = self.audio.position();
+            let total = self.audio.duration();
+            self.try_scrobble(pos, total);
             ctx.request_repaint();
         }
     }
@@ -1580,6 +1662,31 @@ impl MagpieApp {
                     self.remove_armed = None;
                     self.start_scan(Some(name), false);
                 }
+                Act::BrowseLibrary(id) => self.open_library_browse(id),
+                Act::GoSettingsLibraries => self.page = Page::Settings,
+                Act::ShowLibraryProblems(library) => {
+                    self.problems_library_filter = Some(library);
+                    self.library_problems = self.catalog.library_problems(500).unwrap_or_default();
+                    self.page = Page::Organise;
+                }
+                Act::ExportLibraryTsv(id) => {
+                    if let Some(lib) = self.libraries.iter().find(|l| l.id == id) {
+                        match library::export_library_root_tsv(&self.catalog, &lib.key) {
+                            Ok(path) => self.status = format!("Exported {}", path.display()),
+                            Err(e) => self.status = format!("Export failed: {e}"),
+                        }
+                    }
+                }
+                Act::ArmRemoveLibrary(name) => {
+                    self.remove_armed = Some(name);
+                    self.status =
+                        "Confirm library removal on Statistics or in Settings.".to_string();
+                    self.page = Page::Stats;
+                    self.stats = self.catalog.stats().ok();
+                }
+                Act::ClearProblemsFilter => {
+                    self.problems_library_filter = None;
+                }
                 Act::CancelScan => self.cancel_scan(),
                 Act::RemoveLibrary(name) => self.remove_library(name),
                 Act::HelpTab(tab) => {
@@ -1680,9 +1787,33 @@ impl MagpieApp {
                     }
                 }
                 Act::Skin(skin) => self.set_skin(skin),
-                Act::ZoomIn => self.set_zoom(ctx, self.zoom * 1.1),
-                Act::ZoomOut => self.set_zoom(ctx, self.zoom / 1.1),
-                Act::ZoomReset => self.set_zoom(ctx, 1.0),
+                Act::ZoomIn => {
+                    if self.page == Page::Photo {
+                        if let Some(photo) = self.photo.as_mut() {
+                            photo.zoom_in();
+                        }
+                    } else {
+                        self.set_zoom(ctx, self.zoom * 1.1);
+                    }
+                }
+                Act::ZoomOut => {
+                    if self.page == Page::Photo {
+                        if let Some(photo) = self.photo.as_mut() {
+                            photo.zoom_out();
+                        }
+                    } else {
+                        self.set_zoom(ctx, self.zoom / 1.1);
+                    }
+                }
+                Act::ZoomReset => {
+                    if self.page == Page::Photo {
+                        if let Some(photo) = self.photo.as_mut() {
+                            photo.zoom_reset();
+                        }
+                    } else {
+                        self.set_zoom(ctx, 1.0);
+                    }
+                }
                 Act::TwoPages(on) => {
                     if let Some(reader) = self.reader.as_mut() {
                         reader.set_two_page(on);
@@ -1741,6 +1872,7 @@ impl MagpieApp {
                 }
                 Act::GoOrganise => {
                     self.refresh_organise();
+                    self.library_problems = self.catalog.library_problems(500).unwrap_or_default();
                     self.page = Page::Organise;
                 }
                 Act::PlanRename => {
@@ -2036,15 +2168,17 @@ impl MagpieApp {
                     actions.push(Act::Offset(1));
                     ui.close();
                 }
-                ui.separator();
-                let fs = if self.reader_fullscreen {
-                    t(Str::ExitFullscreen, self.locale())
-                } else {
-                    t(Str::Fullscreen, self.locale())
-                };
-                if ui.button(fs).clicked() {
-                    actions.push(Act::ToggleFullscreen);
-                    ui.close();
+                if matches!(self.page, Page::Reader | Page::Photo) {
+                    ui.separator();
+                    let fs = if self.reader_fullscreen {
+                        t(Str::ExitFullscreen, self.locale())
+                    } else {
+                        t(Str::Fullscreen, self.locale())
+                    };
+                    if ui.button(fs).clicked() {
+                        actions.push(Act::ToggleFullscreen);
+                        ui.close();
+                    }
                 }
             });
             ui.menu_button("Go", |ui| {
@@ -2185,6 +2319,9 @@ impl MagpieApp {
                 self.audio.toggle();
             }
             if ui.small_button("Stop").clicked() {
+                let pos = self.audio.position();
+                let total = self.audio.duration();
+                self.end_scrobble(pos, total);
                 self.audio.stop();
                 self.scrub_pos = None;
             }
@@ -2193,6 +2330,13 @@ impl MagpieApp {
                 title = format!("{}...", title.chars().take(61).collect::<String>());
             }
             ui.label(egui::RichText::new(title).strong());
+            if self.scrobble_ready() {
+                ui.label(
+                    egui::RichText::new("fm")
+                        .size(11.0)
+                        .color(theme::dim_text(ui)),
+                );
+            }
             let pos = self.audio.position();
             let total = self.audio.duration();
             match total {
@@ -2239,6 +2383,9 @@ impl MagpieApp {
             }
             ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                 if ui.small_button("X").clicked() {
+                    let pos = self.audio.position();
+                    let total = self.audio.duration();
+                    self.end_scrobble(pos, total);
                     self.audio.stop();
                     self.scrub_pos = None;
                 }
@@ -2280,7 +2427,16 @@ impl MagpieApp {
                 Page::Onboarding => "Getting started".to_string(),
             });
             ui.separator();
-            ui.label(format!("zoom {:.0}%", self.zoom * 100.0));
+            if self.page == Page::Photo {
+                let pct = self
+                    .photo
+                    .as_ref()
+                    .map(|p| p.zoom_factor() * 100.0)
+                    .unwrap_or(100.0);
+                ui.label(format!("image zoom {:.0}%", pct));
+            } else {
+                ui.label(format!("ui zoom {:.0}%", self.zoom * 100.0));
+            }
             if let Some(sel) = &self.selection {
                 ui.separator();
                 ui.label(format!("Selected: {}", sel.title));
@@ -2366,10 +2522,112 @@ impl MagpieApp {
         });
     }
 
+    fn paint_library_hygiene_card(
+        &self,
+        ui: &mut egui::Ui,
+        palette: &SkinPalette,
+        decor: &theme::DecorOpts,
+        actions: &mut Vec<Act>,
+        library_filter: Option<&str>,
+        missing_only: bool,
+        loc: AppLocale,
+    ) {
+        let rows: Vec<_> = self
+            .library_problems
+            .problems
+            .iter()
+            .filter(|p| library_filter.is_none_or(|f| p.library == f))
+            .filter(|p| !missing_only || p.issue == "missing")
+            .collect();
+        if rows.is_empty() && library_filter.is_none() {
+            return;
+        }
+        let missing_n = rows.iter().filter(|p| p.issue == "missing").count();
+        let unopened_n = rows.iter().filter(|p| p.issue == "unopened").count();
+        theme::card(ui, palette, Some(palette.accent), decor, |ui| {
+            ui.horizontal(|ui| {
+                let heading = if let Some(lib) = library_filter {
+                    format!("Missing and problem items ({lib})")
+                } else {
+                    format!("Library hygiene ({missing_n} missing, {unopened_n} unopened)")
+                };
+                ui.label(
+                    egui::RichText::new(heading)
+                        .strong()
+                        .color(palette.accent),
+                );
+                if library_filter.is_some() {
+                    if ui.small_button("Show all libraries").clicked() {
+                        actions.push(Act::ClearProblemsFilter);
+                    }
+                } else if ui.small_button(t(Str::OpenOrganise, loc)).clicked() {
+                    actions.push(Act::GoOrganise);
+                }
+            });
+            ui.label(
+                egui::RichText::new(
+                    "Click a row for metadata in the right rail. Run Scan after fixing paths on disk.",
+                )
+                .size(12.0)
+                .color(theme::dim_text(ui)),
+            );
+            if rows.is_empty() {
+                ui.label(
+                    egui::RichText::new("No missing items for this library in the latest scan.")
+                        .color(theme::dim_text(ui)),
+                );
+            } else {
+                egui::ScrollArea::vertical()
+                    .max_height(200.0)
+                    .auto_shrink([false, false])
+                    .show(ui, |ui| {
+                        for p in rows.iter().take(80) {
+                            let label = format!(
+                                "[{}] {} - {} ({})",
+                                p.issue, p.title, p.library, p.detail
+                            );
+                            if ui
+                                .selectable_label(false, egui::RichText::new(label).small())
+                                .clicked()
+                            {
+                                actions.push(Act::FocusProblem {
+                                    key: p.key.clone(),
+                                    title: p.title.clone(),
+                                    subtitle: p.detail.clone(),
+                                });
+                            }
+                        }
+                        if self.library_problems.truncated {
+                            ui.label(
+                                egui::RichText::new(
+                                    "(list may be truncated; raise limit in MCP library.problems)",
+                                )
+                                .size(11.0)
+                                .color(theme::dim_text(ui)),
+                            );
+                        }
+                    });
+            }
+        });
+    }
+
     fn organise_page(&mut self, ui: &mut egui::Ui, actions: &mut Vec<Act>) {
         ui.set_min_width(ui.available_width());
         let palette = self.palette();
         let loc = self.locale();
+        let decor = self.decor();
+        if self.problems_library_filter.is_some() {
+            self.paint_library_hygiene_card(
+                ui,
+                &palette,
+                &decor,
+                actions,
+                self.problems_library_filter.as_deref(),
+                true,
+                loc,
+            );
+            ui.add_space(8.0);
+        }
         let view = self.organise.clone().unwrap_or_default();
         theme::card(ui, &palette, Some(palette.accent), &self.decor(), |ui| {
             ui.label(
@@ -2603,6 +2861,56 @@ impl MagpieApp {
                 self.settings.imgdir_min_pages = min_pages;
                 self.save_settings();
             }
+            ui.add_space(6.0);
+            ui.label(egui::RichText::new("Last.fm scrobbling").size(16.0).strong());
+            ui.label(
+                egui::RichText::new(
+                    "Set LASTFM_API_KEY and LASTFM_API_SECRET in the environment, then paste your username and session key from https://www.last.fm/api/auth . Uses harvested Plex/Jellyfin artist and title when available.",
+                )
+                .color(theme::dim_text(ui)),
+            );
+            let mut scrobble_on = self.settings.scrobble_enabled;
+            if ui
+                .checkbox(&mut scrobble_on, "Scrobble in-app audio plays")
+                .changed()
+            {
+                self.settings.scrobble_enabled = scrobble_on;
+                self.save_settings();
+            }
+            if ui
+                .add(
+                    egui::TextEdit::singleline(&mut self.settings.lastfm_username)
+                        .desired_width(200.0)
+                        .hint_text("Last.fm username"),
+                )
+                .lost_focus()
+            {
+                self.save_settings();
+            }
+            if ui
+                .add(
+                    egui::TextEdit::singleline(&mut self.settings.lastfm_session_key)
+                        .desired_width(320.0)
+                        .hint_text("session key"),
+                )
+                .lost_focus()
+            {
+                self.save_settings();
+            }
+            let creds = scrobble::api_credentials().is_some();
+            ui.label(
+                egui::RichText::new(if creds {
+                    "API credentials: found in environment"
+                } else {
+                    "API credentials: missing (set LASTFM_API_KEY and LASTFM_API_SECRET)"
+                })
+                .size(12.0)
+                .color(if creds {
+                    palette.kind_audio
+                } else {
+                    palette.accent
+                }),
+            );
             ui.add_space(6.0);
             ui.label(egui::RichText::new("Audio visualizer").size(16.0).strong());
             ui.label(
@@ -3264,13 +3572,16 @@ impl MagpieApp {
     fn show_chat(
         &mut self,
         ui: &mut egui::Ui,
-        _rect: egui::Rect,
+        rect: egui::Rect,
         palette: &SkinPalette,
         actions: &mut Vec<Act>,
     ) {
         ui.style_mut().wrap_mode = Some(egui::TextWrapMode::Wrap);
         let decor = self.decor();
-        theme::card(ui, palette, None, &decor, |ui| {
+        ui.scope_builder(egui::UiBuilder::new().max_rect(rect), |ui| {
+            ui.set_clip_rect(rect);
+            ui.set_max_height(rect.height());
+            theme::card(ui, palette, None, &decor, |ui| {
                 ui.horizontal(|ui| {
                     let pill = if self.llm.model.trim().is_empty() {
                         "no model".to_string()
@@ -3329,9 +3640,12 @@ impl MagpieApp {
                             });
                         });
                 }
+                const INPUT_ROWS_H: f32 = 56.0;
+                let scroll_h = (ui.available_height() - INPUT_ROWS_H).max(72.0);
                 egui::ScrollArea::vertical()
                     .auto_shrink([false, false])
                     .stick_to_bottom(true)
+                    .max_height(scroll_h)
                     .show(ui, |ui| {
                         if self.chat.lines.is_empty() {
                             ui.label(
@@ -3397,6 +3711,7 @@ impl MagpieApp {
                     }
                 });
             });
+        });
     }
 
     /// How agents use this app without any LLM key: MCP over stdio.
@@ -3838,40 +4153,32 @@ impl MagpieApp {
         let stats = self.stats.clone().unwrap_or_default();
         let loc = self.locale();
         let decor = self.decor();
-        theme::dashboard_hero(
+        theme::dashboard_header(
             ui,
             palette,
-            &decor,
-            stats.libraries,
-            stats.items,
-            stats.bytes,
             t(Str::DashboardHeroTitle, loc),
             t(Str::DashboardHeroTagline, loc),
             t(Str::DashboardHeroSub, loc),
             |ui| {
-                if ui.button(t(Str::BrowseLibraries, loc)).clicked() {
-                    actions.push(Act::GoLibraries);
+                ui.spacing_mut().item_spacing.x = 6.0;
+                if ui.small_button("Chat").clicked() {
+                    actions.push(Act::ShowChat);
                 }
-                if ui.button(t(Str::ScanAll, loc)).clicked() {
-                    actions.push(Act::ScanAll);
+                if ui.small_button(t(Str::OpenStats, loc)).clicked() {
+                    actions.push(Act::GoStats);
+                }
+                if ui.small_button(t(Str::OpenSettings, loc)).clicked() {
+                    actions.push(Act::GoSettings);
                 }
                 if ui.button(t(Str::GettingStarted, loc)).clicked() {
                     actions.push(Act::GoOnboarding);
                 }
-                ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                    if ui.small_button("Chat (Ctrl+J)").clicked() {
-                        actions.push(Act::ShowChat);
-                    }
-                    if ui.small_button(t(Str::OpenSettings, loc)).clicked() {
-                        actions.push(Act::GoSettings);
-                    }
-                    if ui.small_button(t(Str::OpenOrganise, loc)).clicked() {
-                        actions.push(Act::GoOrganise);
-                    }
-                    if ui.small_button(t(Str::OpenStats, loc)).clicked() {
-                        actions.push(Act::GoStats);
-                    }
-                });
+                if ui.button(t(Str::ScanAll, loc)).clicked() {
+                    actions.push(Act::ScanAll);
+                }
+                if ui.button(t(Str::BrowseLibraries, loc)).clicked() {
+                    actions.push(Act::GoLibraries);
+                }
             },
         );
         ui.add_space(10.0);
@@ -4150,54 +4457,15 @@ impl MagpieApp {
         let problems = &self.library_problems;
         let problem_total = problems.missing_total + problems.unopened_total;
         if problem_total > 0 {
-            theme::card(ui, palette, Some(palette.accent), &decor, |ui| {
-                ui.horizontal(|ui| {
-                    ui.label(
-                        egui::RichText::new(format!(
-                            "Library hygiene ({} missing, {} unopened)",
-                            problems.missing_total, problems.unopened_total
-                        ))
-                        .strong()
-                        .color(palette.accent),
-                    );
-                    if ui.small_button(t(Str::OpenOrganise, loc)).clicked() {
-                        actions.push(Act::GoOrganise);
-                    }
-                });
-                ui.label(
-                    egui::RichText::new("Click a row for metadata. Run Scan after fixing paths.")
-                        .size(12.0)
-                        .color(theme::dim_text(ui)),
-                );
-                egui::ScrollArea::vertical()
-                    .max_height(160.0)
-                    .auto_shrink([false, false])
-                    .show(ui, |ui| {
-                        for p in problems.problems.iter().take(40) {
-                            let label = format!(
-                                "[{}] {} - {} ({})",
-                                p.issue, p.title, p.library, p.detail
-                            );
-                            if ui
-                                .selectable_label(false, egui::RichText::new(label).small())
-                                .clicked()
-                            {
-                                actions.push(Act::FocusProblem {
-                                    key: p.key.clone(),
-                                    title: p.title.clone(),
-                                    subtitle: p.detail.clone(),
-                                });
-                            }
-                        }
-                        if problems.truncated {
-                            ui.label(
-                                egui::RichText::new("(list truncated; use library.problems via MCP)")
-                                    .size(11.0)
-                                    .color(theme::dim_text(ui)),
-                            );
-                        }
-                    });
-            });
+            self.paint_library_hygiene_card(
+                ui,
+                palette,
+                &decor,
+                actions,
+                None,
+                false,
+                loc,
+            );
             ui.add_space(8.0);
         }
 
@@ -4311,63 +4579,268 @@ impl MagpieApp {
             }
         });
         ui.add_space(8.0);
-        for lib in &stats.per_library {
-            theme::card(ui, &palette, None, &self.decor(), |ui| {
-                ui.label(egui::RichText::new(&lib.name).strong());
-                ui.label(format!(
-                    "{} items  {} pages  {}  {} dirs  ({})",
-                    lib.items,
-                    lib.pages,
-                    human_bytes(lib.bytes),
-                    lib.dirs,
-                    lib.kind.as_str()
-                ));
-                if lib.mature {
-                    ui.label(egui::RichText::new("mature").color(palette.accent));
-                }
-            });
-            ui.add_space(4.0);
-        }
-        for drive in &stats.drives {
-            theme::card(ui, &palette, None, &self.decor(), |ui| {
-                ui.label(format!(
-                    "Drive {} ({})",
-                    drive.volume,
-                    if drive.online { "online" } else { "offline" }
-                ));
-                ui.label(format!(
-                    "{} items  {}  {}",
-                    drive.items,
-                    human_bytes(drive.bytes),
-                    drive.libraries.join(", ")
-                ));
-                if let Some(volumes) = self
-                    .drive_report
-                    .as_ref()
-                    .and_then(|r| r.get("volumes"))
-                    .and_then(Value::as_array)
-                {
-                    for vol in volumes.iter().filter(|v| {
-                        v.get("letter")
-                            .and_then(Value::as_str)
-                            .is_some_and(|l| l.eq_ignore_ascii_case(&drive.volume))
-                    }) {
-                        let (size, free) = Self::json_vol_size_free(vol);
-                        if let (Some(size), Some(free)) = (size, free) {
-                            if size > 0 {
-                                let gb = 1024.0 * 1024.0 * 1024.0;
-                                ui.label(format!(
-                                    "{:.1} GB free of {:.1} GB ({:.0}% used)",
-                                    free as f32 / gb,
-                                    size as f32 / gb,
-                                    (1.0 - free as f32 / size as f32) * 100.0
-                                ));
-                            }
-                        }
+        if let Some(lib_name) = self.remove_armed.clone() {
+            theme::card(ui, &palette, Some(palette.accent), &self.decor(), |ui| {
+                ui.label(
+                    egui::RichText::new(format!(
+                        "Remove \"{lib_name}\" from the index only? Your files on disk are not deleted."
+                    ))
+                    .strong()
+                    .color(palette.accent),
+                );
+                ui.horizontal(|ui| {
+                    if ui.button("Confirm remove").clicked() {
+                        actions.push(Act::RemoveLibrary(lib_name));
                     }
-                }
+                    if ui.button("Keep library").clicked() {
+                        self.remove_armed = None;
+                    }
+                });
             });
+            ui.add_space(8.0);
+        }
+        let decor = self.decor();
+        if !stats.per_library.is_empty() {
+            ui.label(egui::RichText::new("Libraries").size(16.0).strong());
+            ui.label(
+                egui::RichText::new(
+                    "Click a card to open that library in browse. Use ... for scan, path copy and settings.",
+                )
+                .size(12.0)
+                .color(theme::dim_text(ui)),
+            );
             ui.add_space(4.0);
+            let gap = ui.spacing().item_spacing.x;
+            let cols = theme::stats_card_columns(ui.available_width(), gap);
+            let libs = stats.per_library.clone();
+            for chunk in libs.chunks(cols) {
+                ui.columns(cols, |columns| {
+                    for (idx, lib) in chunk.iter().enumerate() {
+                        columns[idx].vertical(|ui| {
+                            let accent = palette.kind_color(lib.kind);
+                            let lib_id = lib.library_id;
+                            let lib_name = lib.name.clone();
+                            let root = self
+                                .libraries
+                                .iter()
+                                .find(|l| l.id == lib_id)
+                                .map(|l| l.root.clone());
+                            let response = theme::card(ui, &palette, Some(accent), &decor, |ui| {
+                                ui.horizontal(|ui| {
+                                    ui.label(egui::RichText::new(&lib.name).strong());
+                                    ui.with_layout(
+                                        egui::Layout::right_to_left(egui::Align::Center),
+                                        |ui| {
+                                            ui.menu_button(
+                                                egui::RichText::new("...").size(15.0),
+                                                |ui| {
+                                                    if ui.button("Open in browse").clicked() {
+                                                        actions.push(Act::BrowseLibrary(lib_id));
+                                                        ui.close();
+                                                    }
+                                                    if ui.button("Scan this library").clicked() {
+                                                        actions
+                                                            .push(Act::ScanLibrary(lib_name.clone()));
+                                                        ui.close();
+                                                    }
+                                                    if let Some(root) = &root {
+                                                        if ui.button("Copy root path").clicked() {
+                                                            ui.ctx().copy_text(root.clone());
+                                                            ui.close();
+                                                        }
+                                                    }
+                                                    if ui.button("Library settings").clicked() {
+                                                        actions.push(Act::GoSettingsLibraries);
+                                                        ui.close();
+                                                    }
+                                                    ui.separator();
+                                                    if ui
+                                                        .button("Show missing items only")
+                                                        .clicked()
+                                                    {
+                                                        actions.push(Act::ShowLibraryProblems(
+                                                            lib_name.clone(),
+                                                        ));
+                                                        ui.close();
+                                                    }
+                                                    if ui.button("Export TSV manifest").clicked() {
+                                                        actions
+                                                            .push(Act::ExportLibraryTsv(lib_id));
+                                                        ui.close();
+                                                    }
+                                                    ui.menu_button("Harvest metadata", |ui| {
+                                                        let busy = self.harvest_busy.clone();
+                                                        for (source, label) in [
+                                                            ("plex", "Plex"),
+                                                            ("jellyfin", "Jellyfin"),
+                                                            ("calibre", "Calibre"),
+                                                        ] {
+                                                            let running =
+                                                                busy.as_deref() == Some(source);
+                                                            if ui
+                                                                .add_enabled(
+                                                                    busy.is_none(),
+                                                                    egui::Button::new(if running {
+                                                                        format!("{label}...")
+                                                                    } else {
+                                                                        label.to_string()
+                                                                    }),
+                                                                )
+                                                                .clicked()
+                                                            {
+                                                                actions.push(Act::Harvest(
+                                                                    source.to_string(),
+                                                                ));
+                                                                ui.close();
+                                                            }
+                                                        }
+                                                    });
+                                                    ui.separator();
+                                                    if ui.button("Remove library...").clicked() {
+                                                        actions.push(Act::ArmRemoveLibrary(
+                                                            lib_name.clone(),
+                                                        ));
+                                                        ui.close();
+                                                    }
+                                                },
+                                            );
+                                            ui.label(
+                                                egui::RichText::new(">")
+                                                    .size(11.0)
+                                                    .color(palette.text_dim),
+                                            );
+                                        },
+                                    );
+                                });
+                                ui.label(
+                                    egui::RichText::new(lib.kind.as_str())
+                                        .size(11.5)
+                                        .color(palette.text_dim),
+                                );
+                                ui.label(
+                                    egui::RichText::new(lib.items.to_string())
+                                        .size(22.0)
+                                        .strong()
+                                        .color(palette.text),
+                                );
+                                ui.label(
+                                    egui::RichText::new("items")
+                                        .size(11.0)
+                                        .color(palette.text_dim),
+                                );
+                                ui.horizontal_wrapped(|ui| {
+                                    ui.label(
+                                        egui::RichText::new(format!("{} pages", lib.pages))
+                                            .size(11.5)
+                                            .color(palette.text_dim),
+                                    );
+                                    ui.label(
+                                        egui::RichText::new(human_bytes(lib.bytes))
+                                            .size(11.5)
+                                            .color(palette.text_dim),
+                                    );
+                                    ui.label(
+                                        egui::RichText::new(format!("{} folders", lib.dirs))
+                                            .size(11.5)
+                                            .color(palette.text_dim),
+                                    );
+                                });
+                                if lib.missing > 0 {
+                                    ui.label(
+                                        egui::RichText::new(format!(
+                                            "{} missing paths",
+                                            lib.missing
+                                        ))
+                                        .color(palette.accent),
+                                    );
+                                } else if lib.mature {
+                                    ui.label(
+                                        egui::RichText::new("mature").color(palette.accent),
+                                    );
+                                }
+                            });
+                            if response.clicked() {
+                                actions.push(Act::BrowseLibrary(lib_id));
+                            }
+                        });
+                    }
+                });
+                ui.add_space(6.0);
+            }
+        }
+        if !stats.drives.is_empty() {
+            ui.add_space(6.0);
+            ui.label(egui::RichText::new("Drives").size(16.0).strong());
+            ui.add_space(4.0);
+            let gap = ui.spacing().item_spacing.x;
+            let cols = theme::stats_card_columns(ui.available_width(), gap).min(3);
+            let drives = stats.drives.clone();
+            for chunk in drives.chunks(cols) {
+                ui.columns(cols, |columns| {
+                    for (idx, drive) in chunk.iter().enumerate() {
+                        columns[idx].vertical(|ui| {
+                            let accent = if drive.online {
+                                palette.kind_audio
+                            } else {
+                                palette.accent
+                            };
+                            theme::card(ui, &palette, Some(accent), &decor, |ui| {
+                                ui.label(
+                                    egui::RichText::new(format!("Drive {}", drive.volume))
+                                        .strong(),
+                                );
+                                ui.label(
+                                    egui::RichText::new(if drive.online {
+                                        "online"
+                                    } else {
+                                        "offline"
+                                    })
+                                    .size(11.5)
+                                    .color(palette.text_dim),
+                                );
+                                ui.label(format!(
+                                    "{} items  {}",
+                                    drive.items,
+                                    human_bytes(drive.bytes)
+                                ));
+                                if !drive.libraries.is_empty() {
+                                    ui.label(
+                                        egui::RichText::new(drive.libraries.join(", "))
+                                            .size(11.5)
+                                            .color(palette.text_dim),
+                                    );
+                                }
+                                if let Some(volumes) = self
+                                    .drive_report
+                                    .as_ref()
+                                    .and_then(|r| r.get("volumes"))
+                                    .and_then(Value::as_array)
+                                {
+                                    for vol in volumes.iter().filter(|v| {
+                                        v.get("letter").and_then(Value::as_str).is_some_and(
+                                            |l| l.eq_ignore_ascii_case(&drive.volume),
+                                        )
+                                    }) {
+                                        let (size, free) = Self::json_vol_size_free(vol);
+                                        if let (Some(size), Some(free)) = (size, free) {
+                                            if size > 0 {
+                                                let gb = 1024.0 * 1024.0 * 1024.0;
+                                                ui.label(format!(
+                                                    "{:.1} GB free of {:.1} GB ({:.0}% used)",
+                                                    free as f32 / gb,
+                                                    size as f32 / gb,
+                                                    (1.0 - free as f32 / size as f32) * 100.0
+                                                ));
+                                            }
+                                        }
+                                    }
+                                }
+                            });
+                        });
+                    }
+                });
+                ui.add_space(6.0);
+            }
         }
         theme::card(ui, &palette, None, &self.decor(), |ui| {
             ui.label(egui::RichText::new("External tools").strong());
@@ -5037,13 +5510,31 @@ impl MagpieApp {
             });
         let ctrl = ctx.input(|i| i.modifiers.ctrl || i.modifiers.command);
         if ctrl && zoomin {
-            self.set_zoom(ctx, self.zoom * 1.1);
+            if self.page == Page::Photo {
+                if let Some(photo) = self.photo.as_mut() {
+                    photo.zoom_in();
+                }
+            } else {
+                self.set_zoom(ctx, self.zoom * 1.1);
+            }
         }
         if ctrl && zoomout {
-            self.set_zoom(ctx, self.zoom / 1.1);
+            if self.page == Page::Photo {
+                if let Some(photo) = self.photo.as_mut() {
+                    photo.zoom_out();
+                }
+            } else {
+                self.set_zoom(ctx, self.zoom / 1.1);
+            }
         }
         if ctrl && zero {
-            self.set_zoom(ctx, 1.0);
+            if self.page == Page::Photo {
+                if let Some(photo) = self.photo.as_mut() {
+                    photo.zoom_reset();
+                }
+            } else {
+                self.set_zoom(ctx, 1.0);
+            }
         }
         if !typing && (slash || ctrl_f) {
             self.focus_search_next = true;
@@ -5070,7 +5561,10 @@ impl MagpieApp {
             self.left_open = !self.left_open;
             self.persist_shell();
         }
-        if !typing && f11 && self.page == Page::Reader {
+        if !typing
+            && f11
+            && (self.page == Page::Reader || self.page == Page::Photo)
+        {
             self.toggle_reader_fullscreen(ctx);
         }
         // Enter opens the current selection on the Browse page. Text fields
@@ -5096,12 +5590,13 @@ impl eframe::App for MagpieApp {
     }
 
     fn logic(&mut self, ctx: &egui::Context, _frame: &mut eframe::Frame) {
-        let reader_ctrl_wheel = self.page == Page::Reader
+        let block_window_ctrl_wheel = (self.page == Page::Reader
             && self
                 .reader
                 .as_ref()
-                .is_some_and(|r| r.blocks_window_ctrl_wheel(ctx));
-        if !reader_ctrl_wheel {
+                .is_some_and(|r| r.blocks_window_ctrl_wheel(ctx)))
+            || (self.page == Page::Photo && self.photo.is_some());
+        if !block_window_ctrl_wheel {
             if let Some(next) = theme::handle_ctrl_wheel(ctx, self.zoom) {
                 self.set_zoom(ctx, next);
             }
@@ -5137,7 +5632,8 @@ impl eframe::App for MagpieApp {
         theme::apply_visuals(&ctx, &palette);
         let mut actions: Vec<Act> = Vec::new();
 
-        let immersive_reader = self.page == Page::Reader && self.reader_fullscreen;
+        let immersive_reader = (self.page == Page::Reader || self.page == Page::Photo)
+            && self.reader_fullscreen;
 
         // Root Ui from eframe is unbounded; egui Panel/CentralPanel do not lay out correctly.
         if !immersive_reader {
@@ -5156,7 +5652,7 @@ impl eframe::App for MagpieApp {
         let audio_height = if immersive_reader || self.audio.current().is_none() {
             0.0
         } else {
-            30.0
+            34.0
         };
         let content_top = if immersive_reader {
             window.top()
@@ -5196,6 +5692,7 @@ impl eframe::App for MagpieApp {
             } else {
                 const RIGHT_SPLITTER_W: f32 = 6.0;
                 let mut rest = content;
+                let mut audio_strip: Option<egui::Rect> = None;
                 if show_left && content.width() > 620.0 {
                     const SPLITTER_W: f32 = 6.0;
                     let left_w = self
@@ -5293,8 +5790,17 @@ impl eframe::App for MagpieApp {
                 } else {
                     rest
                 };
+                if audio_height > 0.0 {
+                    audio_strip = Some(egui::Rect::from_min_max(
+                        egui::pos2(page_rect.left(), content.bottom()),
+                        egui::pos2(page_rect.right(), content.bottom() + audio_height),
+                    ));
+                }
                 ui.scope_builder(egui::UiBuilder::new().max_rect(page_rect), |ui| {
-                    ui.set_min_size(page_rect.size());
+                    ui.set_min_width(page_rect.width());
+                    if !matches!(self.page, Page::Dashboard) {
+                        ui.set_min_height(page_rect.height());
+                    }
                     match self.page {
                         Page::Dashboard => {
                             egui::ScrollArea::vertical()
@@ -5371,14 +5877,30 @@ impl eframe::App for MagpieApp {
                             let mut back = false;
                             let viewport = ui.max_rect();
                             if let Some(photo) = self.photo.as_mut() {
-                                if photo.show(ui, viewport, &palette, &self.catalog) == Action::Back {
-                                    back = true;
+                                match photo.show(
+                                    ui,
+                                    viewport,
+                                    &palette,
+                                    &self.catalog,
+                                    self.reader_fullscreen,
+                                ) {
+                                    Action::Back => back = true,
+                                    Action::ToggleFullscreen => {
+                                        actions.push(Act::ToggleFullscreen);
+                                    }
+                                    Action::None => {}
                                 }
                             } else {
                                 ui.label("No photo is open.");
                                 back = true;
                             }
                             if back {
+                                if self.reader_fullscreen {
+                                    self.reader_fullscreen = false;
+                                    ctx.send_viewport_cmd(egui::ViewportCommand::Fullscreen(
+                                        false,
+                                    ));
+                                }
                                 self.page = Page::Browse;
                                 self.photo = None;
                             }
@@ -5492,12 +6014,13 @@ impl eframe::App for MagpieApp {
                             );
                         });
                         ui.separator();
+                        let pane = ui.available_rect_before_wrap();
                         match self.right_tab {
                             RightTab::Chat => {
-                                self.show_chat(ui, rail_rect, &palette, &mut actions)
+                                self.show_chat(ui, pane, &palette, &mut actions)
                             }
                             RightTab::Metadata => {
-                                self.show_metadata(ui, rail_rect, &palette, &mut actions)
+                                self.show_metadata(ui, pane, &palette, &mut actions)
                             }
                         }
                         if tab_changed {
@@ -5505,11 +6028,22 @@ impl eframe::App for MagpieApp {
                         }
                     });
                 }
+                if audio_height > 0.0 && audio_strip.is_none() {
+                    audio_strip = Some(egui::Rect::from_min_max(
+                        egui::pos2(content.left(), content.bottom()),
+                        egui::pos2(content.right(), content.bottom() + audio_height),
+                    ));
+                }
+                if let Some(bar) = audio_strip {
+                    ui.scope_builder(egui::UiBuilder::new().max_rect(bar), |ui| {
+                        theme::chrome_frame(&palette).show(ui, |ui| self.audio_bar(ui));
+                    });
+                }
                 ui.advance_cursor_after_rect(content);
             }
         });
 
-        if audio_height > 0.0 {
+        if self.right_open && self.chat.maximized && audio_height > 0.0 {
             let bar = egui::Rect::from_min_max(
                 egui::pos2(content.left(), content.bottom()),
                 egui::pos2(content.right(), content.bottom() + audio_height),

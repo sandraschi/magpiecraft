@@ -106,6 +106,46 @@ pub struct PhotoView {
     controls_visible: bool,
 }
 
+/// Wheel zoom on the photo canvas (fit = 1.0).
+pub fn photo_zoom_step(scroll_y: f32, current: f32) -> f32 {
+    if scroll_y.abs() < 0.01 {
+        return current;
+    }
+    let factor = if scroll_y > 0.0 { 1.0 / 1.12 } else { 1.12 };
+    (current * factor).clamp(ZOOM_MIN, ZOOM_MAX)
+}
+
+fn pointer_in_rect(ctx: &egui::Context, rect: egui::Rect) -> bool {
+    ctx.input(|i| {
+        i.pointer
+            .latest_pos()
+            .or(i.pointer.hover_pos())
+            .is_some_and(|p| rect.contains(p))
+    })
+}
+
+/// Vertical wheel lines/points while the pointer is over `rect`.
+fn wheel_scroll_y(ctx: &egui::Context, rect: egui::Rect) -> f32 {
+    if !pointer_in_rect(ctx, rect) {
+        return 0.0;
+    }
+    ctx.input(|i| {
+        let mut y = i.smooth_scroll_delta().y;
+        if y.abs() < 0.01 {
+            for event in &i.events {
+                if let egui::Event::MouseWheel { delta, .. } = event {
+                    y += delta.y;
+                }
+            }
+        }
+        y
+    })
+}
+
+fn at_default_view(zoom: f32, pan: egui::Vec2) -> bool {
+    zoom <= 1.02 && pan.length_sq() < 4.0
+}
+
 fn resize_for_display(img: DynamicImage, max_edge: u32) -> Result<image::RgbaImage, String> {
     let w = img.width();
     let h = img.height();
@@ -182,6 +222,23 @@ fn error_view(key: &str, title: String, message: String) -> PhotoView {
 impl PhotoView {
     pub fn title(&self) -> &str {
         &self.title
+    }
+
+    pub fn zoom_factor(&self) -> f32 {
+        self.zoom
+    }
+
+    pub fn zoom_in(&mut self) {
+        self.zoom = photo_zoom_step(-10.0, self.zoom);
+    }
+
+    pub fn zoom_out(&mut self) {
+        self.zoom = photo_zoom_step(10.0, self.zoom);
+    }
+
+    pub fn zoom_reset(&mut self) {
+        self.zoom = 1.0;
+        self.pan = egui::Vec2::ZERO;
     }
 
     pub fn open_slideshow(
@@ -325,6 +382,8 @@ impl PhotoView {
         bar_rect: egui::Rect,
         palette: &SkinPalette,
         catalog: &Catalog,
+        viewer_fullscreen: bool,
+        action: &mut Action,
     ) {
         let bar_h = 52.0;
         let bar = egui::Rect::from_min_size(
@@ -378,6 +437,19 @@ impl PhotoView {
                         .rect_filled(rect, 2.0, palette.text_dim.gamma_multiply(0.35));
                     ui.painter().rect_filled(fill, 2.0, palette.accent);
                 }
+                ui.separator();
+                let fs_label = if viewer_fullscreen {
+                    "Exit fullscreen"
+                } else {
+                    "Fullscreen"
+                };
+                if ui
+                    .button(fs_label)
+                    .on_hover_text("F11")
+                    .clicked()
+                {
+                    *action = Action::ToggleFullscreen;
+                }
             });
         });
     }
@@ -388,11 +460,15 @@ impl PhotoView {
         viewport: egui::Rect,
         palette: &SkinPalette,
         catalog: &Catalog,
+        viewer_fullscreen: bool,
     ) -> Action {
         self.poll_texture(ui.ctx());
         self.tick_slideshow(ui.ctx(), catalog);
 
         if ui.input(|i| i.key_pressed(egui::Key::Escape)) {
+            if viewer_fullscreen {
+                return Action::ToggleFullscreen;
+            }
             self.escape_requested = true;
         }
         if ui.input(|i| i.key_pressed(egui::Key::ArrowLeft)) {
@@ -414,6 +490,8 @@ impl PhotoView {
             self.controls_visible = true;
         }
 
+        let mut action = Action::None;
+
         ui.painter()
             .rect_filled(viewport, 0.0, palette.canvas);
 
@@ -434,7 +512,7 @@ impl PhotoView {
                     ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                         ui.label(
                             egui::RichText::new(
-                                "Space play · ←/→ · click sides · Esc back · Ctrl+wheel zoom",
+                                "Wheel zoom · Space play · ←/→ · F11 fullscreen · Esc back",
                             )
                             .small()
                             .color(palette.text_dim),
@@ -453,9 +531,7 @@ impl PhotoView {
                 let response = ui.allocate_rect(inner, egui::Sense::click_and_drag());
                 if let Some(tex) = &self.texture {
                     let size = tex.size_vec2();
-                    let base_scale = (inner.width() / size.x)
-                        .min(inner.height() / size.y)
-                        .min(1.0);
+                    let base_scale = (inner.width() / size.x).min(inner.height() / size.y);
                     let scale = base_scale * self.zoom;
                     let draw_size = size * scale;
                     let center = inner.center() + self.pan;
@@ -466,12 +542,13 @@ impl PhotoView {
                         egui::Rect::from_min_max(egui::pos2(0.0, 0.0), egui::pos2(1.0, 1.0)),
                         egui::Color32::WHITE,
                     );
-                    if response.hovered() {
-                        let scroll = ui.input(|i| i.smooth_scroll_delta.y);
-                        if scroll.abs() > 0.5 && ui.input(|i| i.modifiers.ctrl) {
-                            let factor = if scroll > 0.0 { 1.0 / 1.12 } else { 1.12 };
-                            self.zoom = (self.zoom * factor).clamp(ZOOM_MIN, ZOOM_MAX);
-                        }
+                    let scroll = wheel_scroll_y(ui.ctx(), inner);
+                    if scroll.abs() > 0.01 {
+                        self.zoom = photo_zoom_step(scroll, self.zoom);
+                    }
+                    let pinch = ui.input(|i| i.zoom_delta());
+                    if (pinch - 1.0).abs() > 0.001 && pointer_in_rect(ui.ctx(), inner) {
+                        self.zoom = (self.zoom * pinch).clamp(ZOOM_MIN, ZOOM_MAX);
                     }
                     if response.dragged() {
                         if !self.dragging {
@@ -484,7 +561,10 @@ impl PhotoView {
                         if let Some(pos) = response.interact_pointer_pos() {
                             self.pan = self.pan_origin + (pos - self.drag_origin);
                         }
-                    } else if response.clicked() && !self.dragging {
+                    } else if response.clicked()
+                        && !self.dragging
+                        && at_default_view(self.zoom, self.pan)
+                    {
                         if let Some(pos) = response.interact_pointer_pos() {
                             let x = (pos.x - inner.left()) / inner.width();
                             if x < 0.28 {
@@ -508,16 +588,30 @@ impl PhotoView {
             }
 
             if self.controls_visible {
-                self.paint_slideshow_bar(ui, viewport, palette, catalog);
+                self.paint_slideshow_bar(
+                    ui,
+                    viewport,
+                    palette,
+                    catalog,
+                    viewer_fullscreen,
+                    &mut action,
+                );
             }
         });
-        Action::None
+        action
     }
 }
 
 #[cfg(test)]
 mod tests {
-    use super::Slideshow;
+    use super::{photo_zoom_step, Slideshow, ZOOM_MIN};
+
+    #[test]
+    fn photo_zoom_clamps_and_steps() {
+        assert_eq!(photo_zoom_step(0.0, 1.0), 1.0);
+        assert!((photo_zoom_step(-10.0, 1.0) - 1.12).abs() < 0.001);
+        assert_eq!(photo_zoom_step(10.0, ZOOM_MIN), ZOOM_MIN);
+    }
 
     #[test]
     fn slideshow_wraps_indices() {

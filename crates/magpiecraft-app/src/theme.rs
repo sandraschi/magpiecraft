@@ -331,38 +331,6 @@ fn paint_ornate_double_border(painter: &egui::Painter, rect: egui::Rect, palette
     }
 }
 
-/// Dashboard hero and similar "hero" blocks: one calm panel, no baroque double frame.
-fn hero_panel<R>(
-    ui: &mut egui::Ui,
-    palette: &SkinPalette,
-    add: impl FnOnce(&mut egui::Ui) -> R,
-) -> egui::InnerResponse<R> {
-    let resp = egui::Frame::new()
-        .fill(palette.card)
-        .stroke(Stroke::new(1.0, shell_divider_color(palette)))
-        .corner_radius(CornerRadius::same(10))
-        .inner_margin(egui::Margin::same(16))
-        .show(ui, |ui| {
-            let w = ui.available_width();
-            if w.is_finite() && w > 0.0 {
-                ui.set_width(w);
-            }
-            add(ui)
-        });
-    let rect = resp.response.rect;
-    ui.painter().rect_filled(
-        egui::Rect::from_min_max(rect.min, egui::pos2(rect.right(), rect.top() + 3.0)),
-        CornerRadius {
-            nw: 10,
-            ne: 10,
-            sw: 0,
-            se: 0,
-        },
-        palette.accent,
-    );
-    resp
-}
-
 /// Solid library tree background (damask/grid stays on the main canvas only).
 pub fn tree_surface_frame(palette: &SkinPalette) -> egui::Frame {
     egui::Frame::new()
@@ -376,7 +344,7 @@ pub fn tree_surface_frame(palette: &SkinPalette) -> egui::Frame {
 }
 
 /// Persistent id for the main dashboard scroll area (bump when layout changes).
-pub const MAIN_PAGE_SCROLL_DASHBOARD: &str = "magpie_main_dashboard_v7";
+pub const MAIN_PAGE_SCROLL_DASHBOARD: &str = "magpie_main_dashboard_v8";
 
 /// Splitter between shell regions (not the skin gold card rail).
 pub fn shell_divider_color(palette: &SkinPalette) -> Color32 {
@@ -843,6 +811,13 @@ pub struct DashKpi<'a> {
 }
 
 const KPI_MIN_WIDTH: f32 = 148.0;
+const STATS_CARD_MIN_WIDTH: f32 = 212.0;
+
+/// Column count for statistics library/drive cards from the pane width.
+pub fn stats_card_columns(available: f32, gap: f32) -> usize {
+    let fit = ((available + gap) / (STATS_CARD_MIN_WIDTH + gap)).floor();
+    (fit as usize).clamp(1, 5)
+}
 
 fn kpi_columns(available: f32, gap: f32) -> usize {
     let fit = ((available + gap) / (KPI_MIN_WIDTH + gap)).floor();
@@ -907,103 +882,77 @@ pub fn kpi_grid(
     picked
 }
 
-/// Dashboard hero: accent band, title, tagline, body copy, live collection stats.
-pub fn dashboard_hero(
+/// Compact dashboard title strip (KPI tiles below hold the numbers).
+pub fn dashboard_header(
     ui: &mut egui::Ui,
     palette: &SkinPalette,
-    _decor: &DecorOpts,
-    libraries: usize,
-    items: usize,
-    bytes: i64,
     title: &str,
     tagline: &str,
-    body: &str,
+    hint: &str,
     actions: impl FnOnce(&mut egui::Ui),
 ) {
-    hero_panel(ui, palette, |ui| {
-        ui.horizontal(|ui| {
-            let (mark_rect, _) =
-                ui.allocate_exact_size(egui::vec2(56.0, 56.0), egui::Sense::hover());
-            ui.painter()
-                .rect_filled(mark_rect, CornerRadius::same(12), palette.accent);
-            let on_mark = if palette.is_light {
-                Color32::WHITE
-            } else {
-                palette.canvas
-            };
-            ui.painter().text(
-                mark_rect.center(),
-                egui::Align2::CENTER_CENTER,
-                "M",
-                egui::FontId::new(30.0, egui::FontFamily::Proportional),
-                on_mark,
-            );
-            ui.vertical(|ui| {
-                ui.label(
-                    egui::RichText::new(title)
-                        .size(27.0)
-                        .strong()
-                        .color(palette.text),
+    let resp = egui::Frame::new()
+        .fill(palette.card)
+        .stroke(Stroke::new(1.0, shell_divider_color(palette)))
+        .corner_radius(CornerRadius::same(8))
+        .inner_margin(egui::Margin::symmetric(14, 10))
+        .show(ui, |ui| {
+            ui.horizontal(|ui| {
+                ui.spacing_mut().item_spacing.x = 12.0;
+                let (mark_rect, _) =
+                    ui.allocate_exact_size(egui::vec2(40.0, 40.0), egui::Sense::hover());
+                ui.painter()
+                    .rect_filled(mark_rect, CornerRadius::same(8), palette.accent);
+                let on_mark = if palette.is_light {
+                    Color32::WHITE
+                } else {
+                    palette.canvas
+                };
+                ui.painter().text(
+                    mark_rect.center(),
+                    egui::Align2::CENTER_CENTER,
+                    "M",
+                    egui::FontId::new(22.0, egui::FontFamily::Proportional),
+                    on_mark,
                 );
-                ui.label(
-                    egui::RichText::new(tagline)
-                        .size(15.0)
-                        .color(palette.accent_dim),
-                );
-            });
-        });
-        if !body.is_empty() {
-            ui.add_space(10.0);
-            ui.label(
-                egui::RichText::new(body)
-                    .size(13.5)
-                    .color(dim_text(ui)),
-            );
-        }
-        ui.add_space(14.0);
-        ui.columns(3, |cols| {
-            let chips = [
-                ("Libraries", libraries.to_string()),
-                ("Indexed items", items.to_string()),
-                ("On disk", human_bytes(bytes)),
-            ];
-            for (col, (label, value)) in cols.iter_mut().zip(chips) {
-                col.vertical_centered(|ui| {
+                ui.vertical(|ui| {
+                    ui.spacing_mut().item_spacing.y = 2.0;
                     ui.label(
-                        egui::RichText::new(label)
-                            .size(11.5)
-                            .color(dim_text(ui)),
-                    );
-                    ui.label(
-                        egui::RichText::new(value)
-                            .size(22.0)
+                        egui::RichText::new(title)
+                            .size(20.0)
                             .strong()
                             .color(palette.text),
                     );
+                    ui.label(
+                        egui::RichText::new(tagline)
+                            .size(12.5)
+                            .color(palette.accent_dim),
+                    );
                 });
+                ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                    actions(ui);
+                });
+            });
+            if !hint.is_empty() {
+                ui.add_space(4.0);
+                ui.label(
+                    egui::RichText::new(hint)
+                        .size(11.5)
+                        .color(dim_text(ui)),
+                );
             }
         });
-        ui.add_space(12.0);
-        ui.separator();
-        ui.add_space(10.0);
-        actions(ui);
-    });
-}
-
-fn human_bytes(n: i64) -> String {
-    let mut value = n as f64;
-    let mut unit = 0usize;
-    while value >= 1024.0 && unit < 4 {
-        value /= 1024.0;
-        unit += 1;
-    }
-    match unit {
-        0 => format!("{n} B"),
-        1 => format!("{value:.1} KiB"),
-        2 => format!("{value:.1} MiB"),
-        3 => format!("{value:.1} GiB"),
-        _ => format!("{value:.2} TiB"),
-    }
+    let rect = resp.response.rect;
+    ui.painter().rect_filled(
+        egui::Rect::from_min_max(rect.min, egui::pos2(rect.right(), rect.top() + 2.0)),
+        CornerRadius {
+            nw: 8,
+            ne: 8,
+            sw: 0,
+            se: 0,
+        },
+        palette.accent,
+    );
 }
 
 /// One pillar tile on the dashboard (video, audio, pictures, text).

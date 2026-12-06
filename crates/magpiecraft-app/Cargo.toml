@@ -26,3 +26,5 @@ eframe.workspace = true
 egui.workspace = true
 clap.workspace = true
 fast_image_resize = { version = "6", features = ["image"] }
+md5 = "0.7"
+ureq = { version = "2", default-features = false, features = ["tls"] }

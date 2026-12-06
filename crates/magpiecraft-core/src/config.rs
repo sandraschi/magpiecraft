@@ -248,6 +248,15 @@ pub struct Settings {
     /// Shader scene id when `visualizer_engine` is `shader` (see butterchurn-mcp toolbox).
     #[serde(default = "default_visualizer_scene")]
     pub visualizer_scene: String,
+    /// Submit listens to Last.fm when credentials and a session key are set.
+    #[serde(default)]
+    pub scrobble_enabled: bool,
+    /// Last.fm username (must match the authorised session).
+    #[serde(default)]
+    pub lastfm_username: String,
+    /// Session key from Last.fm after API authorisation.
+    #[serde(default)]
+    pub lastfm_session_key: String,
 }
 
 fn default_browse_layout() -> String {
@@ -345,6 +354,9 @@ impl Default for Settings {
             butterchurn_web_url: default_butterchurn_web_url(),
             visualizer_engine: default_visualizer_engine(),
             visualizer_scene: default_visualizer_scene(),
+            scrobble_enabled: false,
+            lastfm_username: String::new(),
+            lastfm_session_key: String::new(),
         }
     }
 }
@@ -402,6 +414,8 @@ impl Settings {
         if self.visualizer_scene.is_empty() {
             self.visualizer_scene = default_visualizer_scene();
         }
+        self.lastfm_username = self.lastfm_username.trim().to_string();
+        self.lastfm_session_key = self.lastfm_session_key.trim().to_string();
         if self.media_folder.trim().is_empty() {
             self.media_folder = "Multimedia Files".to_string();
         } else {

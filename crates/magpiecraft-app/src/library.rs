@@ -174,6 +174,22 @@ fn sort_items(items: &mut [ItemView], sort: &str) {
     }
 }
 
+/// Export one library root (all folders and items at top level) to manifests/.
+pub fn export_library_root_tsv(catalog: &Catalog, library_key: &str) -> Result<PathBuf, String> {
+    let browse = catalog
+        .browse(Some(library_key))
+        .map_err(|e| e.to_string())?;
+    let state = BrowseState {
+        browse,
+        filter: String::new(),
+        search: None,
+        pillar_filter: None,
+        continue_row: Vec::new(),
+        load_error: None,
+    };
+    export_filtered_tsv(catalog, &state, Some(library_key))
+}
+
 /// Export the currently filtered folder contents to a TSV under manifests/.
 pub fn export_filtered_tsv(
     catalog: &Catalog,
