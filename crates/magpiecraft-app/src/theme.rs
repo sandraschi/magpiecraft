@@ -207,7 +207,7 @@ pub fn card(
         .inner_margin(egui::Margin::same(10))
         .show(ui, |ui| {
             if let Some(colour) = accent {
-                let rect = ui.max_rect();
+                let rect = ui.clip_rect();
                 ui.painter().rect_filled(
                     egui::Rect::from_min_size(rect.min, egui::vec2(3.0, rect.height())),
                     0.0,
@@ -414,6 +414,106 @@ pub fn kpi_grid(
         base += chunk.len();
     }
     picked
+}
+
+/// Dashboard hero: accent band, title, tagline, body copy, live collection stats.
+pub fn dashboard_hero(
+    ui: &mut egui::Ui,
+    palette: &SkinPalette,
+    decor: &DecorOpts,
+    libraries: usize,
+    items: usize,
+    bytes: i64,
+    title: &str,
+    tagline: &str,
+    body: &str,
+    actions: impl FnOnce(&mut egui::Ui),
+) {
+    card(ui, palette, Some(palette.accent), decor, |ui| {
+        let full = ui.clip_rect();
+        let band_h = 4.0;
+        ui.painter().rect_filled(
+            egui::Rect::from_min_max(full.min, egui::pos2(full.right(), full.top() + band_h)),
+            0.0,
+            palette.accent,
+        );
+        ui.add_space(band_h + 6.0);
+        ui.horizontal(|ui| {
+            let (mark_rect, _) =
+                ui.allocate_exact_size(egui::vec2(52.0, 52.0), egui::Sense::hover());
+            ui.painter()
+                .rect_filled(mark_rect, 10.0, palette.accent_dim);
+            ui.painter().text(
+                mark_rect.center(),
+                egui::Align2::CENTER_CENTER,
+                "M",
+                egui::FontId::new(28.0, egui::FontFamily::Proportional),
+                if palette.is_light {
+                    Color32::WHITE
+                } else {
+                    palette.canvas
+                },
+            );
+            ui.vertical(|ui| {
+                ui.label(
+                    egui::RichText::new(title)
+                        .size(28.0)
+                        .strong()
+                        .color(palette.text),
+                );
+                ui.label(
+                    egui::RichText::new(tagline)
+                        .size(15.0)
+                        .color(palette.accent_dim),
+                );
+            });
+        });
+        ui.add_space(10.0);
+        ui.label(
+            egui::RichText::new(body)
+                .size(14.5)
+                .color(dim_text(ui)),
+        );
+        ui.add_space(12.0);
+        ui.horizontal_wrapped(|ui| {
+            let chips = [
+                ("Libraries", libraries.to_string()),
+                ("Indexed items", items.to_string()),
+                ("On disk", human_bytes(bytes)),
+            ];
+            for (label, value) in chips {
+                ui.vertical(|ui| {
+                    ui.label(
+                        egui::RichText::new(label)
+                            .size(11.0)
+                            .color(dim_text(ui)),
+                    );
+                    ui.label(egui::RichText::new(value).size(17.0).strong());
+                });
+                ui.add_space(16.0);
+            }
+        });
+        ui.add_space(14.0);
+        ui.separator();
+        ui.add_space(8.0);
+        actions(ui);
+    });
+}
+
+fn human_bytes(n: i64) -> String {
+    let mut value = n as f64;
+    let mut unit = 0usize;
+    while value >= 1024.0 && unit < 4 {
+        value /= 1024.0;
+        unit += 1;
+    }
+    match unit {
+        0 => format!("{n} B"),
+        1 => format!("{value:.1} KiB"),
+        2 => format!("{value:.1} MiB"),
+        3 => format!("{value:.1} GiB"),
+        _ => format!("{value:.2} TiB"),
+    }
 }
 
 /// One pillar tile on the dashboard (video, audio, pictures, text).

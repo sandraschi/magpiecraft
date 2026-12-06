@@ -206,6 +206,9 @@ pub struct Settings {
     /// Left tree width in points. Drag the splitter between tree and grid.
     #[serde(default = "default_left_width")]
     pub left_width: f32,
+    /// Right inspector/chat rail width. Drag the splitter between grid and rail.
+    #[serde(default = "default_right_width")]
+    pub right_width: f32,
     /// Right rail open. Persisted so chat/inspector stay where left.
     #[serde(default = "default_true")]
     pub right_open: bool,
@@ -284,6 +287,10 @@ fn default_left_width() -> f32 {
     250.0
 }
 
+fn default_right_width() -> f32 {
+    340.0
+}
+
 impl Default for Settings {
     fn default() -> Self {
         Settings {
@@ -307,6 +314,7 @@ impl Default for Settings {
             media_folder: "Multimedia Files".to_string(),
             left_open: true,
             left_width: default_left_width(),
+            right_width: default_right_width(),
             right_open: true,
             right_tab: "chat".to_string(),
             volume: 1.0,
@@ -339,6 +347,7 @@ impl Settings {
         self.backdrop_amount = self.backdrop_amount.clamp(0.0, 2.0);
         self.volume = self.volume.clamp(0.0, 1.0);
         self.left_width = self.left_width.clamp(160.0, 520.0);
+        self.right_width = self.right_width.clamp(260.0, 520.0);
         if self.locale != "de" {
             self.locale = "en".to_string();
         }

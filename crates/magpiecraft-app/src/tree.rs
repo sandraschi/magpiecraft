@@ -126,26 +126,16 @@ fn tree_selectable_label(
     label_width: f32,
     accent: bool,
 ) -> bool {
-    let row_h = ui.spacing().interact_size.y;
     let width = label_width.max(48.0);
-    let (rect, response) =
-        ui.allocate_exact_size(egui::vec2(width, row_h), egui::Sense::click());
-    if ui.is_rect_visible(rect) {
-        if selected {
-            ui.painter()
-                .rect_filled(rect, 2.0, ui.visuals().selection.bg_fill);
-        }
+    ui.scope(|ui| {
+        ui.set_width(width);
         let mut rich = egui::RichText::new(text).small();
         if accent {
             rich = rich.strong().color(palette.accent);
         }
-        let inner = rect.shrink2(egui::vec2(4.0, 0.0));
-        ui.scope_builder(egui::UiBuilder::new().max_rect(inner), |ui| {
-            ui.set_clip_rect(rect);
-            ui.add(egui::Label::new(rich).truncate());
-        });
-    }
-    response.clicked()
+        ui.selectable_label(selected, rich).clicked()
+    })
+    .inner
 }
 
 /// Draw the tree. Returns navigation/selection for clicks. The `tree`

@@ -504,7 +504,16 @@ pub fn show(
 
     if state.browse.folders.is_empty() && state.browse.items.is_empty() {
         ui.add_space(16.0);
-        if let Some(err) = state.load_error.clone() {
+        let filter_active = !state.filter.trim().is_empty();
+        if filter_active {
+            ui.label(
+                egui::RichText::new(format!(
+                    "Filter \"{}\" hides everything in this folder. Clear the filter box above.",
+                    state.filter.trim()
+                ))
+                .color(palette.accent),
+            );
+        } else if let Some(err) = state.load_error.clone() {
             ui.label(egui::RichText::new(err).color(palette.accent));
             ui.label(
                 egui::RichText::new(

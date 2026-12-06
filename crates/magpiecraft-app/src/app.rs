@@ -166,6 +166,8 @@ pub(crate) enum Act {
     ChatSend,
     ChatClear,
     ChatPrompt,
+    /// Open chat and send a one-shot user message (dashboard agent shortcuts).
+    ChatAsk(String),
     CheckDrives,
     FocusProblem {
         key: String,
@@ -212,11 +214,13 @@ pub struct MagpieApp {
     /// Right rail visibility and tab. The rail shows chat or the inspector.
     right_open: bool,
     right_tab: RightTab,
+    right_width: f32,
     /// Inspector cache, rebuilt when the selection changes.
     inspect_key: Option<String>,
     inspect_title: String,
     inspect_sub: String,
     inspect_kind: String,
+    inspect_description: String,
     inspect_rows: Vec<(String, String)>,
     covers: CoverCache,
     posters: PosterCache,
@@ -351,6 +355,7 @@ impl MagpieApp {
         let volume = settings.volume;
         let left_open = settings.left_open;
         let left_width = settings.left_width;
+        let right_width = settings.right_width;
         let right_open = settings.right_open;
         let right_tab = if settings.right_tab.trim().eq_ignore_ascii_case("inspector") {
             RightTab::Inspector
@@ -380,10 +385,12 @@ impl MagpieApp {
             libraries: Vec::new(),
             right_open,
             right_tab,
+            right_width,
             inspect_key: None,
             inspect_title: String::new(),
             inspect_sub: String::new(),
             inspect_kind: String::new(),
+            inspect_description: String::new(),
             inspect_rows: Vec::new(),
             covers: CoverCache::new(),
             posters: PosterCache::new(catalog.paths().clone()),
@@ -524,12 +531,37 @@ impl MagpieApp {
         self.save_settings();
     }
 
-    fn refresh(&mut self) {
-        let (browse, error) = BrowseState::load(&mut self.catalog, self.browse_key.clone());
-        self.browse = browse;
+    fn reload_browse_grid(&mut self) {
+        let (loaded, error) = BrowseState::load(&mut self.catalog, self.browse_key.clone());
+        self.browse.browse = loaded.browse;
+        self.browse.continue_row = loaded.continue_row;
+        self.browse.load_error = loaded.load_error;
         if let Some(e) = error {
             self.status = e;
         }
+    }
+
+    /// Navigate from the tree or breadcrumbs: always leave the dashboard and show the grid.
+    fn open_browse_at(&mut self, key: Option<String>, select: Selection) {
+        self.browse_key = key;
+        self.browse.search = None;
+        self.browse.pillar_filter = None;
+        self.browse.filter.clear();
+        self.selection = Some(select);
+        self.page = Page::Browse;
+        self.right_open = true;
+        self.right_tab = RightTab::Inspector;
+        self.reload_browse_grid();
+    }
+
+    fn refresh(&mut self) {
+        let search = self.browse.search.clone();
+        let pillar = self.browse.pillar_filter;
+        let filter = self.browse.filter.clone();
+        self.reload_browse_grid();
+        self.browse.search = search;
+        self.browse.pillar_filter = pillar;
+        self.browse.filter = filter;
         self.stats = self.catalog.stats().ok();
         self.library_problems = self.catalog.library_problems(200).unwrap_or_default();
         self.poster_stats = self.catalog.poster_stats().unwrap_or_default();
@@ -669,9 +701,12 @@ impl MagpieApp {
     fn follow_nav(&mut self, nav: Nav) {
         match nav {
             Nav::Open(key) => {
-                self.browse_key = key;
                 self.browse.search = None;
-                self.refresh();
+                self.browse.pillar_filter = None;
+                self.browse.filter.clear();
+                self.browse_key = key;
+                self.page = Page::Browse;
+                self.reload_browse_grid();
             }
             Nav::Read(key) => self.open_reader(key),
             Nav::Launch(key) => {
@@ -1513,6 +1548,13 @@ impl MagpieApp {
                 Act::ChatPrompt => {
                     self.chat.show_prompt = !self.chat.show_prompt;
                 }
+                Act::ChatAsk(text) => {
+                    self.right_open = true;
+                    self.right_tab = RightTab::Chat;
+                    self.persist_shell();
+                    self.chat.input = text;
+                    self.send_chat();
+                }
                 Act::CheckDrives => self.start_drive_check(),
                 Act::FocusProblem {
                     key,
@@ -1587,6 +1629,7 @@ impl MagpieApp {
                     self.page = Page::Browse;
                     self.browse.search = None;
                     self.browse.pillar_filter = None;
+                    self.browse.filter.clear();
                     self.refresh();
                 }
                 Act::BrowsePillar(pillar) => self.open_pillar_browse(pillar),
@@ -1692,6 +1735,7 @@ impl MagpieApp {
     fn persist_shell(&mut self) {
         self.settings.left_open = self.left_open;
         self.settings.left_width = self.left_width.clamp(160.0, 520.0);
+        self.settings.right_width = self.right_width.clamp(260.0, 520.0);
         self.settings.right_open = self.right_open;
         self.settings.right_tab = if self.right_tab == RightTab::Inspector {
             "inspector".to_string()
@@ -1710,7 +1754,8 @@ impl MagpieApp {
                 self.browse.pillar_filter = Some(pillar);
                 self.browse.search = Some(view);
                 self.page = Page::Browse;
-                self.refresh();
+                self.stats = self.catalog.stats().ok();
+                self.libraries = self.catalog.libraries().unwrap_or_default();
             }
             Err(e) => self.status = format!("pillar browse failed: {e}"),
         }
@@ -1786,7 +1831,7 @@ impl MagpieApp {
     }
 
     fn menu_bar(&mut self, ui: &mut egui::Ui, actions: &mut Vec<Act>) {
-        egui::MenuBar::new().ui(ui, |ui| {
+        ui.horizontal(|ui| {
             ui.menu_button("File", |ui| {
                 if ui.button("Add library...").clicked() {
                     actions.push(Act::AddLibrary);
@@ -1836,7 +1881,7 @@ impl MagpieApp {
                 ui.menu_button("Skin", |ui| {
                     for skin in SkinId::ALL {
                         let mut checked = self.skin == skin;
-                        if ui.checkbox(&mut checked, skin.label()).changed() {
+                        if ui.checkbox(&mut checked, skin.label()).changed() && checked {
                             actions.push(Act::Skin(skin));
                             ui.close();
                         }
@@ -2920,6 +2965,7 @@ impl MagpieApp {
         self.inspect_title.clear();
         self.inspect_sub.clear();
         self.inspect_kind.clear();
+        self.inspect_description.clear();
         let Some(sel) = self.selection.clone() else {
             return;
         };
@@ -3000,6 +3046,32 @@ impl MagpieApp {
                 }
             }
         }
+        self.promote_inspector_description();
+    }
+
+    fn promote_inspector_description(&mut self) {
+        if !self.inspect_sub.is_empty() && self.inspect_description.is_empty() {
+            self.inspect_description = self.inspect_sub.clone();
+            self.inspect_sub.clear();
+        }
+        let Some(idx) = self.inspect_rows.iter().position(|(k, _)| {
+            matches!(
+                k.to_ascii_lowercase().as_str(),
+                "description" | "summary" | "overview" | "plot" | "synopsis"
+            )
+        }) else {
+            return;
+        };
+        let (_, body) = self.inspect_rows.remove(idx);
+        if body.trim().is_empty() {
+            return;
+        }
+        if self.inspect_description.is_empty() {
+            self.inspect_description = body;
+        } else {
+            self.inspect_description.push_str("\n\n");
+            self.inspect_description.push_str(&body);
+        }
     }
 
     /// The inspector tab: metadata for the single-click selection, plus an
@@ -3013,13 +3085,24 @@ impl MagpieApp {
         actions: &mut Vec<Act>,
     ) {
         ui.style_mut().wrap_mode = Some(egui::TextWrapMode::Wrap);
+        let rail_h = ui.max_rect().height();
         egui::Frame::NONE
             .fill(palette.card)
             .stroke(egui::Stroke::new(1.0, palette.border))
             .inner_margin(egui::Margin::same(8))
             .show(ui, |ui| {
+                ui.set_min_height((rail_h - 16.0).max(120.0));
+                ui.horizontal(|ui| {
+                    ui.label(egui::RichText::new("Inspector").size(17.0).strong());
+                    ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                        if self.selection.is_some()
+                            && ui.small_button("Open").clicked()
+                        {
+                            actions.push(Act::OpenSelection);
+                        }
+                    });
+                });
                 if self.selection.is_none() {
-                    ui.label(egui::RichText::new("Inspector").size(19.0).strong());
                     ui.label(
                         egui::RichText::new(
                             "Single-click any card or tree node to inspect it here. \
@@ -3030,28 +3113,37 @@ impl MagpieApp {
                     return;
                 }
                 self.refresh_inspector();
-                ui.label(egui::RichText::new(self.inspect_kind.clone()).strong());
-                ui.label(egui::RichText::new(self.inspect_title.clone()).size(16.0));
-                if !self.inspect_sub.is_empty() {
-                    ui.label(
-                        egui::RichText::new(self.inspect_sub.clone()).color(theme::dim_text(ui)),
-                    );
-                }
-                ui.add_space(6.0);
-                egui::Grid::new("inspector_grid")
-                    .num_columns(2)
-                    .spacing([8.0, 4.0])
+                egui::ScrollArea::vertical()
+                    .auto_shrink([false, false])
                     .show(ui, |ui| {
-                        for (k, v) in self.inspect_rows.clone() {
-                            ui.label(egui::RichText::new(k).color(theme::dim_text(ui)));
-                            ui.label(v);
-                            ui.end_row();
+                        ui.label(egui::RichText::new(self.inspect_kind.clone()).strong());
+                        ui.label(egui::RichText::new(self.inspect_title.clone()).size(16.0));
+                        if !self.inspect_description.is_empty() {
+                            ui.add_space(4.0);
+                            ui.label(egui::RichText::new("Description").strong());
+                            ui.label(&self.inspect_description);
+                        } else if !self.inspect_sub.is_empty() {
+                            ui.label(
+                                egui::RichText::new(self.inspect_sub.clone())
+                                    .color(theme::dim_text(ui)),
+                            );
+                        }
+                        ui.add_space(6.0);
+                        egui::Grid::new("inspector_grid")
+                            .num_columns(2)
+                            .spacing([8.0, 4.0])
+                            .show(ui, |ui| {
+                                for (k, v) in self.inspect_rows.clone() {
+                                    ui.label(egui::RichText::new(k).color(theme::dim_text(ui)));
+                                    ui.label(v);
+                                    ui.end_row();
+                                }
+                            });
+                        ui.add_space(8.0);
+                        if ui.button("Open").clicked() {
+                            actions.push(Act::OpenSelection);
                         }
                     });
-                ui.add_space(6.0);
-                if ui.button("Open").clicked() {
-                    actions.push(Act::OpenSelection);
-                }
             });
     }
 
@@ -3628,20 +3720,17 @@ impl MagpieApp {
         let stats = self.stats.clone().unwrap_or_default();
         let loc = self.locale();
         let decor = self.decor();
-        theme::card(ui, palette, Some(palette.accent), &decor, |ui| {
-            ui.label(
-                egui::RichText::new(t(Str::DashboardHeroTitle, loc))
-                    .size(24.0)
-                    .strong(),
-            );
-            ui.add_space(6.0);
-            ui.label(
-                egui::RichText::new(t(Str::DashboardHeroSub, loc))
-                    .size(13.5)
-                    .color(theme::dim_text(ui)),
-            );
-            ui.add_space(12.0);
-            ui.horizontal(|ui| {
+        theme::dashboard_hero(
+            ui,
+            palette,
+            &decor,
+            stats.libraries,
+            stats.items,
+            stats.bytes,
+            t(Str::DashboardHeroTitle, loc),
+            t(Str::DashboardHeroTagline, loc),
+            t(Str::DashboardHeroSub, loc),
+            |ui| {
                 if ui.button(t(Str::BrowseLibraries, loc)).clicked() {
                     actions.push(Act::GoLibraries);
                 }
@@ -3665,8 +3754,8 @@ impl MagpieApp {
                         actions.push(Act::GoStats);
                     }
                 });
-            });
-        });
+            },
+        );
         ui.add_space(10.0);
         let pillars = [
             DashMediaPillar {
@@ -3903,14 +3992,29 @@ impl MagpieApp {
                     .color(theme::dim_text(ui)),
             );
             ui.add_space(6.0);
-            ui.horizontal(|ui| {
+            ui.horizontal_wrapped(|ui| {
                 if ui.button("Open Chat").clicked() {
                     actions.push(Act::ShowChat);
                 }
-                if ui.button("Getting started").clicked() {
-                    actions.push(Act::GoOnboarding);
+                if ui.button("Ask: posters").clicked() {
+                    actions.push(Act::ChatAsk(
+                        "Call catalog_poster_stats and summarize poster coverage, uncached count, and top sources.".into(),
+                    ));
                 }
-                if ui.button("Help: Skills").clicked() {
+                if ui.button("Ask: harvest").clicked() {
+                    actions.push(Act::ChatAsk(
+                        "Call catalog_harvest_status and summarize enrichment rows per source and the latest runs.".into(),
+                    ));
+                }
+                if ui.button("Ask: hygiene").clicked() {
+                    actions.push(Act::ChatAsk(
+                        "Call catalog_library_problems with limit 30 and list missing and unopened items briefly.".into(),
+                    ));
+                }
+                if ui.button("Tools (MCP)").clicked() {
+                    actions.push(Act::HelpTab(HelpTab::Docs));
+                }
+                if ui.button("Skills").clicked() {
                     actions.push(Act::HelpTab(HelpTab::Skills));
                 }
             });
@@ -4895,11 +4999,14 @@ impl eframe::App for MagpieApp {
             }
         }
 
-        let content = ui.max_rect();
         let show_left = self.left_open && self.page != Page::Reader;
         let show_right_rail = self.right_open && self.page != Page::Reader && !immersive_reader;
 
-        ui.scope_builder(egui::UiBuilder::new().max_rect(content), |ui| {
+        egui::CentralPanel::default()
+            .frame(egui::Frame::NONE)
+            .show(ui, |ui| {
+            let content = ui.max_rect();
+            ui.scope_builder(egui::UiBuilder::new().max_rect(content), |ui| {
             let palette = self.palette();
             theme::paint_backdrop(ui, &palette, content, &self.decor());
             if self.right_open && self.chat.maximized {
@@ -4908,92 +5015,37 @@ impl eframe::App for MagpieApp {
                     RightTab::Inspector => self.show_inspector(ui, content, &palette, &mut actions),
                 }
             } else {
+                const SPLITTER_W: f32 = 6.0;
+                const RIGHT_SPLITTER_W: f32 = 6.0;
+                let mut left_rect: Option<egui::Rect> = None;
                 let mut rest = content;
                 if show_left && content.width() > 620.0 {
-                    const SPLITTER_W: f32 = 6.0;
                     let left_w = self
                         .left_width
                         .clamp(160.0, 520.0)
                         .min(content.width() * 0.5);
-                    let left_rect = egui::Rect::from_min_max(
+                    let rect = egui::Rect::from_min_max(
                         content.min,
                         egui::pos2(content.left() + left_w, content.bottom()),
                     );
-                    let sel_key = self.selection.as_ref().map(|s| s.key.as_str());
-                    let tree_out =
-                        ui.scope_builder(egui::UiBuilder::new().max_rect(left_rect), |ui| {
-                            crate::tree::show_tree(
-                                ui,
-                                &palette,
-                                &self.catalog,
-                                &self.libraries,
-                                &mut self.tree_ui,
-                                &self.browse_key,
-                                sel_key,
-                            )
-                        });
-                    self.drain_tree_browse_queue();
-                    match tree_out.inner {
-                        crate::tree::TreeOut::None => {}
-                        crate::tree::TreeOut::Open { key, select } => {
-                            self.browse_key = key;
-                            self.browse.search = None;
-                            self.selection = Some(select);
-                            self.page = Page::Browse;
-                            self.right_open = true;
-                            self.right_tab = RightTab::Inspector;
-                            self.refresh();
-                        }
-                        crate::tree::TreeOut::Select(select) => {
-                            self.selection = Some(select);
-                            self.right_open = true;
-                            self.right_tab = RightTab::Inspector;
-                        }
-                    }
-                    let split_x = left_rect.right();
-                    let splitter_rect = egui::Rect::from_min_max(
-                        egui::pos2(split_x, content.top()),
-                        egui::pos2(split_x + SPLITTER_W, content.bottom()),
-                    );
-                    let split_id = ui.scope_id().with("left_tree_splitter");
-                    let split_resp =
-                        ui.interact(splitter_rect, split_id, egui::Sense::drag());
-                    if split_resp.dragged() {
-                        self.left_width = (self.left_width + split_resp.drag_delta().x)
-                            .clamp(160.0, 520.0)
-                            .min(content.width() * 0.5);
-                    }
-                    if split_resp.drag_stopped() {
-                        self.persist_shell();
-                    }
-                    if split_resp.hovered() || split_resp.dragged() {
-                        ui.ctx()
-                            .set_cursor_icon(egui::CursorIcon::ResizeHorizontal);
-                    }
-                    ui.painter().line_segment(
-                        [
-                            egui::pos2(split_x + SPLITTER_W * 0.5, content.top()),
-                            egui::pos2(split_x + SPLITTER_W * 0.5, content.bottom()),
-                        ],
-                        egui::Stroke::new(
-                            if split_resp.hovered() || split_resp.dragged() {
-                                2.0
-                            } else {
-                                1.0
-                            },
-                            palette.border,
-                        ),
-                    );
+                    left_rect = Some(rect);
+                    let split_x = rect.right();
                     rest = egui::Rect::from_min_max(
                         egui::pos2(split_x + SPLITTER_W + 2.0, content.top()),
                         content.right_bottom(),
                     );
                 }
-                let page_rect = if show_right_rail && rest.width() > 460.0 {
-                    let rail_w = 340.0f32.clamp(260.0, 380.0).min(rest.width() * 0.85);
+                let rail_w = if show_right_rail && rest.width() > 460.0 {
+                    self.right_width
+                        .clamp(260.0, 520.0)
+                        .min(rest.width() * 0.85)
+                } else {
+                    0.0
+                };
+                let page_rect = if rail_w > 0.0 {
                     egui::Rect::from_min_max(
                         rest.min,
-                        egui::pos2(rest.right() - rail_w, rest.bottom()),
+                        egui::pos2(rest.right() - rail_w - RIGHT_SPLITTER_W, rest.bottom()),
                     )
                 } else {
                     rest
@@ -5108,10 +5160,43 @@ impl eframe::App for MagpieApp {
                         }
                     },
                 );
-                if show_right_rail && !self.chat.maximized && rest.width() > 460.0 {
-                    let rail_w = 340.0f32.clamp(260.0, 380.0).min(rest.width() * 0.85);
+                if show_right_rail && !self.chat.maximized && rail_w > 0.0 {
+                    let split_x = rest.right() - rail_w - RIGHT_SPLITTER_W;
+                    let splitter_rect = egui::Rect::from_min_max(
+                        egui::pos2(split_x, rest.top()),
+                        egui::pos2(split_x + RIGHT_SPLITTER_W, rest.bottom()),
+                    );
+                    let split_id = ui.scope_id().with("right_rail_splitter");
+                    let split_resp =
+                        ui.interact(splitter_rect, split_id, egui::Sense::drag());
+                    if split_resp.dragged() {
+                        self.right_width = (self.right_width - split_resp.drag_delta().x)
+                            .clamp(260.0, 520.0)
+                            .min(rest.width() * 0.85);
+                    }
+                    if split_resp.drag_stopped() {
+                        self.persist_shell();
+                    }
+                    if split_resp.hovered() || split_resp.dragged() {
+                        ui.ctx()
+                            .set_cursor_icon(egui::CursorIcon::ResizeHorizontal);
+                    }
+                    ui.painter().line_segment(
+                        [
+                            egui::pos2(split_x + RIGHT_SPLITTER_W * 0.5, rest.top()),
+                            egui::pos2(split_x + RIGHT_SPLITTER_W * 0.5, rest.bottom()),
+                        ],
+                        egui::Stroke::new(
+                            if split_resp.hovered() || split_resp.dragged() {
+                                2.0
+                            } else {
+                                1.0
+                            },
+                            palette.border,
+                        ),
+                    );
                     let rail_rect = egui::Rect::from_min_max(
-                        egui::pos2(rest.right() - rail_w, rest.top()),
+                        egui::pos2(split_x + RIGHT_SPLITTER_W + 2.0, rest.top()),
                         egui::pos2(rest.right(), rest.bottom()),
                     );
                     ui.scope_builder(egui::UiBuilder::new().max_rect(rail_rect), |ui| {
@@ -5156,7 +5241,76 @@ impl eframe::App for MagpieApp {
                         }
                     });
                 }
+                if let Some(left_rect) = left_rect {
+                    let sel_key = self.selection.as_ref().map(|s| s.key.as_str());
+                    let tree_out =
+                        ui.scope_builder(egui::UiBuilder::new().max_rect(left_rect), |ui| {
+                            egui::Frame::new()
+                                .fill(palette.card)
+                                .inner_margin(egui::Margin::same(6))
+                                .stroke(egui::Stroke::new(1.0, palette.border))
+                                .show(ui, |ui| {
+                                    crate::tree::show_tree(
+                                        ui,
+                                        &palette,
+                                        &self.catalog,
+                                        &self.libraries,
+                                        &mut self.tree_ui,
+                                        &self.browse_key,
+                                        sel_key,
+                                    )
+                                })
+                                .inner
+                        });
+                    self.drain_tree_browse_queue();
+                    match tree_out.inner {
+                        crate::tree::TreeOut::None => {}
+                        crate::tree::TreeOut::Open { key, select } => {
+                            self.open_browse_at(key, select);
+                        }
+                        crate::tree::TreeOut::Select(select) => {
+                            self.selection = Some(select);
+                            self.right_open = true;
+                            self.right_tab = RightTab::Inspector;
+                        }
+                    }
+                    let split_x = left_rect.right();
+                    let splitter_rect = egui::Rect::from_min_max(
+                        egui::pos2(split_x, content.top()),
+                        egui::pos2(split_x + SPLITTER_W, content.bottom()),
+                    );
+                    let split_id = ui.scope_id().with("left_tree_splitter");
+                    let split_resp =
+                        ui.interact(splitter_rect, split_id, egui::Sense::drag());
+                    if split_resp.dragged() {
+                        self.left_width = (self.left_width + split_resp.drag_delta().x)
+                            .clamp(160.0, 520.0)
+                            .min(content.width() * 0.5);
+                    }
+                    if split_resp.drag_stopped() {
+                        self.persist_shell();
+                    }
+                    if split_resp.hovered() || split_resp.dragged() {
+                        ui.ctx()
+                            .set_cursor_icon(egui::CursorIcon::ResizeHorizontal);
+                    }
+                    ui.painter().line_segment(
+                        [
+                            egui::pos2(split_x + SPLITTER_W * 0.5, content.top()),
+                            egui::pos2(split_x + SPLITTER_W * 0.5, content.bottom()),
+                        ],
+                        egui::Stroke::new(
+                            if split_resp.hovered() || split_resp.dragged() {
+                                2.0
+                            } else {
+                                1.0
+                            },
+                            palette.border,
+                        ),
+                    );
+                }
             }
+        });
         });
 
         self.apply_actions(actions, &ctx);

@@ -35,6 +35,7 @@ impl AppLocale {
 #[derive(Debug, Clone, Copy)]
 pub enum Str {
     DashboardHeroTitle,
+    DashboardHeroTagline,
     DashboardHeroSub,
     DashPillarVideo,
     DashPillarVideoSub,
@@ -77,8 +78,9 @@ pub fn t(key: Str, locale: AppLocale) -> &'static str {
 
 fn en(key: Str) -> &'static str {
     match key {
-        Str::DashboardHeroTitle => "One desk for text, pictures, audio, and video",
-        Str::DashboardHeroSub => "A meta-curator on your own disks: scan libraries, enrich metadata and posters read-only, browse with inspectors, and drive agent workflows through Chat and MCP (more automation on the way).",
+        Str::DashboardHeroTitle => "MagpieCraft",
+        Str::DashboardHeroTagline => "Your collection, catalogued and curated on your own disks",
+        Str::DashboardHeroSub => "Scan libraries once, then browse with covers, inspectors, and enrichment from Plex, Jellyfin, and Calibre without writing into those apps. Chat and MCP read the catalogue; renames and hygiene stay confirm-gated in the shell. Nothing here downloads from the internet or removes DRM.",
         Str::DashPillarVideo => "Video",
         Str::DashPillarVideoSub => "Films, series, clips",
         Str::DashPillarAudio => "Audio",
@@ -114,8 +116,9 @@ fn en(key: Str) -> &'static str {
 
 fn de(key: Str) -> &'static str {
     match key {
-        Str::DashboardHeroTitle => "Ein Schreibtisch fuer Text, Bilder, Ton und Video",
-        Str::DashboardHeroSub => "Meta-Kurator auf deinen Datentraegern: Bibliotheken scannen, Metadaten und Poster nur lesend anreichern, mit Inspektor durchsuchen, Agenten ueber Chat und MCP steuern (mehr Automatisierung folgt).",
+        Str::DashboardHeroTitle => "MagpieCraft",
+        Str::DashboardHeroTagline => "Deine Sammlung, auf eigenen Datentraegern katalogisiert",
+        Str::DashboardHeroSub => "Einmal scannen, dann mit Covern, Inspektor und Anreicherung aus Plex, Jellyfin und Calibre durchsuchen, ohne in diese Apps zu schreiben. Chat und MCP lesen den Katalog; Umbenennen und Hygiene bleiben im Programm mit Bestaetigung. Kein Download aus dem Netz, kein DRM-Umbau.",
         Str::DashPillarVideo => "Video",
         Str::DashPillarVideoSub => "Filme, Serien, Clips",
         Str::DashPillarAudio => "Audio",
