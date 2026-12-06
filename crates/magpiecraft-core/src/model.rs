@@ -75,6 +75,45 @@ impl MediaKind {
     }
 }
 
+/// Dashboard media pillars (cross-library browse).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum MediaPillar {
+    Video,
+    Audio,
+    Picture,
+    Text,
+}
+
+impl MediaPillar {
+    pub fn kinds(self) -> &'static [&'static str] {
+        match self {
+            MediaPillar::Video => &["video"],
+            MediaPillar::Audio => &["audio"],
+            MediaPillar::Picture => &["photo"],
+            MediaPillar::Text => &["ebook", "comics", "manga", "magazines"],
+        }
+    }
+
+    pub fn label(self) -> &'static str {
+        match self {
+            MediaPillar::Video => "video",
+            MediaPillar::Audio => "audio",
+            MediaPillar::Picture => "pictures",
+            MediaPillar::Text => "text",
+        }
+    }
+
+    pub fn parse(s: &str) -> Option<Self> {
+        match s.trim().to_ascii_lowercase().as_str() {
+            "video" => Some(Self::Video),
+            "audio" => Some(Self::Audio),
+            "picture" | "pictures" | "photo" | "photos" => Some(Self::Picture),
+            "text" | "ebook" | "ebooks" | "comics" | "manga" | "magazines" => Some(Self::Text),
+            _ => None,
+        }
+    }
+}
+
 /// Library id plus path relative to the library root. Empty `rel` is the root.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct ItemKey {
@@ -264,6 +303,45 @@ pub struct LibraryProblem {
     pub detail: String,
 }
 
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct HarvestReportView {
+    pub source: String,
+    pub matched: usize,
+    pub stored: usize,
+    pub missed: usize,
+    pub failed: usize,
+    pub ms: usize,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct HarvestRunView {
+    pub source: String,
+    pub started_at: String,
+    pub finished_at: Option<String>,
+    pub matched: usize,
+    pub stored: usize,
+    pub missed: usize,
+    pub failed: usize,
+    pub ms: usize,
+    pub detail: Option<String>,
+}
+
+#[derive(Debug, Clone, Default, Serialize, Deserialize)]
+pub struct HarvestStatusView {
+    pub last_runs: Vec<HarvestRunView>,
+    pub stored_counts: Vec<(String, usize)>,
+}
+
+/// Cached poster coverage for video, audio, photo and ebook libraries.
+#[derive(Debug, Clone, Default, Serialize, Deserialize)]
+pub struct PosterStatsView {
+    pub eligible: usize,
+    pub cached: usize,
+    pub uncached: usize,
+    /// How many cached posters came from each source tag (`plex`, `ffmpeg`, …).
+    pub by_source: Vec<(String, usize)>,
+}
+
 #[derive(Debug, Clone, Default, Serialize, Deserialize)]
 pub struct LibraryProblemsView {
     pub missing_total: usize,
@@ -411,6 +489,14 @@ mod tests {
         assert_eq!(key.name(), "c.cbz");
         let top = ItemKey::new(1, "A");
         assert_eq!(top.parent().map(|p| p.rel), Some(String::new()));
+    }
+
+    #[test]
+    fn media_pillar_parse_accepts_aliases() {
+        assert_eq!(MediaPillar::parse("video"), Some(MediaPillar::Video));
+        assert_eq!(MediaPillar::parse("PHOTOS"), Some(MediaPillar::Picture));
+        assert_eq!(MediaPillar::parse("manga"), Some(MediaPillar::Text));
+        assert_eq!(MediaPillar::parse("games"), None);
     }
 
     #[test]

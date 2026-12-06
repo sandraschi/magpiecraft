@@ -4,7 +4,7 @@
 //! block and bump `SCHEMA_VERSION`. Every statement here is `IF NOT EXISTS`, so a
 //! fresh file and an existing file both end up valid.
 
-pub const SCHEMA_VERSION: &str = "6";
+pub const SCHEMA_VERSION: &str = "7";
 
 /// Additive step from schema 1 to 2: the review queue needs to know how confident
 /// the filename parse was, and whether a human should look at it.
@@ -53,6 +53,34 @@ CREATE TABLE IF NOT EXISTS verifications (
     ms         INTEGER NOT NULL DEFAULT 0
 );
 CREATE INDEX IF NOT EXISTS idx_verifications_library ON verifications(library_id, checked_at);
+"#;
+
+/// Additive step from schema 6 to 7: harvested metadata from Plex, Calibre and other
+/// read-only sources (never written back to those apps).
+pub const MIGRATE_6_TO_7: &str = r#"
+CREATE TABLE IF NOT EXISTS item_enrichment (
+    library_id   INTEGER NOT NULL,
+    rel          TEXT NOT NULL,
+    source       TEXT NOT NULL,
+    harvested_at TEXT NOT NULL,
+    payload      TEXT NOT NULL,
+    PRIMARY KEY (library_id, rel, source)
+);
+CREATE INDEX IF NOT EXISTS idx_item_enrichment_source ON item_enrichment(source);
+
+CREATE TABLE IF NOT EXISTS harvest_runs (
+    id          INTEGER PRIMARY KEY AUTOINCREMENT,
+    source      TEXT NOT NULL,
+    started_at  TEXT NOT NULL,
+    finished_at TEXT,
+    matched     INTEGER NOT NULL DEFAULT 0,
+    stored      INTEGER NOT NULL DEFAULT 0,
+    missed      INTEGER NOT NULL DEFAULT 0,
+    failed      INTEGER NOT NULL DEFAULT 0,
+    ms          INTEGER NOT NULL DEFAULT 0,
+    detail      TEXT
+);
+CREATE INDEX IF NOT EXISTS idx_harvest_runs_source ON harvest_runs(source, started_at);
 "#;
 
 pub const SCHEMA_SQL: &str = r#"
@@ -145,4 +173,28 @@ CREATE VIRTUAL TABLE IF NOT EXISTS items_fts USING fts5(
     library,
     tokenize = 'unicode61 remove_diacritics 2'
 );
+
+CREATE TABLE IF NOT EXISTS item_enrichment (
+    library_id   INTEGER NOT NULL,
+    rel          TEXT NOT NULL,
+    source       TEXT NOT NULL,
+    harvested_at TEXT NOT NULL,
+    payload      TEXT NOT NULL,
+    PRIMARY KEY (library_id, rel, source)
+);
+CREATE INDEX IF NOT EXISTS idx_item_enrichment_source ON item_enrichment(source);
+
+CREATE TABLE IF NOT EXISTS harvest_runs (
+    id          INTEGER PRIMARY KEY AUTOINCREMENT,
+    source      TEXT NOT NULL,
+    started_at  TEXT NOT NULL,
+    finished_at TEXT,
+    matched     INTEGER NOT NULL DEFAULT 0,
+    stored      INTEGER NOT NULL DEFAULT 0,
+    missed      INTEGER NOT NULL DEFAULT 0,
+    failed      INTEGER NOT NULL DEFAULT 0,
+    ms          INTEGER NOT NULL DEFAULT 0,
+    detail      TEXT
+);
+CREATE INDEX IF NOT EXISTS idx_harvest_runs_source ON harvest_runs(source, started_at);
 "#;

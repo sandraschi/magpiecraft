@@ -248,6 +248,12 @@ impl Store {
                 .execute_batch(schema::MIGRATE_5_TO_6)
                 .map_err(StoreError::sqlite)?;
         }
+        if version < 7 {
+            store
+                .conn
+                .execute_batch(schema::MIGRATE_6_TO_7)
+                .map_err(StoreError::sqlite)?;
+        }
         store.set_meta("schema_version", SCHEMA_VERSION)?;
         Ok(store)
     }
@@ -767,6 +773,24 @@ impl Store {
             .collect::<Result<Vec<_>, _>>()
             .map_err(StoreError::sqlite)?;
         Ok(rows)
+    }
+
+    /// Items across several `media_kind` values, path order, capped overall.
+    pub fn items_of_media_kinds(
+        &self,
+        kinds: &[&str],
+        limit: usize,
+    ) -> StoreResult<Vec<ItemRow>> {
+        let cap = limit.max(1);
+        let mut out = Vec::new();
+        for kind in kinds {
+            if out.len() >= cap {
+                break;
+            }
+            let take = cap - out.len();
+            out.extend(self.items_of_kind(kind, take)?);
+        }
+        Ok(out)
     }
 
     /// Items of one library in path order, capped. Used by the rename planner.
@@ -1616,6 +1640,150 @@ impl Store {
             .map_err(StoreError::sqlite)?;
         Ok(self.conn.last_insert_rowid())
     }
+
+    /// Persist harvested metadata for one catalogue row and source (`plex`, `calibre`, …).
+    pub fn upsert_enrichment(
+        &self,
+        library_id: i64,
+        rel: &str,
+        source: &str,
+        harvested_at: &str,
+        payload: &str,
+    ) -> StoreResult<()> {
+        self.conn
+            .execute(
+                "INSERT INTO item_enrichment(library_id, rel, source, harvested_at, payload)
+                 VALUES(?1, ?2, ?3, ?4, ?5)
+                 ON CONFLICT(library_id, rel, source) DO UPDATE SET
+                   harvested_at = excluded.harvested_at,
+                   payload = excluded.payload",
+                params![library_id, rel, source, harvested_at, payload],
+            )
+            .map_err(StoreError::sqlite)?;
+        Ok(())
+    }
+
+    pub fn enrichments_for_item(
+        &self,
+        library_id: i64,
+        rel: &str,
+    ) -> StoreResult<Vec<EnrichmentRow>> {
+        let mut st = self
+            .conn
+            .prepare(
+                "SELECT library_id, rel, source, harvested_at, payload
+                 FROM item_enrichment WHERE library_id = ?1 AND rel = ?2
+                 ORDER BY source",
+            )
+            .map_err(StoreError::sqlite)?;
+        let rows = st
+            .query_map(params![library_id, rel], |r| {
+                Ok(EnrichmentRow {
+                    library_id: r.get(0)?,
+                    rel: r.get(1)?,
+                    source: r.get(2)?,
+                    harvested_at: r.get(3)?,
+                    payload: r.get(4)?,
+                })
+            })
+            .map_err(StoreError::sqlite)?
+            .collect::<Result<Vec<_>, _>>()
+            .map_err(StoreError::sqlite)?;
+        Ok(rows)
+    }
+
+    pub fn count_enrichment_by_source(&self, source: &str) -> StoreResult<usize> {
+        let n: i64 = self
+            .conn
+            .query_row(
+                "SELECT COUNT(*) FROM item_enrichment WHERE source = ?1",
+                params![source],
+                |r| r.get(0),
+            )
+            .map_err(StoreError::sqlite)?;
+        Ok(usize::try_from(n).unwrap_or(usize::MAX))
+    }
+
+    pub fn record_harvest_run(
+        &self,
+        source: &str,
+        started_at: &str,
+        finished_at: &str,
+        matched: usize,
+        stored: usize,
+        missed: usize,
+        failed: usize,
+        ms: usize,
+        detail: Option<&str>,
+    ) -> StoreResult<()> {
+        self.conn
+            .execute(
+                "INSERT INTO harvest_runs(source, started_at, finished_at, matched, stored, missed, failed, ms, detail)
+                 VALUES(?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9)",
+                params![
+                    source,
+                    started_at,
+                    finished_at,
+                    i64::try_from(matched).unwrap_or(i64::MAX),
+                    i64::try_from(stored).unwrap_or(i64::MAX),
+                    i64::try_from(missed).unwrap_or(i64::MAX),
+                    i64::try_from(failed).unwrap_or(i64::MAX),
+                    i64::try_from(ms).unwrap_or(i64::MAX),
+                    detail,
+                ],
+            )
+            .map_err(StoreError::sqlite)?;
+        Ok(())
+    }
+
+    pub fn last_harvest_run(&self, source: &str) -> StoreResult<Option<HarvestRunRow>> {
+        self.conn
+            .query_row(
+                "SELECT source, started_at, finished_at, matched, stored, missed, failed, ms, detail
+                 FROM harvest_runs WHERE source = ?1
+                 ORDER BY id DESC LIMIT 1",
+                params![source],
+                |r| {
+                    let to_usize = |v: i64| usize::try_from(v.max(0)).unwrap_or(usize::MAX);
+                    Ok(HarvestRunRow {
+                        source: r.get(0)?,
+                        started_at: r.get(1)?,
+                        finished_at: r.get(2)?,
+                        matched: to_usize(r.get(3)?),
+                        stored: to_usize(r.get(4)?),
+                        missed: to_usize(r.get(5)?),
+                        failed: to_usize(r.get(6)?),
+                        ms: to_usize(r.get(7)?),
+                        detail: r.get(8)?,
+                    })
+                },
+            )
+            .optional()
+            .map_err(StoreError::sqlite)
+    }
+}
+
+/// One row in the enrichment store (MagpieCraft DB only).
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct EnrichmentRow {
+    pub library_id: i64,
+    pub rel: String,
+    pub source: String,
+    pub harvested_at: String,
+    pub payload: String,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct HarvestRunRow {
+    pub source: String,
+    pub started_at: String,
+    pub finished_at: Option<String>,
+    pub matched: usize,
+    pub stored: usize,
+    pub missed: usize,
+    pub failed: usize,
+    pub ms: usize,
+    pub detail: Option<String>,
 }
 
 /// One checksum verification run.
@@ -1679,6 +1847,30 @@ mod tests {
             needs_review: false,
             media_kind: "comics".to_string(),
         }
+    }
+
+    #[test]
+    fn items_of_media_kinds_merge_and_cap() {
+        let mut s = store();
+        let id = s
+            .add_library("Mix", "D:/x", "other", false, None)
+            .unwrap();
+        s.upsert_item(&item("a.cbz", "A", 1)).unwrap();
+        let mut vid = item("f.mkv", "F", 2);
+        vid.media_kind = "video".to_string();
+        s.upsert_item(&vid).unwrap();
+        let mut ebook = item("b.epub", "B", 3);
+        ebook.media_kind = "ebook".to_string();
+        s.upsert_item(&ebook).unwrap();
+        let rows = s
+            .items_of_media_kinds(&["video", "ebook"], 10)
+            .unwrap();
+        assert_eq!(rows.len(), 2);
+        let kinds: Vec<_> = rows.iter().map(|r| r.media_kind.as_str()).collect();
+        assert!(kinds.contains(&"video"));
+        assert!(kinds.contains(&"ebook"));
+        assert_eq!(s.items_of_media_kinds(&["photo"], 5).unwrap().len(), 0);
+        let _ = id;
     }
 
     #[test]

@@ -8,7 +8,7 @@
 
 use crate::catalog::{Catalog, SearchMode};
 use crate::error::{MagpieError, MagpieResult};
-use crate::model::ItemKey;
+use crate::model::{ItemKey, MediaPillar};
 use serde_json::{json, Map, Value};
 
 #[derive(Debug, Clone)]
@@ -66,12 +66,20 @@ pub enum Command {
     Browse {
         key: Option<String>,
     },
+    /// Cross-library grid for video, audio, pictures or text (dashboard pillars).
+    BrowsePillar {
+        pillar: String,
+    },
     Search {
         query: String,
         limit: usize,
         mode: SearchMode,
     },
     Item {
+        key: String,
+    },
+    /// Harvested Plex/Jellyfin/Calibre rows for the inspector (`item_enrichment` store).
+    ItemEnrichment {
         key: String,
     },
     Pages {
@@ -111,6 +119,14 @@ pub enum Command {
     LibraryProblems {
         limit: usize,
     },
+    PosterStats,
+    ExportBrowseTsv {
+        key: Option<String>,
+    },
+    Harvest {
+        source: String,
+    },
+    HarvestStatus,
     Duplicates {
         library: Option<String>,
         limit: usize,
@@ -146,6 +162,13 @@ pub enum Command {
         zoom: Option<f32>,
         drive_roots: Option<Vec<String>>,
         media_folder: Option<String>,
+        butterchurn_web_url: Option<String>,
+        visualizer_engine: Option<String>,
+        visualizer_scene: Option<String>,
+        card_decor: Option<String>,
+        backdrop: Option<String>,
+        browse_layout: Option<String>,
+        browse_sort: Option<String>,
     },
     /// Items whose filename parse was uncertain.
     Review {
@@ -284,8 +307,10 @@ impl Command {
             Command::LibraryRemove { .. } => "library.remove",
             Command::Scan { .. } => "scan",
             Command::Browse { .. } => "browse",
+            Command::BrowsePillar { .. } => "browse.pillar",
             Command::Search { .. } => "search",
             Command::Item { .. } => "item",
+            Command::ItemEnrichment { .. } => "item.enrichment",
             Command::Pages { .. } => "pages",
             Command::PageOffset { .. } => "page_offset",
             Command::PageExport { .. } => "page_export",
@@ -295,6 +320,10 @@ impl Command {
             Command::ProgressSet { .. } => "progress.set",
             Command::Continue { .. } => "continue",
             Command::Stats => "stats",
+            Command::PosterStats => "poster.stats",
+            Command::ExportBrowseTsv { .. } => "browse.export_tsv",
+            Command::Harvest { .. } => "harvest",
+            Command::HarvestStatus => "harvest.status",
             Command::LibraryProblems { .. } => "library.problems",
             Command::Duplicates { .. } => "duplicates",
             Command::Hash { .. } => "hash",
@@ -538,8 +567,24 @@ fn run(catalog: &mut Catalog, cmd: Command) -> MagpieResult<Value> {
         Command::LibraryRemove { name, confirm } => catalog.remove_library(&name, confirm),
         Command::Scan { library, full } => to_value(catalog.scan(library.as_deref(), full)?),
         Command::Browse { key } => to_value(catalog.browse(key.as_deref())?),
+        Command::BrowsePillar { pillar } => {
+            let p = MediaPillar::parse(&pillar).ok_or_else(|| {
+                MagpieError::invalid(format!(
+                    "unknown pillar {pillar:?}; use video, audio, pictures or text"
+                ))
+            })?;
+            to_value(catalog.browse_pillar(p)?)
+        }
         Command::Search { query, limit, mode } => to_value(catalog.search(&query, limit, mode)?),
         Command::Item { key } => to_value(catalog.item(&key)?),
+        Command::ItemEnrichment { key } => {
+            let rows = catalog.item_external_metadata(&key);
+            let enrichment: Vec<Value> = rows
+                .into_iter()
+                .map(|(field, value)| json!({ "field": field, "value": value }))
+                .collect();
+            Ok(json!({ "key": key, "enrichment": enrichment }))
+        }
         Command::Pages { key } => to_value(catalog.pages(&key)?),
         Command::PageOffset { key, offset } => catalog.set_page_offset(&key, offset),
         Command::PageExport { key, page, out } => catalog.export_page(&key, page, &out),
@@ -554,6 +599,13 @@ fn run(catalog: &mut Catalog, cmd: Command) -> MagpieResult<Value> {
         } => to_value(catalog.progress_set(&key, page, total, finished)?),
         Command::Continue { limit } => catalog.continue_reading(limit),
         Command::Stats => to_value(catalog.stats()?),
+        Command::PosterStats => to_value(catalog.poster_stats()?),
+        Command::ExportBrowseTsv { key } => {
+            let path = catalog.export_browse_tsv(key.as_deref(), true)?;
+            to_value(json!({ "ok": true, "path": path.display().to_string() }))
+        }
+        Command::Harvest { source } => to_value(catalog.harvest(&source)?),
+        Command::HarvestStatus => to_value(catalog.harvest_status()?),
         Command::LibraryProblems { limit } => {
             let limit = if limit == 0 { 200 } else { limit };
             to_value(catalog.library_problems(limit)?)
@@ -597,6 +649,13 @@ fn run(catalog: &mut Catalog, cmd: Command) -> MagpieResult<Value> {
             zoom,
             drive_roots,
             media_folder,
+            butterchurn_web_url,
+            visualizer_engine,
+            visualizer_scene,
+            card_decor,
+            backdrop,
+            browse_layout,
+            browse_sort,
         } => {
             let mut settings = catalog.settings().clone();
             if let Some(v) = mature_visible {
@@ -626,7 +685,28 @@ fn run(catalog: &mut Catalog, cmd: Command) -> MagpieResult<Value> {
             if let Some(folder) = media_folder {
                 settings.media_folder = folder;
             }
-            to_value(catalog.set_settings(settings)?)
+            if let Some(v) = butterchurn_web_url {
+                settings.butterchurn_web_url = v;
+            }
+            if let Some(v) = visualizer_engine {
+                settings.visualizer_engine = v;
+            }
+            if let Some(v) = visualizer_scene {
+                settings.visualizer_scene = v;
+            }
+            if let Some(v) = card_decor {
+                settings.card_decor = v;
+            }
+            if let Some(v) = backdrop {
+                settings.backdrop = v;
+            }
+            if let Some(v) = browse_layout {
+                settings.browse_layout = v;
+            }
+            if let Some(v) = browse_sort {
+                settings.browse_sort = v;
+            }
+            to_value(catalog.set_settings(settings.sanitised())?)
         }
         Command::Review { library, limit } => catalog.review(library.as_deref(), limit),
         Command::VerifyStatus { every_days } => catalog.verify_status(every_days),
@@ -772,6 +852,19 @@ mod tests {
                 .unwrap_or(0)
         ));
         Catalog::open_in_memory(Paths::at(home)).unwrap()
+    }
+
+    #[test]
+    fn browse_pillar_rejects_unknown_pillar() {
+        let mut c = catalog();
+        let bad = dispatch(
+            &mut c,
+            Command::BrowsePillar {
+                pillar: "games".to_string(),
+            },
+        );
+        assert_eq!(bad["ok"], json!(false));
+        assert_eq!(bad["command"], json!("browse.pillar"));
     }
 
     #[test]
