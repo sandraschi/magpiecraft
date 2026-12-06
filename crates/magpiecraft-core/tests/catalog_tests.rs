@@ -641,8 +641,8 @@ fn a_video_library_is_catalogued_as_video() {
     let pages = c.pages(&items[0].key).unwrap();
     assert_eq!(pages.count, 0);
     assert!(
-        pages.reason.as_deref().unwrap().contains("mpv"),
-        "the reason names a real player: {:?}",
+        pages.reason.as_deref().unwrap().contains("in-app viewer"),
+        "the reason points at the in-app viewer: {:?}",
         pages.reason
     );
     let stats = c.stats().unwrap();
