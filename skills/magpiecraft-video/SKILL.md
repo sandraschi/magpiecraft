@@ -6,12 +6,26 @@ description: Films and series: in-app viewer, subtitles, technical identity.
 # Video in MagpieCraft
 
 The **desktop app** plays video in the built-in viewer (ffmpeg-sidecar decode,
-textures in egui). Keyboard: Space play/pause, arrows seek, Esc exit, F11
-fullscreen. Audio and embedded subtitle tracks use ffprobe; sidecar `.srt`/`.vtt`
-are listed when present. Resume seconds live in `catalogue.db`.
+textures in egui).
 
-CLI/MCP `open` does **not** hand films to VLC or mpv; use the app or
-`progress.set` for automation.
+## In-app viewer
+
+- **←** (top bar) or **Esc**: back to the library; resume seconds saved in
+  `catalogue.db`.
+- **Space**: play/pause. **←/→**: seek ±6 s. **F11**: fullscreen.
+- **Timeline slider** on the transport bar (current / duration when ffprobe
+  reports length).
+- **Audio** combo: pick an embedded track (ffprobe list); second ffmpeg decode
+  to PCM (rodio).
+- **Subtitles** combo: Off, sidecars with the same stem (`.srt`, `.vtt`,
+  `.ass`, `.ssa`), or embedded tracks (extracted to cache as SRT). Soft render
+  at the bottom: plain text only; ASS override tags are stripped, not styled.
+
+Requires **ffmpeg** on PATH or `MAGPIECRAFT_FFMPEG`; ffprobe strongly
+recommended for duration, audio and embedded subtitle listing.
+
+CLI/MCP `open` for video still targets VLC/mpv when used from automation; use
+the app for in-app playback or `progress.set` for resume data.
 
 ## Identity and inspection
 
@@ -35,17 +49,20 @@ CLI/MCP `open` does **not** hand films to VLC or mpv; use the app or
 
 ## Subtitles
 
-All subtitle work goes through `media_transform` and only ever writes new
-sidecar files:
+Catalogue and MCP work goes through `media_transform` and only ever writes new
+sidecar files (never edits sources):
 
 - `subs`: list sidecars and embedded tracks for one item.
-- `subs_shift`: move every cue by seconds (negative advances).
+- `subs_shift`: move every cue by seconds (negative advances); SRT/VTT only.
 - `subs_convert`: SRT to WebVTT or back (`to: srt` or `vtt`).
 - `subs_extract`: pull an embedded track out with ffmpeg (`stream` index,
   0 is the first).
 - `subs_generate`: transcribe speech to SRT on this machine with whisperx or
   whisper (`model`, `lang`); takes minutes, needs the binary on PATH, never
   any cloud service.
+
+Playback uses parsed cues in the app; ASS shift/convert in the catalogue still
+needs ffmpeg first.
 
 ## Conversion
 

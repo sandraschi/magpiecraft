@@ -43,9 +43,11 @@ is for uncertain filenames and rename plans you approve. Video and music never l
   ComicInfo metadata, spreads, half-page and right-to-left, fit page or fit
   width (wheel pans vertically in width mode; Ctrl + wheel zooms page or window
   depending on fit).
-- Playback: in-app photo, video and EPUB viewers; audio bar for music.
-  Resume seconds stored in the catalogue. See [docs/PLEX.md](docs/PLEX.md) for
-  enrichment from servers you already run.
+- Playback: in-app photo and video viewers; EPUB and text-based PDF in the book
+  viewer; audio bar for music. Video: timeline slider, audio and subtitle tracks
+  (SRT, VTT, ASS as plain text), ← or Esc back to the library. Resume seconds
+  stored in the catalogue. See [docs/PLEX.md](docs/PLEX.md) for enrichment from
+  servers you already run.
 - Renames: film and TV naming presets, rename plans with diff, journal and
   undo, quarantine instead of delete, review queue.
 - Verify: BLAKE3 manifests, duplicate and near-duplicate grouping,
@@ -107,10 +109,14 @@ MCP server: `magpiecraft-mcp mcp` speaks MCP over stdio (`tools/list`, then
   Enter opens the selected card or folder. Single click selects for metadata,
   double-click opens. Ctrl+J opens the chat tab, Ctrl+I the metadata tab,
   Ctrl+B toggles the library sidebar. F11 toggles reader fullscreen.
-- Reader mouse wheel (over the page canvas): **Fit: page** - wheel turns pages;
-  Ctrl + wheel zooms the whole window. **Fit: width** (toolbar) - wheel pans
-  vertically inside the page; Ctrl + wheel zooms the page (about 0.5x to 3x).
-  Use Prev/Next or the keyboard when you want a new page in fit-width mode.
+- Reader mouse wheel (over the page canvas): **Fit: page** - wheel down turns to
+  the next page in LTR (wheel up = previous); Ctrl + wheel zooms the whole
+  window. **Fit: width** (toolbar) - wheel pans vertically inside the page;
+  Ctrl + wheel zooms the page (about 0.5x to 3x). Book viewer scroll follows the
+  same vertical direction. Use Prev/Next or the keyboard when you want a new page
+  in fit-width mode.
+- Video viewer: Space play/pause, ←/→ seek 6 s, timeline slider in the transport
+  bar, F11 fullscreen, ← top bar or Esc back to the library (saves resume).
 - Skins: Magpie palettes plus DevCraft imports (Battle Console, Daylight Studio,
   Synthwave Outrun, Star Trek LCARS). Card frame styles include LCARS brackets
   and neon glow; backdrops include starfield warp and sparkle club (animated).

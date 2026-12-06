@@ -155,16 +155,18 @@ percent overlap costs nothing extra in memory.
 
 Input is fit-dependent (`magpiecraft-app::reader`):
 
-- **Fit: page** (height-limited, whole page visible): mouse wheel over the canvas turns pages;
-  Ctrl + wheel is **window** zoom (`theme::handle_ctrl_wheel`, persisted in settings).
+- **Fit: page** (height-limited, whole page visible): mouse wheel over the canvas turns pages
+  (wheel down advances in LTR on Windows/egui); Ctrl + wheel is **window** zoom
+  (`theme::handle_ctrl_wheel`, persisted in settings).
 - **Fit: width** (column width filled, height may overflow): wheel **pans** vertically inside the
   page; Ctrl + wheel **zooms the page** (0.5x to 3.0x around full width). Window Ctrl + wheel is
   suppressed while the pointer is over the reader canvas so the two zooms do not fight. Pan and
   in-page zoom reset when the page changes or when fit mode toggles.
 
-Playback handoff (video/audio) normalises Windows paths before spawning VLC or mpv: drive-relative
-roots (`E:folder`), `canonicalize` verbatim prefixes (`\\?\`), and native `Command::arg(path)` -
-see `magpiecraft-core::paths` and fleet **BUG-096** / TRAPS #51 in `mcp-central-docs`.
+The desktop app plays **video** and **audio** in-app (see Playback below). CLI/MCP `open` for video
+still normalises Windows paths before spawning VLC or mpv when used elsewhere: drive-relative roots
+(`E:folder`), `canonicalize` verbatim prefixes (`\\?\`), and native `Command::arg(path)` - see
+`magpiecraft-core::paths` and fleet **BUG-096** / TRAPS #51 in `mcp-central-docs`.
 
 ## Containers that need an external tool
 
@@ -293,7 +295,7 @@ media with a positive duration or it is deleted and counted as a failure. Undo d
 A backup-style plan does not trigger a pointless rescan, and a conversion never lands on top of the
 original.
 
-## Subtitles: text, not a rendering engine
+## Subtitles: catalogue tools and in-app soft cues
 
 - Sidecars are found by stem: `Film 2020.srt` belongs to `Film 2020.mkv`.
 - SRT and WebVTT are parsed into cues and rendered back. Timestamps accept `HH:MM:SS,mmm`,
@@ -303,13 +305,18 @@ original.
   dropped and counted.
 - Everything writes a *new* file (`<stem>.shifted.srt`, `<stem>.converted.vtt`, or `--out`) and refuses
   to overwrite. The source is never modified.
-- ASS/SSA is recognised and read-only: it carries styling sections worth more than anything this app
-  could regenerate. Convert it with ffmpeg instead.
-- Extracting an embedded track is `ffmpeg -map 0:s:N`, invoked as a subprocess. No subtitle decoding or
-  rendering is linked into the app.
+- ASS/SSA sidecars are parsed for cue times and dialogue in the video viewer; override tags (`{\fn…}`,
+  `{\fs…}`, draw codes) are stripped to plain text. Writing ASS back is not built - convert with ffmpeg
+  instead.
+- Extracting an embedded track is `ffmpeg -map 0:s:N`, invoked as a subprocess. Embedded streams are
+  cached as SRT when the viewer needs them. No subtitle decoder is linked into the app.
 
-Not built: generating subtitles locally (planned as a Rust engine, never Python) and rendering
-subtitles over video, which belongs to the player (D8).
+**In-app video viewer:** soft subtitles only (bottom-centred plain text, no styles). Pick Off, a
+sidecar (`.srt`, `.vtt`, `.ass`, `.ssa`), or an embedded track from the transport bar. Not built:
+styled ASS layout, subtitle burn-in, or HDR timed text.
+
+Local subtitle generation (whisperx/whisper) writes new SRT sidecars; it is catalogue/MCP work, not
+playback.
 
 ## Playback (D8, updated 2026-12)
 
@@ -319,11 +326,13 @@ subtitles over video, which belongs to the player (D8).
 | Photos | In-app viewer | OS hand-off |
 | **Video** | In-app viewer via [`ffmpeg-sidecar`](https://crates.io/crates/ffmpeg-sidecar) (subprocess **ffmpeg**, not linked) | VLC / mpv / OS (unchanged) |
 | Audio | In-app rodio bar (+ ffmpeg transcode for WMA) | External player |
-| Ebooks | OS handler | OS handler |
+| Ebooks | In-app text reader for **EPUB** and text-extractable **PDF**; MOBI and similar use the OS handler | OS handler for non-in-app formats |
 
 The fleet rule stays **invoke ffmpeg, do not link libav**: the sidecar crate spawns the same binary as
 poster extraction (`MAGPIECRAFT_FFMPEG`, then `PATH`). The viewer runs a second ffmpeg for PCM audio
-(rodio) and soft subtitles from sidecars or embedded tracks extracted to cache.
+(rodio) and soft subtitles from sidecars or embedded tracks extracted to cache. Chrome: **←** back to
+the library (same as Esc, saves resume), timeline slider, audio and subtitle track combos, ±6 s and
+Space transport.
 
 External players when automation or codecs need them:
 
@@ -334,10 +343,10 @@ External players when automation or codecs need them:
 | OS handler | when neither is installed | `cmd /C start "" <file>` |
 
 What the app owns: duration (ffprobe cache), position seconds in `progress`, continue row, and
-in-app video position saved on Esc back from the viewer.
+in-app video position saved on **←** or Esc back from the viewer.
 
-Not built: subtitle burn-in, HDR passthrough, transcoding inside the viewer, streaming server
-(HomeServeCraft).
+Not built: styled ASS rendering, subtitle burn-in, HDR passthrough, transcoding inside the viewer,
+streaming server (HomeServeCraft).
 
 ## Why no ports
 

@@ -51,7 +51,7 @@ Each row is a scenario from the prototype. "Where" says which test locks it.
 | R22 | Prefetch | Next three pages requested before they are shown | Matches | `reader::tests::prefetch_skips_what_is_on_screen` |
 | R23 | Progress saved per page change | Closing and reopening resumes | Matches | `progress_roundtrip_and_continue_row` |
 | R24 | Position label | "7 / 220", "8-9 / 220", "7 / 220 bottom" | Matches | `position_label` and its tests |
-| R25 | Fit page: mouse wheel | Over the canvas, wheel turns pages (RTL-aware); no Ctrl | Matches | `magpiecraft-app::reader::wheel_step`, `wheel_*` tests |
+| R25 | Fit page: mouse wheel | Over the canvas, wheel down = next page in LTR on Windows/egui (RTL-aware); no Ctrl | Matches | `magpiecraft-app::reader::wheel_step`, `wheel_*` tests |
 | R26 | Fit page: Ctrl + wheel | Zooms the whole window, persisted (`Settings.zoom`) | Matches | `theme::handle_ctrl_wheel` |
 | R27 | Fit width: mouse wheel | Vertical pan inside the tall page; does not turn pages | Matches | `ReaderView::wheel_hook`, `vertical_pan_clamps_to_content` |
 | R28 | Fit width: Ctrl + wheel | In-page zoom 0.5x to 3.0x on the canvas (not window zoom) | Matches | `page_zoom_step`, `blocks_window_ctrl_wheel` |

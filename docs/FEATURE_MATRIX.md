@@ -31,7 +31,7 @@ Binding product tiers and decisions: [PRD.md](PRD.md) and fleet `mcp-central-doc
 | Verified backup copy | Implemented | `backup-plan --to <root>` copies what is missing, checksums every copy against its source, never overwrites, and undo removes only the copies |
 | ffmpeg presets, planned and applied like everything else | Implemented | `presets` lists the four recipes; `plan-convert --preset` plans one video or track, apply encodes with ffmpeg, undo deletes the output |
 | Subtitles: list sidecars and embedded tracks | Implemented | `subs <key>` shows sidecars with their cue count and the embedded streams ffprobe reports |
-| Subtitles: shift and convert (SRT/VTT) | Implemented | Pure text: `subs-shift --by <seconds>`, `subs-convert --to srt\|vtt`. New file only, never overwrites, ASS is read-only |
+| Subtitles: shift and convert (SRT/VTT) | Implemented | Pure text: `subs-shift --by <seconds>`, `subs-convert --to srt\|vtt`. New file only, never overwrites; ASS shift/convert via ffmpeg first |
 | Subtitles: extract an embedded track | Implemented | `subs-extract --stream N --out file` through ffmpeg |
 | Subtitles: local generation | Planned | Whisper-class on the GPU; the fleet rule is a Rust engine (whisper-rs or speechcraft), never Python |
 | Near-duplicate detection | Implemented | Images by perceptual hash (dHash, 10 of 64 bits); videos by title, year, episode marker and Part/CD suffix. The report says which is which |
@@ -81,15 +81,16 @@ Binding product tiers and decisions: [PRD.md](PRD.md) and fleet `mcp-central-doc
 | Continue-reading row | Implemented |
 | Whole-collection search box | Implemented |
 | Reader: single page, spread with cover alone, half page, RTL, page jump, offset | Implemented |
-| Reader: fit width wheel pan and Ctrl+wheel in-page zoom (fit page: wheel pages, Ctrl+wheel window) | Implemented |
+| Reader: fit width wheel pan and Ctrl+wheel in-page zoom (fit page: wheel down = next page LTR, Ctrl+wheel window) | Implemented |
+| In-app EPUB and text-extractable PDF reader (chapter/page nav; scanned PDF via PdfCraft comics path) | Implemented | MOBI and similar still use the OS handler |
 | Reader: CBR/RAR and PDF pages (7-Zip and PdfCraft) | Implemented |
 | Reader: prefetch and decode off the UI thread | Implemented |
-| In-app video viewer (`ffmpeg-sidecar` + subprocess ffmpeg); switchable audio and SRT/VTT subs; music in audio bar | Partial | ASS burn-in not in viewer; CLI `open` still VLC/mpv |
+| In-app video viewer (`ffmpeg-sidecar` + subprocess ffmpeg); timeline slider, ← back, switchable audio and soft subs (SRT/VTT/ASS plain text); music in audio bar | Partial | No styled ASS or burn-in; CLI `open` for video still VLC/mpv |
 | Open with player (CLI/MCP): resume, VLC/mpv/OS discovery, continue row | Implemented |
 | Video/audio/photo/ebook posters: Plex bundles, Calibre `cover.jpg`, sidecars, preview thumbs, ffmpeg frames; photos use their own image | Implemented | `poster.sweep` / dashboard **Sweep all**; sources tracked in `poster.stats` |
 | Metadata enrichment: Plex, Jellyfin, Calibre into inspector fields | Implemented | See [PLEX.md](PLEX.md), [JELLYFIN.md](JELLYFIN.md), [CALIBRE.md](CALIBRE.md); [IMMICH.md](IMMICH.md) detection only |
 | Browse: cards vs list, sort, filter, export TSV | Implemented | Preferences in settings |
-| Linked libav / libmpv, subtitle burn-in, in-viewer transcoding, streaming server | Not built | Video decode stays subprocess ffmpeg |
+| Linked libav / libmpv, styled ASS layout / burn-in, in-viewer transcoding, streaming server | Not built | Video decode stays subprocess ffmpeg; soft plain-text subs only |
 | Ctrl + wheel zoom; seven curated skins, Baroque Velvet trade dress by default | Implemented |
 | Per-kind accent colours, card shadows, procedural backdrops | Implemented |
 | CLI with `--json` | Implemented |

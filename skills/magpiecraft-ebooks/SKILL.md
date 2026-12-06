@@ -1,13 +1,22 @@
 ---
 name: magpiecraft-ebooks
-description: Ebooks and documents: catalogue entries, covers, external readers.
+description: Ebooks and documents: catalogue entries, covers, in-app and external readers.
 ---
 
 # Ebooks in MagpieCraft
 
-Ebook items are catalogue entries with a cover, a page count when known, and
-a launch into the reader the user already has. The app renders no document
-pages itself.
+Ebook items are catalogue entries with a cover, a page or chapter count when
+known, and a reader chosen by format.
+
+## In-app text reader (desktop)
+
+- **EPUB**: spine chapters via rbook; scroll to read.
+- **PDF**: per-page text via `pdf-extract` when the file has a text layer.
+  Scanned PDFs have no extractable text in this view; open the same file from a
+  comics library with PdfCraft for page images.
+
+**MOBI**, **AZW**, and other formats still launch through the OS handler.
+Resume chapter/page is stored in `catalogue.db`.
 
 ## Catalogue
 
@@ -19,15 +28,13 @@ pages itself.
 - Metadata for the Inspector: `media_onboard` operation `harvest` with
   `source: calibre` reads `metadata.db` and merges `metadata.opf` into
   `item_enrichment`. Calibre folders are never modified.
-- PDF documents with real pages belong to the comics-family reader path
-  (`media_read` operation `volume`, pages through PdfCraft); reflowable
-  ebooks launch externally.
+- PDF documents meant as page-by-page comics belong to the comics-family reader
+  path (`media_read` operation `volume`, pages through PdfCraft).
 
 ## Launch
 
-`media_read` operation `open` hands the file to the OS handler with the
-reading position where supported. The catalogue records the position with
-`progress_get` and `progress_set`.
+`media_read` operation `open` uses the OS handler for formats the app does not
+render. The catalogue records position with `progress_get` and `progress_set`.
 
 ## Safety
 

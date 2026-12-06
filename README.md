@@ -61,8 +61,9 @@ More UI skins: [Neon Shelf grid](docs/screenshots/skins-neon-grid.png),
   library folders (covers, manifests, and the DB live under the app data home).
 - **Watch and listen in-app** — comics and photos have built-in viewers; **video** plays in a
   [`ffmpeg-sidecar`](https://crates.io/crates/ffmpeg-sidecar) viewer (same **ffmpeg** binary as
-  poster frames; in-viewer audio and subtitle tracks). Music uses the in-app audio bar. Ebooks still
-  open in the system reader unless you use another workflow.
+  poster frames; timeline, switchable audio, soft subtitles from SRT/VTT/ASS sidecars). Music uses
+  the in-app audio bar. **EPUB** and text-extractable **PDF** open in the built-in book viewer; MOBI
+  and similar still use the system reader.
 - **Enrich from servers you already run** — read-only poster sweep and metadata harvest from
   **[Plex](docs/PLEX.md)**, **[Jellyfin](docs/JELLYFIN.md)**, **[Calibre](docs/CALIBRE.md)**, and
   **[Immich](docs/IMMICH.md)** (detection today; harvest coming) into MagpieCraft's database only —
