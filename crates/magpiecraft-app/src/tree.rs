@@ -44,6 +44,20 @@ pub enum TreeOut {
     Select(Selection),
 }
 
+/// Expand every drive and library row (screenshot automation).
+pub fn expand_all_libraries(tree: &mut TreeUi, libraries: &[Library]) {
+    let mut groups: HashMap<String, Vec<&Library>> = HashMap::new();
+    for lib in libraries {
+        groups.entry(drive_of(&lib.root)).or_default().push(lib);
+    }
+    for (drive, libs) in &groups {
+        tree.expanded.insert(format!("drive:{drive}"), true);
+        for lib in libs {
+            tree.expanded.insert(lib.key.clone(), true);
+        }
+    }
+}
+
 fn drive_of(root: &str) -> String {
     let mut chars = root.chars();
     match (chars.next(), chars.next()) {

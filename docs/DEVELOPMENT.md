@@ -25,7 +25,15 @@ cargo test --workspace
 cargo run -q -p magpiecraft-app -- --smoke
 ```
 
-Expected: 184 tests pass (2026-11-25), clippy clean with the deny gates, fmt clean.
+Run `cargo test --workspace` before release; expect all tests green. Clippy and fmt must be clean with
+the deny gates. Measured details and smoke/MCP probes: [BUILD_LOG.md](../BUILD_LOG.md).
+
+Release checklist also includes:
+
+- `magpiecraft.exe --smoke` exit 0
+- MCP stdio: `initialize` -> `tools/list` -> one `tools/call` (see probe below)
+- Organise round trip on a copy of a real folder when touching curation (plan, apply, undo)
+- No reachable `todo!()` from entry points; unbuilt paths return `not_implemented` with a reason
 
 Probe the MCP surface after any change to tools or the command bus:
 
@@ -50,15 +58,21 @@ cargo build --release -p magpiecraft-app -p magpiecraft-mcp
 pwsh -File scripts/capture-readme-screenshots.ps1
 ```
 
-Individual captures (comics demo home only):
+That builds `data/demo-media/` (comics, video, audio, photos), registers four libraries in one
+home, sets `right_open: false` and `left_open: true`, and passes `--expand-tree` so the left
+sidebar shows every demo library expanded.
+
+Individual captures:
 
 ```powershell
-pwsh -File scripts/make-demo-library.ps1          # 5 synthetic volumes in data/demo
-magpiecraft-mcp --home data/demo-home library-add Demo data/demo --kind comics
-magpiecraft-mcp --home data/demo-home scan
+pwsh -File scripts/make-demo-libraries.ps1
+magpiecraft-mcp --home data/demo-home library-add "Demo Comics" data/demo-media/comics --kind comics
+# ... video, audio, photo libraries; then scan
 cargo build --release -p magpiecraft-app
 pwsh -File scripts/capture-window.ps1 -DataHome data/demo-home -Page browse -Key "lib:1|" -Name library-grid
-pwsh -File scripts/capture-window.ps1 -DataHome data/demo-home -Key "lib:1|Neon Tales/Neon Tales v01 The Long Night.cbz" -Name reader-page
+pwsh -File scripts/capture-window.ps1 -DataHome data/demo-home -HideRail -ExpandTree -Page browse -Name library-grid
+pwsh -File scripts/capture-window.ps1 -DataHome data/demo-home -Key "lib:1|Steamboat Willie/Steamboat Willie (1928).cbz" -Name reader-page
+pwsh -File scripts/capture-window.ps1 -DataHome data/demo-home -Page photo -Key "lib:4|Steamboat Willie (1928) still 01.png" -Name photo-viewer
 ```
 
 Skins are captured the same way, after switching the skin in that home (themes are per
@@ -68,7 +82,7 @@ settings file, so the demo home keeps whatever was set last):
 magpiecraft-mcp --home data/demo-home set-settings --skin neon-shelf
 pwsh -File scripts/capture-window.ps1 -DataHome data/demo-home -Page browse -Key "lib:1|" -Name skins-neon-grid
 magpiecraft-mcp --home data/demo-home set-settings --skin paper-library
-pwsh -File scripts/capture-window.ps1 -DataHome data/demo-home -Page browse -Key "lib:1|Neon Tales" -Name skins-paper-volumes
+pwsh -File scripts/capture-window.ps1 -DataHome data/demo-home -Page browse -Key "lib:1|Moby-Dick" -Name skins-paper-volumes
 pwsh -File scripts/capture-window.ps1 -DataHome data/demo-home -Page settings -Name skins-settings
 ```
 
@@ -112,7 +126,7 @@ The demo library is generated, never copyrighted, and `data/` is gitignored.
 4. Expose it in the CLI (`magpiecraft-mcp/src/main.rs`) and, if it is an agent-facing read, in
    `tool.rs` with an `operation` value and a schema.
 5. Add the button or menu item in the app if it belongs there.
-6. Test it in `catalog_tests.rs`, and update `docs/TOOLS.md` and the README matrix.
+6. Test it in `catalog_tests.rs`, and update `docs/TOOLS.md` and [FEATURE_MATRIX.md](FEATURE_MATRIX.md).
 
 Never add a second path into the engine: the CLI, MCP and app must share the command.
 

@@ -6,7 +6,7 @@
 # clipped), finds the MagpieCraft window by title, and captures it with PrintWindow,
 # falling back to a screen copy if PrintWindow returns a dark frame.
 #
-#   pwsh -File scripts/capture-window.ps1 -Key "lib:1|Neon Tales" -Name library-grid
+#   pwsh -File scripts/capture-window.ps1 -Key "lib:1|Thimble Theatre" -Name library-grid
 #
 # It never reads page content; it only records what the app painted.
 [CmdletBinding()]
@@ -18,7 +18,9 @@ param(
     [string]$Page = "",
     [string]$Name = "browse",
     [string]$Keys = "",
-    [int]$WaitSeconds = 12
+    [int]$WaitSeconds = 12,
+    [switch]$HideRail,
+    [switch]$ExpandTree
 )
 
 $ErrorActionPreference = 'Stop'
@@ -55,10 +57,25 @@ if (-not (Test-Path $Exe)) { throw "app not built: $Exe (cargo build --release -
 [void][Win32]::SetProcessDPIAware()
 New-Item -ItemType Directory -Force -Path $OutDir | Out-Null
 
+if ($HideRail -and $DataHome) {
+    $settingsPath = Join-Path $DataHome 'settings.json'
+    if (Test-Path $settingsPath) {
+        $json = [System.IO.File]::ReadAllText($settingsPath) | ConvertFrom-Json
+    }
+    else {
+        $json = [pscustomobject]@{ }
+    }
+    $json | Add-Member -NotePropertyName 'right_open' -NotePropertyValue $false -Force
+    $json | Add-Member -NotePropertyName 'left_open' -NotePropertyValue $true -Force
+    $text = $json | ConvertTo-Json -Depth 12
+    [System.IO.File]::WriteAllText($settingsPath, $text)
+}
+
 $appArgs = @()
 if ($DataHome) { $appArgs += @("--home", $DataHome) }
 if ($Key) { $appArgs += @("--key", $Key) }
 if ($Page) { $appArgs += @("--page", $Page) }
+if ($ExpandTree) { $appArgs += '--expand-tree' }
 $argLine = ($appArgs | ForEach-Object { if ($_ -match '\s') { '"' + $_ + '"' } else { $_ } }) -join ' '
 $proc = Start-Process -FilePath $Exe -ArgumentList $argLine -PassThru -WindowStyle Normal
 

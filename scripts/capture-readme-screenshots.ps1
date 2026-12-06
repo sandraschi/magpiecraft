@@ -30,6 +30,8 @@ function Invoke-Capture {
         DataHome     = $DataHome
         Name         = $Name
         WaitSeconds  = $WaitSeconds
+        HideRail     = $true
+        ExpandTree   = $true
     }
     if ($Key) { $args.Key = $Key }
     if ($Page) { $args.Page = $Page }
@@ -42,59 +44,55 @@ function Reset-Home {
     New-Item -ItemType Directory -Force -Path $Path | Out-Null
 }
 
-function New-DemoVideoLibrary {
-    param([string]$Root)
-    New-Item -ItemType Directory -Force -Path $Root | Out-Null
-    $clips = @(
-        @{ Name = 'Synthetic Clip 01 - Test pattern.mkv'; Hue = 120 },
-        @{ Name = 'Synthetic Clip 02 - Colour bars.mkv'; Hue = 200 },
-        @{ Name = 'Synthetic Clip 03 - Grid.mkv'; Hue = 30 }
-    )
-    foreach ($clip in $clips) {
-        $out = Join-Path $Root $clip.Name
-        $hue = $clip.Hue
-        $vf = "hue=h=${hue}:s=1,scale=640:360"
-        $prevEap = $ErrorActionPreference
-        $ErrorActionPreference = 'Continue'
-        try {
-            $null = & ffmpeg -hide_banner -loglevel error -y -f lavfi -i 'testsrc=size=640x360:rate=12' -f lavfi -i 'sine=frequency=880:duration=2' -t 2 -vf $vf -c:v libx264 -preset ultrafast -crf 30 -c:a aac -b:a 64k $out 2>&1
-        }
-        finally {
-            $ErrorActionPreference = $prevEap
-        }
-        if (-not (Test-Path $out)) { throw "ffmpeg failed to create $out" }
+# README shots show browse/organise without the chat/metadata rail (settings persist right_open).
+function Set-RailClosed {
+    param([string]$DataHome)
+    $path = Join-Path $DataHome 'settings.json'
+    if (Test-Path $path) {
+        $raw = [System.IO.File]::ReadAllText($path)
+        $json = $raw | ConvertFrom-Json
     }
+    else {
+        $json = [pscustomobject]@{ }
+    }
+    $json | Add-Member -NotePropertyName 'right_open' -NotePropertyValue $false -Force
+    $json | Add-Member -NotePropertyName 'left_open' -NotePropertyValue $true -Force
+    $text = ($json | ConvertTo-Json -Depth 12 -Compress:$false)
+    [System.IO.File]::WriteAllText($path, $text)
 }
 
-Write-Output '--- demo comics library ---'
-& (Join-Path $repo 'scripts\make-demo-library.ps1')
-$comicsHome = Join-Path $repo 'data\readme-demo-home'
-Reset-Home $comicsHome
-$demoRoot = Join-Path $repo 'data\demo'
-& $Mcp --home $comicsHome library-add Demo $demoRoot --kind comics 2>&1 | Out-Null
-& $Mcp --home $comicsHome scan 2>&1 | Out-Null
-& $Mcp --home $comicsHome plan-rename --preset auto 2>&1 | Out-Null
+Write-Output '--- demo media (four libraries) ---'
+& (Join-Path $repo 'scripts\make-demo-libraries.ps1')
+$mediaRoot = Join-Path $repo 'data\demo-media'
+$demoHome = Join-Path $repo 'data\readme-demo-home'
+Reset-Home $demoHome
+& $Mcp --home $demoHome library-add 'Demo Comics' (Join-Path $mediaRoot 'comics') --kind comics 2>&1 | Out-Null
+& $Mcp --home $demoHome library-add 'Demo Video' (Join-Path $mediaRoot 'video') --kind video 2>&1 | Out-Null
+& $Mcp --home $demoHome library-add 'Demo Audio' (Join-Path $mediaRoot 'audio') --kind audio 2>&1 | Out-Null
+& $Mcp --home $demoHome library-add 'Demo Photos' (Join-Path $mediaRoot 'photos') --kind photo 2>&1 | Out-Null
+& $Mcp --home $demoHome scan 2>&1 | Out-Null
+& $Mcp --home $demoHome plan-rename --preset auto 2>&1 | Out-Null
+Set-RailClosed $demoHome
 
-Invoke-Capture -DataHome $comicsHome -Page 'browse' -Key 'lib:1|' -Name 'library-grid'
-Invoke-Capture -DataHome $comicsHome -Page 'browse' -Key 'lib:1|Neon Tales' -Name 'browse-volumes'
-Invoke-Capture -DataHome $comicsHome -Key 'lib:1|Neon Tales/Neon Tales v01 The Long Night.cbz' -Name 'reader-page'
-Invoke-Capture -DataHome $comicsHome -Page 'organise' -Name 'organise' -WaitSeconds 14
+$treeWait = 16
 
-Write-Output '--- demo video library ---'
-$videoRoot = Join-Path $repo 'data\demo-video'
-New-DemoVideoLibrary -Root $videoRoot
-$videoHome = Join-Path $repo 'data\readme-video-home'
-Reset-Home $videoHome
-& $Mcp --home $videoHome library-add 'Demo Video' $videoRoot --kind video 2>&1 | Out-Null
-& $Mcp --home $videoHome scan 2>&1 | Out-Null
-Invoke-Capture -DataHome $videoHome -Page 'browse' -Key 'lib:1|' -Name 'library-video' -WaitSeconds 14
+Invoke-Capture -DataHome $demoHome -Page 'browse' -Name 'library-grid' -WaitSeconds $treeWait
+Invoke-Capture -DataHome $demoHome -Page 'browse' -Key 'lib:1|Thimble Theatre' -Name 'browse-volumes' -WaitSeconds $treeWait
+Invoke-Capture -DataHome $demoHome -Key 'lib:1|Steamboat Willie/Steamboat Willie (1928).cbz' -Name 'reader-page' -WaitSeconds 14
+Invoke-Capture -DataHome $demoHome -Page 'photo' -Key 'lib:4|Steamboat Willie (1928) still 01.png' -Name 'photo-viewer' -WaitSeconds 14
+Invoke-Capture -DataHome $demoHome -Page 'video' -Key 'lib:2|Steamboat Willie (1928).mkv' -Name 'video-viewer' -WaitSeconds 20
+Invoke-Capture -DataHome $demoHome -Page 'organise' -Name 'organise' -WaitSeconds 14
+Invoke-Capture -DataHome $demoHome -Page 'browse' -Key 'lib:2|' -Name 'library-video' -WaitSeconds $treeWait
 
-Write-Output '--- skins (comics home) ---'
-& $Mcp --home $comicsHome set-settings --skin neon-shelf 2>&1 | Out-Null
-Invoke-Capture -DataHome $comicsHome -Page 'browse' -Key 'lib:1|' -Name 'skins-neon-grid'
-Invoke-Capture -DataHome $comicsHome -Key 'lib:1|Neon Tales/Neon Tales v01 The Long Night.cbz' -Name 'skins-neon-reader' -WaitSeconds 14
-& $Mcp --home $comicsHome set-settings --skin paper-library 2>&1 | Out-Null
-Invoke-Capture -DataHome $comicsHome -Page 'browse' -Key 'lib:1|Neon Tales' -Name 'skins-paper-volumes'
-Invoke-Capture -DataHome $comicsHome -Page 'settings' -Name 'skins-settings' -WaitSeconds 14
+Write-Output '--- skins ---'
+& $Mcp --home $demoHome set-settings --skin neon-shelf 2>&1 | Out-Null
+Set-RailClosed $demoHome
+Invoke-Capture -DataHome $demoHome -Page 'browse' -Key 'lib:1|' -Name 'skins-neon-grid' -WaitSeconds $treeWait
+Invoke-Capture -DataHome $demoHome -Key 'lib:1|Steamboat Willie/Steamboat Willie (1928).cbz' -Name 'skins-neon-reader' -WaitSeconds 14
+& $Mcp --home $demoHome set-settings --skin paper-library 2>&1 | Out-Null
+Set-RailClosed $demoHome
+Invoke-Capture -DataHome $demoHome -Page 'browse' -Key 'lib:1|Moby-Dick' -Name 'skins-paper-volumes' -WaitSeconds $treeWait
+Set-RailClosed $demoHome
+Invoke-Capture -DataHome $demoHome -Page 'settings' -Name 'skins-settings' -WaitSeconds 14
 
 Write-Output '--- done; see docs\screenshots ---'
