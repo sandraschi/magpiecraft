@@ -4468,7 +4468,7 @@ impl MagpieApp {
                         );
                         ui.label(
                             egui::RichText::new(
-                                "Plex, Jellyfin, Calibre (Immich and Audible reserved). Never writes to their stores.",
+                                "Plex, Jellyfin, Calibre, Immich (Audible reserved). Never writes to their stores.",
                             )
                             .size(11.5)
                             .color(theme::dim_text(ui)),
@@ -5034,7 +5034,7 @@ impl MagpieApp {
             &[
                 "Not a downloader, torrenter, stream ripper, or DRM stripper.",
                 "Not a bulk fix-every-path database scrubber: missing files are tracked on the dashboard; the Renames page is for uncertain names and planned renames you approve.",
-                "Not a streaming server or a full styled-subtitle engine (in-app video shows plain-text soft subs only). Video decode is ffmpeg via ffmpeg-sidecar (subprocess). Immich harvest is still being built.",
+                "Not a streaming server or a full styled-subtitle engine (in-app video shows plain-text soft subs only). Video decode is ffmpeg via ffmpeg-sidecar (subprocess).",
             ],
         );
         self.help_card(

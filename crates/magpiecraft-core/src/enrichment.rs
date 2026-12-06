@@ -1,6 +1,7 @@
-//! Harvest read-only metadata from Plex, Calibre and (later) other apps into the
-//! MagpieCraft catalogue database. External databases are opened read-only only;
-//! nothing here writes into Plex, Calibre, or Immich.
+//! Harvest read-only metadata from Plex, Jellyfin, Calibre and Immich into the
+//! MagpieCraft catalogue database. External databases are opened read-only and
+//! servers are only queried; nothing here writes into Plex, Jellyfin, Calibre or
+//! Immich.
 
 use crate::catalog::Catalog;
 use crate::error::{MagpieError, MagpieResult};
@@ -12,7 +13,9 @@ use std::path::PathBuf;
 use std::time::Instant;
 
 /// Normalised enrichment document stored as JSON in `item_enrichment.payload`.
+/// `serde(default)` keeps rows written before a field existed readable.
 #[derive(Debug, Clone, Default, Serialize, Deserialize)]
+#[serde(default)]
 pub struct EnrichmentPayload {
     pub title: Option<String>,
     pub authors: Vec<String>,
@@ -27,6 +30,14 @@ pub struct EnrichmentPayload {
     pub rating: Option<f64>,
     pub studio: Option<String>,
     pub content_rating: Option<String>,
+    /// Photo capture time (Immich EXIF `dateTimeOriginal`).
+    pub taken_at: Option<String>,
+    /// "City, State, Country" from EXIF reverse geocoding.
+    pub location: Option<String>,
+    /// Camera make, model and lens.
+    pub camera: Option<String>,
+    pub people: Vec<String>,
+    pub albums: Vec<String>,
     pub match_note: Option<String>,
 }
 
@@ -36,9 +47,7 @@ impl Catalog {
             "plex" => self.harvest_plex(),
             "jellyfin" => self.harvest_jellyfin(),
             "calibre" => self.harvest_calibre(),
-            "immich" => Err(MagpieError::not_configured(
-                "immich harvest is not implemented yet (read-only API next)".to_string(),
-            )),
+            "immich" => self.harvest_immich(),
             "audible" => Err(MagpieError::not_configured(
                 "audible harvest needs a defined on-disk source (no cloud access)".to_string(),
             )),
@@ -240,6 +249,104 @@ impl Catalog {
             missed,
             failed,
             ms: usize::try_from(ms).unwrap_or(usize::MAX),
+        })
+    }
+
+    fn harvest_immich(&mut self) -> MagpieResult<HarvestReportView> {
+        use magpiecraft_tools::ToolError;
+        let index = magpiecraft_tools::immich::ImmichIndex::load().map_err(|e| match e {
+            ToolError::Missing(msg) => MagpieError::not_configured(msg),
+            other => MagpieError::Tool(other),
+        })?;
+        self.harvest_immich_from(&index)
+    }
+
+    /// Match photo and video items against an already-loaded Immich index.
+    /// Public so tests can feed a fixture index without a server.
+    pub fn harvest_immich_from(
+        &mut self,
+        index: &magpiecraft_tools::immich::ImmichIndex,
+    ) -> MagpieResult<HarvestReportView> {
+        let started = Utc::now().to_rfc3339_opts(chrono::SecondsFormat::Secs, true);
+        let t0 = Instant::now();
+        let mut matched = 0usize;
+        let mut stored = 0usize;
+        let mut missed = 0usize;
+        let mut failed = 0usize;
+        let harvested_at = started.clone();
+        for lib in self.store().libraries()? {
+            for item in self.store().items_in_library(lib.id, usize::MAX)? {
+                if item.missing || !matches!(item.media_kind.as_str(), "photo" | "video") {
+                    continue;
+                }
+                let abs: PathBuf = match self.item_abs_path(&item.key()) {
+                    Ok(p) => p,
+                    Err(_) => {
+                        failed += 1;
+                        continue;
+                    }
+                };
+                let Some((meta, note)) = index.metadata_for_file(&abs, item.size) else {
+                    missed += 1;
+                    continue;
+                };
+                matched += 1;
+                let year = meta
+                    .taken_at
+                    .as_deref()
+                    .and_then(|t| t.get(..4))
+                    .and_then(|y| y.parse::<i32>().ok());
+                let payload = EnrichmentPayload {
+                    year,
+                    summary: meta.description,
+                    rating: meta.rating,
+                    taken_at: meta.taken_at,
+                    location: meta.location,
+                    camera: meta.camera,
+                    people: meta.people,
+                    albums: meta.albums,
+                    subjects: if meta.favorite {
+                        vec!["Immich favourite".to_string()]
+                    } else {
+                        Vec::new()
+                    },
+                    match_note: Some(format!("{note} (read-only API)")),
+                    ..EnrichmentPayload::default()
+                };
+                if self.persist_enrichment(
+                    item.library_id,
+                    &item.rel,
+                    "immich",
+                    &harvested_at,
+                    &payload,
+                ) {
+                    stored += 1;
+                } else {
+                    failed += 1;
+                }
+            }
+        }
+        let ms = usize::try_from(t0.elapsed().as_millis()).unwrap_or(usize::MAX);
+        let finished = Utc::now().to_rfc3339_opts(chrono::SecondsFormat::Secs, true);
+        let detail = format!("{} Immich assets indexed", index.asset_count());
+        self.store().record_harvest_run(
+            "immich",
+            &started,
+            &finished,
+            matched,
+            stored,
+            missed,
+            failed,
+            ms,
+            Some(&detail),
+        )?;
+        Ok(HarvestReportView {
+            source: "immich".to_string(),
+            matched,
+            stored,
+            missed,
+            failed,
+            ms,
         })
     }
 
@@ -485,9 +592,25 @@ fn push_payload_rows(out: &mut Vec<(String, String)>, payload: &EnrichmentPayloa
     if let Some(c) = &payload.content_rating {
         out.push(("Content rating".to_string(), c.clone()));
     }
+    if let Some(t) = &payload.taken_at {
+        out.push(("Taken".to_string(), t.chars().take(19).collect()));
+    }
+    if let Some(l) = &payload.location {
+        out.push(("Location".to_string(), l.clone()));
+    }
+    if let Some(c) = &payload.camera {
+        out.push(("Camera".to_string(), c.clone()));
+    }
+    if !payload.people.is_empty() {
+        out.push(("People".to_string(), payload.people.join(", ")));
+    }
+    if !payload.albums.is_empty() {
+        out.push(("Albums".to_string(), payload.albums.join(", ")));
+    }
     if let Some(s) = &payload.summary {
-        let short = if s.len() > 400 {
-            format!("{}…", &s[..400])
+        // Cut on a char boundary: byte slicing panics on Japanese or accented text.
+        let short = if s.chars().count() > 400 {
+            format!("{}...", s.chars().take(400).collect::<String>())
         } else {
             s.clone()
         };

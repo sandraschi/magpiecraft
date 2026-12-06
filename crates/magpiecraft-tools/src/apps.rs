@@ -81,23 +81,52 @@ pub(crate) fn http_get(url: &str, secs: u64) -> ToolResult<String> {
 
 /// GET with an optional Jellyfin / Emby API token header (read-only).
 pub(crate) fn http_get_with_token(url: &str, token: Option<&str>, secs: u64) -> ToolResult<String> {
+    http_get_with_header(url, token.map(|k| ("X-Emby-Token", k)), secs)
+}
+
+/// GET with one optional auth header, e.g. `("x-api-key", key)` for Immich.
+pub(crate) fn http_get_with_header(
+    url: &str,
+    header: Option<(&str, &str)>,
+    secs: u64,
+) -> ToolResult<String> {
+    curl_request(url, header, None, secs)
+}
+
+/// POST a JSON body (used for Immich's read-only `search/metadata` query).
+pub(crate) fn http_post_json(
+    url: &str,
+    header: Option<(&str, &str)>,
+    body: &str,
+    secs: u64,
+) -> ToolResult<String> {
+    curl_request(url, header, Some(body), secs)
+}
+
+fn curl_request(
+    url: &str,
+    header: Option<(&str, &str)>,
+    json_body: Option<&str>,
+    secs: u64,
+) -> ToolResult<String> {
     let curl = which("curl").ok_or_else(|| ToolError::Missing("curl".to_string()))?;
     let max_time = secs.to_string();
-    let header;
-    let args: Vec<&str> = if let Some(key) = token {
-        header = format!("X-Emby-Token: {key}");
-        vec![
-            "--silent",
-            "--fail",
-            "--max-time",
-            &max_time,
+    let auth = header.map(|(name, value)| format!("{name}: {value}"));
+    let mut args: Vec<&str> = vec!["--silent", "--fail", "--max-time", &max_time];
+    if let Some(auth) = auth.as_deref() {
+        args.extend(["-H", auth]);
+    }
+    if let Some(body) = json_body {
+        args.extend([
             "-H",
-            &header,
-            url,
-        ]
-    } else {
-        vec!["--silent", "--fail", "--max-time", &max_time, url]
-    };
+            "Content-Type: application/json",
+            "-H",
+            "Accept: application/json",
+            "--data-raw",
+            body,
+        ]);
+    }
+    args.push(url);
     run_timeout(&curl, &args, secs.saturating_add(5))
 }
 
@@ -544,8 +573,8 @@ pub fn detect_immich() -> MediaApp {
         "/api/server/ping",
         "pong",
         Some("/api/server/version"),
-        &["photo thumbnails (API)", "albums and people"],
-        "nothing for thumbnails; the API key unlocks uploads later",
+        &["photo metadata harvest (EXIF, places, people, albums)"],
+        "MAGPIECRAFT_IMMICH_API_KEY scoped to asset.read, album.read and person.read; MagpieCraft never writes to Immich",
     )
 }
 

@@ -1023,3 +1023,72 @@ fn status_reports_the_engine_and_the_optional_tools() {
     std::fs::remove_dir_all(&home).unwrap();
     std::fs::remove_dir_all(&root).unwrap();
 }
+
+#[test]
+fn immich_harvest_matches_by_mapped_path_and_unique_name_and_size() {
+    use magpiecraft_tools::immich::{ImmichIndex, PathMap};
+    let home = tmp("immich-home");
+    let root = tmp("immich-photos");
+    std::fs::create_dir_all(root.join("2023")).unwrap();
+    let px = |r: u8| image::RgbaImage::from_fn(8, 8, move |_, _| image::Rgba([r, 1, 2, 255]));
+    px(10).save(root.join("2023").join("kyoto.png")).unwrap();
+    px(20).save(root.join("loose.png")).unwrap();
+    px(30).save(root.join("unknown.png")).unwrap();
+    let loose_size = std::fs::metadata(root.join("loose.png")).unwrap().len();
+    let mut c = catalog(&home);
+    c.add_library("Photos", &root.display().to_string(), "photo", false, None)
+        .unwrap();
+    c.scan(None, false).unwrap();
+
+    let page = serde_json::json!({
+        "assets": {
+            "nextPage": null,
+            "items": [
+                {
+                    "id": "a1",
+                    "originalPath": "/mnt/photos/2023/kyoto.png",
+                    "originalFileName": "kyoto.png",
+                    "exifInfo": {
+                        "dateTimeOriginal": "2023-04-02T09:15:00.000Z",
+                        "city": "Kyoto", "country": "Japan", "description": "Inari"
+                    },
+                    "people": [{"name": "Benny"}]
+                },
+                {
+                    "id": "a2",
+                    "originalPath": "/upload/library/u1/x/y.png",
+                    "originalFileName": "loose.png",
+                    "exifInfo": {"fileSizeInByte": loose_size}
+                }
+            ]
+        }
+    });
+    let map = PathMap::parse(&format!("/mnt/photos={}", root.display()));
+    let mut index = ImmichIndex::new(map);
+    index.ingest_assets_page(&page.to_string()).unwrap();
+    let album = r#"{"assets": {"items": [{"id": "a1"}], "nextPage": null}}"#;
+    index.ingest_album_page("Japan 2023", album).unwrap();
+
+    let report = c.harvest_immich_from(&index).unwrap();
+    assert_eq!(report.source, "immich");
+    assert_eq!((report.matched, report.stored, report.missed), (2, 2, 1));
+
+    let items = c.browse(Some("lib:1|2023")).unwrap().items;
+    let rows = c.item_enrichment_rows(&items[0].key).unwrap();
+    let get = |k: &str| {
+        rows.iter()
+            .find(|(key, _)| key == k)
+            .map(|(_, v)| v.clone())
+    };
+    assert_eq!(get("Location").as_deref(), Some("Kyoto, Japan"));
+    assert_eq!(get("People").as_deref(), Some("Benny"));
+    assert_eq!(get("Albums").as_deref(), Some("Japan 2023"));
+    assert_eq!(get("Year").as_deref(), Some("2023"));
+    assert!(get("Match").unwrap().contains("originalPath"), "{rows:?}");
+
+    let status = c.harvest_status().unwrap();
+    assert!(status.last_runs.iter().any(|r| r.source == "immich"));
+    drop(c);
+    std::fs::remove_dir_all(&home).unwrap();
+    std::fs::remove_dir_all(&root).unwrap();
+}

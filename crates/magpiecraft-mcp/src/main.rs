@@ -153,7 +153,7 @@ enum Cmd {
     },
     /// Write browse results as TSV under manifests/ (optional folder key).
     ExportBrowse { key: Option<String> },
-    /// Copy read-only metadata from plex, jellyfin or calibre.
+    /// Copy read-only metadata from plex, jellyfin, calibre or immich.
     Harvest { source: String },
     /// Enrichment row counts and last harvest runs.
     HarvestStatus,
