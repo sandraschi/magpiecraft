@@ -311,29 +311,33 @@ original.
 Not built: generating subtitles locally (planned as a Rust engine, never Python) and rendering
 subtitles over video, which belongs to the player (D8).
 
-## Playback is a hand-off, not a decoder (D8)
+## Playback (D8, updated 2026-12)
 
-MagpieCraft does not decode video or audio. `open <key>` launches a real player with the file and the
-position it left off at:
+| Kind | Desktop app | CLI `open` / MCP |
+|---|---|---|
+| Comics | In-app reader | N/A (use app) |
+| Photos | In-app viewer | OS hand-off |
+| **Video** | In-app viewer via [`ffmpeg-sidecar`](https://crates.io/crates/ffmpeg-sidecar) (subprocess **ffmpeg**, not linked) | VLC / mpv / OS (unchanged) |
+| Audio | In-app rodio bar (+ ffmpeg transcode for WMA) | External player |
+| Ebooks | OS handler | OS handler |
+
+The fleet rule stays **invoke ffmpeg, do not link libav**: the sidecar crate spawns the same binary as
+poster extraction (`MAGPIECRAFT_FFMPEG`, then `PATH`). Viewer audio is muted for now; synced audio is
+a follow-up.
+
+External players when automation or codecs need them:
 
 | Player | Discovery | Resume argument |
 |---|---|---|
 | VLC | `MAGPIECRAFT_PLAYER`, then `vlc` on PATH, then `C:\Program Files\VideoLAN\VLC\vlc.exe` | `--start-time=<seconds>` |
-| mpv | `MAGPIECRAFT_PLAYER`, then `mpv` on PATH, then `C:\Program Files\mpv\mpv.exe` | `--start=<seconds>` |
-| OS handler | when neither is installed | `cmd /C start "" <file>` (or `open`/`xdg-open`) |
+| mpv | `MAGPIECRAFT_PLAYER`, then `mpv` on PATH | `--start=<seconds>` |
+| OS handler | when neither is installed | `cmd /C start "" <file>` |
 
-Why not decode in-process: linking ffmpeg or libmpv puts LGPL/GPL inside an MIT/Apache workspace, and
-the fleet rule is "invoke external tools, never link them". Seek, HDR, audio passthrough and hardware
-decode are what mpv and VLC already are; a craft app that reimplements them badly is worse than one
-that launches them well. A streaming server is HomeServeCraft's job, not this repo's.
+What the app owns: duration (ffprobe cache), position seconds in `progress`, continue row, and
+in-app video position saved on Esc back from the viewer.
 
-What the app does own: the duration (probed once with ffprobe and cached on the item), the position
-(seconds, in the same `progress` table as comic pages), and the continue row, which lists a film and a
-comic in one place with the right units. `open` records the attempt before launching, so a film still
-appears in continue if the player is missing.
-
-Optional later: mpv embedded with `--wid` plus its JSON IPC, which plays inside the MagpieCraft window
-while still being an external player. It needs a test machine with mpv installed.
+Not built: subtitle burn-in, HDR passthrough, transcoding inside the viewer, streaming server
+(HomeServeCraft).
 
 ## Why no ports
 

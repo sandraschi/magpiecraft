@@ -14,6 +14,7 @@ mod onboard;
 mod posters;
 mod photo;
 mod reader;
+mod video;
 mod scrobble;
 mod skins;
 mod theme;
@@ -36,12 +37,15 @@ struct Cli {
     /// Start at one library or folder key.
     #[arg(long)]
     key: Option<String>,
-    /// Start on a page: dashboard, browse, organise, stats, settings, help or onboarding.
+    /// Start on a page: dashboard, browse, organise, stats, settings, help, onboarding, photo or video.
     #[arg(long, default_value = "dashboard")]
     page: String,
     /// Headless check: open the catalogue, browse, read one page list, exit.
     #[arg(long)]
     smoke: bool,
+    /// Expand every library in the left tree (documentation captures).
+    #[arg(long)]
+    expand_tree: bool,
 }
 
 fn main() -> std::process::ExitCode {
@@ -62,7 +66,7 @@ fn main() -> std::process::ExitCode {
             }
         };
     }
-    match app::run(paths, cli.key, &cli.page) {
+    match app::run(paths, cli.key, &cli.page, cli.expand_tree) {
         Ok(()) => std::process::ExitCode::SUCCESS,
         Err(e) => {
             eprintln!("[magpiecraft] {e}");

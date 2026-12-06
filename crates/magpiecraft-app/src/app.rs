@@ -15,6 +15,7 @@ use crate::library::{self, BrowseState, Nav, Selection};
 use crate::onboard::OnboardState;
 use crate::posters::PosterCache;
 use crate::photo::PhotoView;
+use crate::video::VideoView;
 use crate::reader::{Action, ReaderView};
 use crate::skins::{BackdropStyle, CardDecorStyle, SkinId, SkinPalette};
 use crate::theme::{self, DashKpi, DashMediaPillar};
@@ -57,6 +58,7 @@ enum Page {
     Browse,
     Reader,
     Photo,
+    Video,
     Organise,
     Stats,
     Settings,
@@ -233,7 +235,7 @@ pub struct MagpieApp {
     inspect_rows: Vec<(String, String)>,
     covers: CoverCache,
     posters: PosterCache,
-    /// In-app music player (rodio). Video still hands off to the player.
+    /// In-app music player (rodio).
     audio: AudioPlayer,
     /// Loopback stream for Butterchurn URL sync while a track is playing.
     viz_stream: Option<crate::viz_stream::VizStream>,
@@ -242,6 +244,7 @@ pub struct MagpieApp {
     scrobble: Option<ActiveScrobble>,
     reader: Option<ReaderView>,
     photo: Option<PhotoView>,
+    video: Option<VideoView>,
     stats: Option<StatsView>,
     status: String,
     skin: SkinId,
@@ -330,7 +333,12 @@ struct ClassifyHit {
     reason: String,
 }
 
-pub fn run(paths: Paths, start_key: Option<String>, start_page: &str) -> Result<(), String> {
+pub fn run(
+    paths: Paths,
+    start_key: Option<String>,
+    start_page: &str,
+    expand_tree: bool,
+) -> Result<(), String> {
     let catalog = Catalog::open(paths).map_err(|e| e.to_string())?;
     let options = eframe::NativeOptions {
         viewport: egui::ViewportBuilder::default()
@@ -348,6 +356,7 @@ pub fn run(paths: Paths, start_key: Option<String>, start_page: &str) -> Result<
                 catalog,
                 start_key,
                 start_page.to_string(),
+                expand_tree,
             )))
         }),
     )
@@ -360,6 +369,7 @@ impl MagpieApp {
         catalog: Catalog,
         start_key: Option<String>,
         start_page: String,
+        expand_tree: bool,
     ) -> Self {
         theme::apply_text_styles(&cc.egui_ctx);
         let settings = catalog.settings().clone();
@@ -414,6 +424,7 @@ impl MagpieApp {
             scrobble: None,
             reader: None,
             photo: None,
+            video: None,
             stats: None,
             status: String::new(),
             skin,
@@ -497,8 +508,21 @@ impl MagpieApp {
             app.page = Page::Onboarding;
             app.onboard.start(app.catalog.paths().clone());
         }
+        if expand_tree {
+            crate::tree::expand_all_libraries(&mut app.tree_ui, &app.libraries);
+        }
         if let Some(key) = start_key {
-            if key.starts_with("lib:") {
+            if start_page == "photo" {
+                app.browse_key = Some(parent_browse_key_for_item(&key));
+                let (loaded, _) = BrowseState::load(&mut app.catalog, app.browse_key.clone());
+                app.browse = loaded;
+                app.open_photo(&key, false);
+            } else if start_page == "video" {
+                app.browse_key = Some(parent_browse_key_for_item(&key));
+                let (loaded, _) = BrowseState::load(&mut app.catalog, app.browse_key.clone());
+                app.browse = loaded;
+                app.open_video(&key);
+            } else if key.starts_with("lib:") {
                 app.reader = Some(ReaderView::open(&mut app.catalog, &key));
                 if app.reader.as_ref().map(|r| r.count()).unwrap_or(0) > 0 {
                     app.page = Page::Reader;
@@ -611,7 +635,42 @@ impl MagpieApp {
     fn open_reader(&mut self, key: String) {
         self.reader = Some(ReaderView::open(&mut self.catalog, &key));
         self.photo = None;
+        self.video = None;
         self.page = Page::Reader;
+    }
+
+    fn open_video(&mut self, key: &str) {
+        let start = match self.catalog.item(key) {
+            Ok(item) => item
+                .progress
+                .as_ref()
+                .and_then(|p| p.position_secs)
+                .map(|s| u64::try_from(s.max(0)).unwrap_or(0))
+                .unwrap_or(0),
+            Err(_) => 0,
+        };
+        self.video = Some(VideoView::open(
+            &self.catalog,
+            self.catalog.tools(),
+            key,
+            start,
+        ));
+        self.reader = None;
+        self.photo = None;
+        self.page = Page::Video;
+        self.status =
+            "Video viewer: Space play/pause, arrows seek, F11 fullscreen, Esc back".to_string();
+    }
+
+    fn persist_video_position(&mut self) {
+        let Some(view) = self.video.as_ref() else {
+            return;
+        };
+        let secs = view.position_secs();
+        let pos = u64::try_from(secs.max(0.0) as i64).unwrap_or(0);
+        if let Err(e) = self.catalog.set_position(view.key(), pos) {
+            self.status = format!("could not save position: {e}");
+        }
     }
 
     fn open_photo(&mut self, key: &str, autoplay: bool) {
@@ -627,6 +686,7 @@ impl MagpieApp {
             autoplay,
         ));
         self.reader = None;
+        self.video = None;
         self.page = Page::Photo;
         self.status = if autoplay {
             "Slideshow: Space pause, arrows or side-click for prev/next, Esc back".to_string()
@@ -871,6 +931,8 @@ impl MagpieApp {
                     .unwrap_or(MediaKind::Other);
                 if kind == MediaKind::Photo {
                     self.open_photo(&key, false);
+                } else if kind == MediaKind::Video {
+                    self.open_video(&key);
                 } else if kind == MediaKind::Audio {
                     self.play_audio(&key);
                 } else {
@@ -2168,7 +2230,7 @@ impl MagpieApp {
                     actions.push(Act::Offset(1));
                     ui.close();
                 }
-                if matches!(self.page, Page::Reader | Page::Photo) {
+                if matches!(self.page, Page::Reader | Page::Photo | Page::Video) {
                     ui.separator();
                     let fs = if self.reader_fullscreen {
                         t(Str::ExitFullscreen, self.locale())
@@ -2419,6 +2481,10 @@ impl MagpieApp {
                 Page::Photo => match self.photo.as_ref() {
                     Some(photo) => format!("Photo  {}", photo.title()),
                     None => "Photo".to_string(),
+                },
+                Page::Video => match self.video.as_ref() {
+                    Some(video) => format!("Video  {}", video.title()),
+                    None => "Video".to_string(),
                 },
                 Page::Stats => "Statistics".to_string(),
                 Page::Organise => "Renames".to_string(),
@@ -4927,7 +4993,7 @@ impl MagpieApp {
             "What this app is",
             &[
                 "MagpieCraft is a desktop catalogue and reader for comics, manga, magazines, film, music, books and photos you already store on your disks.",
-                "It indexes folders you choose into catalogue.db under its own data home, shows covers and metadata, opens comics and photos in a built-in viewer, and hands video, audio and ebooks to VLC, mpv or the OS.",
+                "It indexes folders you choose into catalogue.db under its own data home, shows covers and metadata, opens comics, photos and video in built-in viewers (video via ffmpeg-sidecar), plays music in the audio bar, and hands ebooks to the OS reader. Plex, Jellyfin, Calibre and Immich supply read-only enrichment.",
                 "Optional harvest copies facts and poster JPEGs read-only from Plex, Jellyfin and Calibre. Chat and MCP can search and inspect that catalogue. Nothing here downloads from the internet.",
                 "It never writes into your library folders. Scans, caches, manifests and enrichment rows live in MagpieCraft's home only.",
             ],
@@ -4939,7 +5005,7 @@ impl MagpieApp {
             &[
                 "Not a downloader, torrenter, stream ripper, or DRM stripper.",
                 "Not a bulk fix-every-path database scrubber: missing files are tracked on the dashboard; the Renames page is for uncertain names and planned renames you approve.",
-                "Not an in-app video or music engine (except the small audio bar for tracks). Films and albums launch externally with resume positions stored in the catalogue.",
+                "Not a streaming server or subtitle renderer over video. Video decode is ffmpeg via crates.io ffmpeg-sidecar (subprocess), not VLC. Immich harvest is still being built.",
             ],
         );
         self.help_card(
@@ -4950,7 +5016,7 @@ impl MagpieApp {
                 "1. Settings: add a library (name, folder path, kind). Kinds decide how files are interpreted in that tree.",
                 "2. Scan: File menu, Scan all libraries, or Scan on the library row. Incremental scan skips unchanged paths.",
                 "3. Browse: Libraries page or left tree; / or the search row searches the whole catalogue.",
-                "4. Read or launch: Enter opens comics in the reader and photos in the built-in viewer. Video, audio and books still launch in VLC, mpv or the system handler.",
+                "4. Read or launch: Enter opens comics, photos and video in-app (ffmpeg required for video). Music plays in the audio bar. Ebooks use the system handler.",
                 "5. Renames: review uncertain scanner names, build rename plans, read the diff, apply on confirm; journal supports undo.",
             ],
         );
@@ -4974,7 +5040,7 @@ impl MagpieApp {
             &[
                 "Catalogue: libraries, incremental scan, whole-collection search, series and reading progress.",
                 "Reader: CBZ and ZIP pages, CBR through 7-Zip, PDF through PdfCraft, ComicInfo metadata, spreads, half-page and right-to-left.",
-                "Playback: photos open in-app (zoom/pan). Films, tracks and books launch in VLC, mpv or the system handler with resume positions.",
+                "Playback: photos and films open in-app (video needs ffmpeg on PATH). Tracks use the audio bar. Ebooks use the system handler. Resume positions live in catalogue.db.",
                 "Renames: film and TV naming presets, rename plans with diff, journal and undo, quarantine instead of delete, review queue.",
                 "Verify: BLAKE3 manifests, duplicate and near-duplicate grouping, verification schedule, backup status and verified copies.",
                 "Drives: dashboard auto-checks disks, free space, and growth; Stats shows the same report.",
@@ -5124,7 +5190,7 @@ impl MagpieApp {
             palette,
             "Project files and docs",
             &[
-                "README.md: what this is and what is not built yet.",
+                "docs/FEATURE_MATRIX.md: what is implemented, partial, and planned.",
                 "docs/ARCHITECTURE.md: crates, command bus, schema, scanning contract.",
                 "docs/TOOLS.md: CLI and MCP reference.",
                 "docs/READER_PARITY.md: reader behaviour and deliberate differences.",
@@ -5292,7 +5358,7 @@ impl MagpieApp {
                             }
                         }
                         Dialog::Docs => {
-                            ui.label("README.md: what this is and what is not built yet");
+                            ui.label("docs/FEATURE_MATRIX.md: implemented, partial, and planned");
                             ui.label("docs/TOOLS.md: CLI and MCP tool reference");
                             ui.label("docs/READER_PARITY.md: how the reader matches the prototype");
                             ui.label("docs/ARCHITECTURE.md: crates and the command bus");
@@ -5563,7 +5629,7 @@ impl MagpieApp {
         }
         if !typing
             && f11
-            && (self.page == Page::Reader || self.page == Page::Photo)
+            && (self.page == Page::Reader || self.page == Page::Photo || self.page == Page::Video)
         {
             self.toggle_reader_fullscreen(ctx);
         }
@@ -5595,7 +5661,8 @@ impl eframe::App for MagpieApp {
                 .reader
                 .as_ref()
                 .is_some_and(|r| r.blocks_window_ctrl_wheel(ctx)))
-            || (self.page == Page::Photo && self.photo.is_some());
+            || (self.page == Page::Photo && self.photo.is_some())
+            || (self.page == Page::Video && self.video.is_some());
         if !block_window_ctrl_wheel {
             if let Some(next) = theme::handle_ctrl_wheel(ctx, self.zoom) {
                 self.set_zoom(ctx, next);
@@ -5632,7 +5699,9 @@ impl eframe::App for MagpieApp {
         theme::apply_visuals(&ctx, &palette);
         let mut actions: Vec<Act> = Vec::new();
 
-        let immersive_reader = (self.page == Page::Reader || self.page == Page::Photo)
+        let immersive_reader = (self.page == Page::Reader
+            || self.page == Page::Photo
+            || self.page == Page::Video)
             && self.reader_fullscreen;
 
         // Root Ui from eframe is unbounded; egui Panel/CentralPanel do not lay out correctly.
@@ -5670,11 +5739,15 @@ impl eframe::App for MagpieApp {
             egui::pos2(window.left(), content.bottom() + audio_height),
             egui::pos2(window.right(), window.bottom()),
         );
-        let show_left = self.left_open && self.page != Page::Reader && self.page != Page::Photo
+        let show_left = self.left_open
+            && self.page != Page::Reader
+            && self.page != Page::Photo
+            && self.page != Page::Video
             && !immersive_reader;
         let show_right_rail = self.right_open
             && self.page != Page::Reader
             && self.page != Page::Photo
+            && self.page != Page::Video
             && !immersive_reader
             && !self.chat.maximized;
 
@@ -5905,6 +5978,38 @@ impl eframe::App for MagpieApp {
                                 self.photo = None;
                             }
                         }
+                        Page::Video => {
+                            let mut back = false;
+                            let viewport = ui.max_rect();
+                            if let Some(video) = self.video.as_mut() {
+                                match video.show(
+                                    ui,
+                                    viewport,
+                                    &palette,
+                                    self.reader_fullscreen,
+                                ) {
+                                    Action::Back => back = true,
+                                    Action::ToggleFullscreen => {
+                                        actions.push(Act::ToggleFullscreen);
+                                    }
+                                    Action::None => {}
+                                }
+                            } else {
+                                ui.label("No video is open.");
+                                back = true;
+                            }
+                            if back {
+                                self.persist_video_position();
+                                if self.reader_fullscreen {
+                                    self.reader_fullscreen = false;
+                                    ctx.send_viewport_cmd(egui::ViewportCommand::Fullscreen(
+                                        false,
+                                    ));
+                                }
+                                self.page = Page::Browse;
+                                self.video = None;
+                            }
+                        }
                         Page::Stats => {
                             egui::ScrollArea::vertical()
                                 .auto_shrink([false, false])
@@ -6114,6 +6219,17 @@ fn skin_swatch(ui: &mut egui::Ui, palette: &SkinPalette, selected: bool) {
     }
 }
 
+/// Browse key for the folder holding an item key (`lib:1|series/book.cbz` -> `lib:1|series`).
+fn parent_browse_key_for_item(item_key: &str) -> String {
+    let Some((prefix, rel)) = item_key.split_once('|') else {
+        return item_key.to_string();
+    };
+    let Some(slash) = rel.rfind('/') else {
+        return format!("{prefix}|");
+    };
+    format!("{prefix}|{}", &rel[..slash])
+}
+
 pub(crate) fn human_bytes(n: i64) -> String {
     let mut value = n as f64;
     let mut unit = 0usize;
@@ -6147,5 +6263,17 @@ mod tests {
         let view = empty_browse();
         assert!(view.crumbs.is_empty());
         assert_eq!(view.total_items, 0);
+    }
+
+    #[test]
+    fn parent_browse_key_for_nested_items() {
+        assert_eq!(
+            parent_browse_key_for_item("lib:1|Steamboat Willie/Steamboat Willie (1928).cbz"),
+            "lib:1|Steamboat Willie"
+        );
+        assert_eq!(
+            parent_browse_key_for_item("lib:4|still.png"),
+            "lib:4|"
+        );
     }
 }

@@ -34,7 +34,7 @@ Rules that follow from the table:
 
 | Tool | Licence | How it is used |
 |---|---|---|
-| ffprobe (FFmpeg project) | LGPL/GPL depending on build | Spawned for technical inspection; output parsed as JSON |
+| ffprobe / ffmpeg (FFmpeg project) | LGPL/GPL depending on build | Spawned: ffprobe for inspection; ffmpeg for poster frames, WMA transcode, and in-app video decode (via **ffmpeg-sidecar** crate, MIT) |
 | 7-Zip | LGPL (unRAR restriction noted upstream) | Spawned to list or extract CBR/RAR (Tier 2) |
 | PdfCraft (`pdfcraft-cli`) | Craft app by Brandon Thomas / Storytold | `info` for page count, `render` for pages (Tier 2) |
 

@@ -1,6 +1,6 @@
 //! In-app audio playback through rodio (crates.io).
 //!
-//! Video still hands off to VLC/mpv/OS by decision D8, but music was opening
+//! Video plays in-app via ffmpeg-sidecar; music was opening
 //! an empty VLC window, so tracks play here instead. The device handle lives
 //! in this struct: dropping it stops the sound, which is why playback state
 //! is owned by the app, not by a fire-and-forget call.
