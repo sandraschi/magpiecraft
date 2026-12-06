@@ -2643,6 +2643,7 @@ impl MagpieApp {
         });
     }
 
+    #[allow(clippy::too_many_arguments)] // egui paint fn: ui, skin, decor, actions plus filters
     fn paint_library_hygiene_card(
         &self,
         ui: &mut egui::Ui,
@@ -5412,19 +5413,17 @@ impl MagpieApp {
     fn ensure_tree_browse_channel(
         &mut self,
     ) -> std::sync::mpsc::Sender<(String, Result<magpiecraft_core::BrowseView, String>)> {
-        if self.tree_browse_tx.is_none() {
-            let (tx, rx) = channel();
-            self.tree_browse_tx = Some(tx.clone());
-            self.tree_browse_rx = Some(rx);
+        if let Some(tx) = &self.tree_browse_tx {
+            return tx.clone();
         }
-        self.tree_browse_tx
-            .as_ref()
-            .expect("tree browse channel")
-            .clone()
+        let (tx, rx) = channel();
+        self.tree_browse_tx = Some(tx.clone());
+        self.tree_browse_rx = Some(rx);
+        tx
     }
 
     fn drain_tree_browse_queue(&mut self) {
-        let keys: Vec<String> = self.tree_ui.browse_queue.drain(..).collect();
+        let keys = std::mem::take(&mut self.tree_ui.browse_queue);
         if keys.is_empty() {
             return;
         }
@@ -5470,9 +5469,7 @@ impl MagpieApp {
                 }
             }
         }
-        if touched {
-            ctx.request_repaint();
-        } else if !self.tree_ui.browse_pending.is_empty() {
+        if touched || !self.tree_ui.browse_pending.is_empty() {
             ctx.request_repaint();
         }
     }

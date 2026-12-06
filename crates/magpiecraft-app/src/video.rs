@@ -92,11 +92,7 @@ fn decode_loop(
     frame_tx: SyncSender<DecoderMsg>,
 ) {
     let cancel = Arc::new(AtomicBool::new(false));
-    loop {
-        let cmd = match cmd_rx.recv() {
-            Ok(c) => c,
-            Err(_) => break,
-        };
+    while let Ok(cmd) = cmd_rx.recv() {
         match cmd {
             DecoderCmd::Shutdown => break,
             DecoderCmd::StopSession => cancel.store(true, Ordering::Release),
@@ -228,9 +224,8 @@ fn run_session(
 pub fn rgb24_to_rgba(rgb: &[u8]) -> Vec<u8> {
     let pixels = rgb.len() / 3;
     let mut rgba = Vec::with_capacity(pixels * 4);
-    for chunk in rgb.chunks_exact(3) {
-        rgba.extend_from_slice(chunk);
-        rgba.push(255);
+    for [r, g, b] in rgb.as_chunks::<3>().0 {
+        rgba.extend_from_slice(&[*r, *g, *b, 255]);
     }
     rgba
 }
@@ -312,7 +307,7 @@ fn load_cues(
         }
         SubChoice::Embedded(index) => {
             std::fs::create_dir_all(cache_dir).map_err(|e| e.to_string())?;
-            let safe_key = item_key.replace('|', "_").replace(':', "_");
+            let safe_key = item_key.replace(['|', ':'], "_");
             let out = cache_dir.join(format!("{safe_key}.sub{index}.srt"));
             extract_subtitle(tools, media, *index, &out).map_err(|e| e.to_string())?;
             let text = std::fs::read_to_string(&out).map_err(|e| e.to_string())?;
@@ -400,7 +395,8 @@ impl VideoView {
         } else {
             None
         };
-        let audio_track = if audio_tracks.is_empty() { 0 } else { 0 };
+        // First audio track (index 0) whether or not ffprobe listed any.
+        let audio_track = 0;
         let sub_track = 0;
         let sub_choice = sub_tracks
             .first()

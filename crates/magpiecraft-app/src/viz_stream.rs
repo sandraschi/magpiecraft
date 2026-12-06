@@ -79,7 +79,8 @@ fn viz_scenes_js() -> &'static str {
             .collect();
         format!(
             "window.VIZ_SCENES={};window.VIZ_DEFAULT=\"{BUILTIN_SCENE_DEFAULT}\";",
-            serde_json::to_string(&scenes).expect("viz scenes json")
+            // A Vec of json! values always serialises; fall back to no scenes anyway.
+            serde_json::to_string(&scenes).unwrap_or_else(|_| "[]".to_string())
         )
     })
 }

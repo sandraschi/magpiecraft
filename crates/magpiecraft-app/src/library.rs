@@ -172,20 +172,22 @@ fn rel_from_key(key: &str) -> &str {
     key.split_once('|').map(|(_, r)| r).unwrap_or(key)
 }
 
+use std::cmp::Reverse;
+
 fn sort_folders(folders: &mut [FolderView], sort: &str) {
     match sort {
-        "title_desc" => folders.sort_by(|a, b| b.name.to_lowercase().cmp(&a.name.to_lowercase())),
-        "size_desc" => folders.sort_by(|a, b| b.items.cmp(&a.items)),
-        _ => folders.sort_by(|a, b| a.name.to_lowercase().cmp(&b.name.to_lowercase())),
+        "title_desc" => folders.sort_by_cached_key(|f| Reverse(f.name.to_lowercase())),
+        "size_desc" => folders.sort_by_key(|f| Reverse(f.items)),
+        _ => folders.sort_by_cached_key(|f| f.name.to_lowercase()),
     }
 }
 
 fn sort_items(items: &mut [ItemView], sort: &str) {
     match sort {
-        "title_desc" => items.sort_by(|a, b| b.title.to_lowercase().cmp(&a.title.to_lowercase())),
-        "size_desc" => items.sort_by(|a, b| b.size.cmp(&a.size)),
-        "mtime_desc" => items.sort_by(|a, b| b.mtime.cmp(&a.mtime)),
-        _ => items.sort_by(|a, b| a.title.to_lowercase().cmp(&b.title.to_lowercase())),
+        "title_desc" => items.sort_by_cached_key(|i| Reverse(i.title.to_lowercase())),
+        "size_desc" => items.sort_by_key(|i| Reverse(i.size)),
+        "mtime_desc" => items.sort_by_key(|i| Reverse(i.mtime)),
+        _ => items.sort_by_cached_key(|i| i.title.to_lowercase()),
     }
 }
 
@@ -256,6 +258,7 @@ pub fn export_filtered_tsv(
     Ok(path)
 }
 
+#[allow(clippy::too_many_arguments)] // egui view: borrows app state piecewise to keep the borrow checker happy
 pub fn show(
     ui: &mut egui::Ui,
     state: &mut BrowseState,
@@ -325,14 +328,12 @@ pub fn show(
         }
         let sort_probe = settings.browse_sort.clone();
         let folder_photos = photo_slideshow_keys(state, catalog, &sort_probe);
-        if !folder_photos.is_empty() {
-            if ui.small_button("Slideshow").clicked() {
-                let start = selected
-                    .filter(|k| folder_photos.iter().any(|p| p.as_str() == *k))
-                    .map(str::to_string)
-                    .unwrap_or_else(|| folder_photos[0].clone());
-                slideshow_start = Some((start, true));
-            }
+        if !folder_photos.is_empty() && ui.small_button("Slideshow").clicked() {
+            let start = selected
+                .filter(|k| folder_photos.iter().any(|p| p.as_str() == *k))
+                .map(str::to_string)
+                .unwrap_or_else(|| folder_photos[0].clone());
+            slideshow_start = Some((start, true));
         }
         if state.search.is_some() && ui.small_button("Back to browsing").clicked() {
             state.search = None;

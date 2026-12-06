@@ -20,7 +20,8 @@ pub struct EbookView {
 
 enum BookBackend {
     Epub {
-        epub: Epub,
+        /// Boxed: the parsed EPUB is far larger than the PDF variant.
+        epub: Box<Epub>,
         spine_indices: Vec<usize>,
     },
     Pdf {
@@ -86,7 +87,7 @@ impl EbookView {
             .unwrap_or(fallback_title);
         let chapter = saved_chapter.min(spine_indices.len().saturating_sub(1));
         let backend = BookBackend::Epub {
-            epub,
+            epub: Box::new(epub),
             spine_indices,
         };
         let (body, error) = match load_body(&backend, chapter, 72) {
