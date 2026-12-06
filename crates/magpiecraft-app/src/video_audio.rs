@@ -13,11 +13,22 @@ use std::time::Duration;
 
 const PCM_RATE: u32 = 48_000;
 const PCM_CHANNELS: u16 = 2;
+const RATE: NonZeroU32 = match NonZeroU32::new(PCM_RATE) {
+    Some(n) => n,
+    None => NonZeroU32::MIN,
+};
+const CHANNELS: NonZeroU16 = match NonZeroU16::new(PCM_CHANNELS) {
+    Some(n) => n,
+    None => NonZeroU16::MIN,
+};
 const PCM_CHUNK_BYTES: usize = 8192;
 
 struct PcmStream {
     rx: Receiver<Vec<u8>>,
+    /// Current chunk; `pos` is the read cursor. Draining two bytes off the
+    /// front per sample used to shift the whole buffer every sample.
     leftover: Vec<u8>,
+    pos: usize,
     done: bool,
 }
 
@@ -26,29 +37,26 @@ impl PcmStream {
         Self {
             rx,
             leftover: Vec::new(),
+            pos: 0,
             done: false,
         }
     }
 
     fn next_sample_f32(&mut self) -> Option<f32> {
         loop {
-            while self.leftover.len() >= 2 {
-                let s = i16::from_le_bytes([self.leftover[0], self.leftover[1]]);
-                self.leftover.drain(..2);
-                return Some(f32::from(s) / 32768.0);
+            if let Some(&[lo, hi]) = self.leftover.get(self.pos..self.pos + 2) {
+                self.pos += 2;
+                return Some(f32::from(i16::from_le_bytes([lo, hi])) / 32768.0);
             }
             if self.done {
                 return None;
             }
+            // Keep an odd trailing byte: the next chunk completes the sample.
+            self.leftover.drain(..self.pos);
+            self.pos = 0;
             match self.rx.recv() {
                 Ok(chunk) => self.leftover.extend_from_slice(&chunk),
-                Err(_) => {
-                    self.done = true;
-                    if self.leftover.len() >= 2 {
-                        continue;
-                    }
-                    return None;
-                }
+                Err(_) => self.done = true,
             }
         }
     }
@@ -64,11 +72,11 @@ impl Iterator for PcmStream {
 
 impl Source for PcmStream {
     fn sample_rate(&self) -> NonZeroU32 {
-        NonZeroU32::new(PCM_RATE).expect("rate")
+        RATE
     }
 
     fn channels(&self) -> NonZeroU16 {
-        NonZeroU16::new(PCM_CHANNELS).expect("channels")
+        CHANNELS
     }
 
     fn total_duration(&self) -> Option<Duration> {
@@ -218,7 +226,10 @@ impl VideoAudio {
         self.err_rx = Some(err_rx);
         self.reader = Some(reader);
 
-        let sink = self.sink.as_ref().expect("sink ensured");
+        // ensure_sink() succeeded above, so this only guards against a future refactor.
+        let Some(sink) = self.sink.as_ref() else {
+            return;
+        };
         let player = Player::connect_new(sink.mixer());
         player.set_volume(self.volume);
         player.append(PcmStream::new(byte_rx));
@@ -230,5 +241,22 @@ impl VideoAudio {
 impl Drop for VideoAudio {
     fn drop(&mut self) {
         self.stop();
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::PcmStream;
+
+    #[test]
+    fn samples_split_across_chunks_are_reassembled_in_order() {
+        let (tx, rx) = std::sync::mpsc::channel();
+        // 1, -1, 16384 as little-endian i16, the middle sample split 1 + 1 bytes.
+        let bytes = [0x01, 0x00, 0xff, 0xff, 0x00, 0x40];
+        tx.send(bytes[..3].to_vec()).unwrap_or_default();
+        tx.send(bytes[3..].to_vec()).unwrap_or_default();
+        drop(tx);
+        let got: Vec<f32> = PcmStream::new(rx).collect();
+        assert_eq!(got, vec![1.0 / 32768.0, -1.0 / 32768.0, 0.5]);
     }
 }

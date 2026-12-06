@@ -76,35 +76,14 @@ pub fn scrub_child_label(parent_name: &str, raw: &str) -> String {
     }
     for sep in [" - ", "- ", " -"] {
         let pref = format!("{parent}{sep}");
-        if raw.len() >= pref.len() {
-            let head = &raw[..pref.len()];
+        // get() instead of slicing: a byte length can end inside a multibyte char.
+        if let (Some(head), Some(rest)) = (raw.get(..pref.len()), raw.get(pref.len()..)) {
             if head.eq_ignore_ascii_case(&pref) {
-                return raw[pref.len()..].trim_start().to_string();
+                return rest.trim_start().to_string();
             }
         }
     }
     raw.to_string()
-}
-
-#[cfg(test)]
-mod tests {
-    use super::scrub_child_label;
-
-    #[test]
-    fn scrub_prefix_case_insensitive() {
-        assert_eq!(
-            scrub_child_label("Rachmaninov", "rachmaninov - Piano Concerto No. 2"),
-            "Piano Concerto No. 2"
-        );
-    }
-
-    #[test]
-    fn scrub_leaves_unrelated_names() {
-        assert_eq!(
-            scrub_child_label("Anime", "Other - Show Title"),
-            "Other - Show Title"
-        );
-    }
 }
 
 fn empty_view() -> BrowseView {
@@ -175,7 +154,6 @@ pub fn show_tree(
     selected_key: Option<&str>,
 ) -> TreeOut {
     let mut out = TreeOut::None;
-    let label_width = ui.available_width().max(48.0);
 
     // Group libraries under their drive letter first, so the header buttons
     // can expand or collapse every known drive and library in one click.
@@ -314,7 +292,6 @@ pub fn show_tree(
                                     Some(&lib.name),
                                     browse_key,
                                     selected_key,
-                                    label_width,
                                 ) {
                                     TreeOut::None => {}
                                     other => out = other,
@@ -328,6 +305,7 @@ pub fn show_tree(
     out
 }
 
+#[allow(clippy::too_many_arguments)] // recursive egui view over one node's children
 fn show_kids(
     ui: &mut Ui,
     palette: &crate::skins::SkinPalette,
@@ -337,7 +315,6 @@ fn show_kids(
     parent_display: Option<&str>,
     browse_key: &Option<String>,
     selected_key: Option<&str>,
-    label_width: f32,
 ) -> TreeOut {
     let mut out = TreeOut::None;
     if !tree.kids.contains_key(parent_key) {
@@ -357,7 +334,7 @@ fn show_kids(
         .cloned()
         .unwrap_or_else(empty_view);
     if view.folders.is_empty() && view.items.is_empty() {
-        if tree.errors.get(parent_key).is_none() {
+        if !tree.errors.contains_key(parent_key) {
             ui.label(egui::RichText::new("empty").small().color(palette.text_dim));
         }
         return out;
@@ -486,7 +463,6 @@ fn show_kids(
                     Some(&folder.name),
                     browse_key,
                     selected_key,
-                    label_width,
                 ) {
                     TreeOut::None => {}
                     other => out = other,
@@ -542,4 +518,33 @@ fn show_kids(
         tree.page.insert(parent_key.to_string(), cur);
     }
     out
+}
+
+#[cfg(test)]
+mod tests {
+    use super::scrub_child_label;
+
+    #[test]
+    fn scrub_prefix_case_insensitive() {
+        assert_eq!(
+            scrub_child_label("Rachmaninov", "rachmaninov - Piano Concerto No. 2"),
+            "Piano Concerto No. 2"
+        );
+    }
+
+    #[test]
+    fn scrub_never_splits_a_multibyte_character() {
+        // Byte slicing used to panic here: the prefix length ends inside a kana.
+        assert_eq!(scrub_child_label("Anime", "アニメ - x"), "アニメ - x");
+        assert_eq!(scrub_child_label("ab", "aé - x"), "aé - x");
+        assert_eq!(scrub_child_label("Café", "café - Menu"), "Menu");
+    }
+
+    #[test]
+    fn scrub_leaves_unrelated_names() {
+        assert_eq!(
+            scrub_child_label("Anime", "Other - Show Title"),
+            "Other - Show Title"
+        );
+    }
 }
