@@ -205,12 +205,17 @@ impl Catalog {
             duration,
             Some(&row.title),
         )?;
-        magpiecraft_tools::launch(
-            &player,
-            &path,
-            position.map(|p| u64::try_from(p).unwrap_or(0)),
-        )
-        .map_err(MagpieError::Tool)?;
+        // An override means a test: record the open but never spawn the OS handler.
+        // A detached `cmd /C start` on a temp file the test then deletes pops a
+        // Windows "file not found" dialog on every test run.
+        if self.player_override.is_none() {
+            magpiecraft_tools::launch(
+                &player,
+                &path,
+                position.map(|p| u64::try_from(p).unwrap_or(0)),
+            )
+            .map_err(MagpieError::Tool)?;
+        }
         Ok(json!({
             "ok": true,
             "key": row.key(),
@@ -250,7 +255,7 @@ impl Catalog {
         &self.store
     }
 
-    /// Force the player used by `open_item`. Tests use a script so nothing opens.
+    /// Test hook: with an override set, `open_item` records the open but launches nothing.
     pub fn set_player_override(&mut self, player: Option<Player>) {
         self.player_override = player;
     }
