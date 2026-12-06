@@ -10,6 +10,7 @@
 
 pub mod apps;
 pub mod calibre;
+pub mod immich;
 pub mod jellyfin;
 pub mod plex;
 
@@ -312,20 +313,37 @@ fn run_timeout(path: &Path, args: &[&str], secs: u64) -> ToolResult<String> {
         .stderr(std::process::Stdio::piped())
         .spawn()
         .map_err(|e| ToolError::Failed(label.clone(), e.to_string()))?;
+    // Drain both pipes while the child runs: reading only after exit deadlocks
+    // as soon as output outgrows the OS pipe buffer (large curl JSON pages,
+    // big 7-Zip listings), and the call then dies at its timeout.
+    let drain = |pipe: Option<Box<dyn std::io::Read + Send>>| {
+        std::thread::spawn(move || {
+            use std::io::Read as _;
+            let mut buf = Vec::new();
+            if let Some(mut pipe) = pipe {
+                let _ = pipe.read_to_end(&mut buf);
+            }
+            String::from_utf8_lossy(&buf).into_owned()
+        })
+    };
+    let out_reader = drain(
+        child
+            .stdout
+            .take()
+            .map(|p| Box::new(p) as Box<dyn std::io::Read + Send>),
+    );
+    let err_reader = drain(
+        child
+            .stderr
+            .take()
+            .map(|p| Box::new(p) as Box<dyn std::io::Read + Send>),
+    );
     let mut waited = 0u64;
     loop {
         match child.try_wait() {
             Ok(Some(status)) => {
-                let mut stdout = String::new();
-                let mut stderr = String::new();
-                if let Some(mut pipe) = child.stdout.take() {
-                    use std::io::Read as _;
-                    let _ = pipe.read_to_string(&mut stdout);
-                }
-                if let Some(mut pipe) = child.stderr.take() {
-                    use std::io::Read as _;
-                    let _ = pipe.read_to_string(&mut stderr);
-                }
+                let stdout = out_reader.join().unwrap_or_default();
+                let stderr = err_reader.join().unwrap_or_default();
                 if !status.success() {
                     return Err(ToolError::Failed(
                         label,
