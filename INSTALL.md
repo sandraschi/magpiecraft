@@ -97,8 +97,23 @@ MagpieCraft works without any of them; the features that need one say `not_confi
 | `ffprobe` | Codec, resolution and stream details | `MAGPIECRAFT_FFPROBE`, then `PATH` |
 | `7z` | CBR/RAR extraction (Tier 2) | `MAGPIECRAFT_7Z`, then `PATH`, then `C:\Program Files\7-Zip\7z.exe` |
 | `pdfcraft-cli` | PDF page count and rendering (Tier 2) | `MAGPIECRAFT_PDFCRAFT`, then `PATH`, then `C:\Program Files\PdfCraft\pdfcraft-cli.exe` |
+| `ffmpeg` | Poster frame grab when Plex and sidecars have no art | `MAGPIECRAFT_FFMPEG`, then `PATH` |
+| `curl` | Jellyfin metadata harvest (HTTP GET only) | `PATH` |
 
 Check with `magpiecraft-mcp tools`.
+
+### Media apps (read-only harvest)
+
+Optional installs. Missing pieces return `not_configured`; MagpieCraft never writes into their libraries.
+
+| App | Posters (`poster.sweep`) | Metadata (`harvest`) | Variables |
+|---|---|---|---|
+| Plex | Bundle art under `%LOCALAPPDATA%\Plex Media Server\Metadata`, preview blobs | `com.plexapp.plugins.library.db` read-only | `MAGPIECRAFT_PLEX_HOME` |
+| Calibre | `cover.jpg` beside each book | `metadata.db` + `metadata.opf` | `MAGPIECRAFT_CALIBRE_LIBRARY` (and library roots on disk) |
+| Jellyfin | Not yet (API posters planned) | Running server, Items API by `Path` | `MAGPIECRAFT_JELLYFIN_URL` (default `http://127.0.0.1:8096`), `MAGPIECRAFT_JELLYFIN_API_KEY` |
+
+Poster sweep and metadata harvest are separate: sweep fills `cache/covers`; harvest fills `item_enrichment`
+in `catalogue.db` for the Inspector.
 
 ## Data directory
 
@@ -109,9 +124,11 @@ Default `%LOCALAPPDATA%\magpiecraft` on Windows, `$XDG_DATA_HOME/magpiecraft` or
 |---|---|
 | `MAGPIECRAFT_HOME` | Use this directory instead (tests and `--smoke` use it) |
 | `MAGPIECRAFT_CONFIG` | Not used: settings live in `settings.json` under the home |
-| `MAGPIECRAFT_FFPROBE`, `MAGPIECRAFT_7Z`, `MAGPIECRAFT_PDFCRAFT` | Explicit tool paths |
+| `MAGPIECRAFT_FFPROBE`, `MAGPIECRAFT_7Z`, `MAGPIECRAFT_PDFCRAFT`, `MAGPIECRAFT_FFMPEG` | Explicit tool paths |
+| `MAGPIECRAFT_PLEX_HOME`, `MAGPIECRAFT_JELLYFIN_URL`, `MAGPIECRAFT_JELLYFIN_API_KEY` | Override Plex/Jellyfin discovery for harvest |
 
-Contents: `catalogue.db`, `settings.json`, `cache/covers`, `manifests`. Delete the cache folder at any
+Contents: `catalogue.db` (includes `item_enrichment` and `harvest_runs` from schema 7), `settings.json`,
+`cache/covers`, `manifests`. Delete the cache folder at any
 time; delete `catalogue.db` to start over (you lose reading progress and overrides, never files).
 
 ## Uninstall

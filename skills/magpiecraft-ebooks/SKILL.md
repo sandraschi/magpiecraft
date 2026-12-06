@@ -13,8 +13,12 @@ pages itself.
 
 - `media_catalog` operation `browse` lists titles; `media_search` operation
   `item` returns the full record for one key.
-- Covers come from embedded art or first-page rendering where the format
-  allows; missing covers show a kind card, never a broken image.
+- Covers for the grid: Calibre `cover.jpg` beside the book (tagged `calibre` in
+  `poster.stats`), or `media_posters` import/sweep into `cache/covers`.
+  Reflowable formats without sidecar art show a kind card, never a broken image.
+- Metadata for the Inspector: `media_onboard` operation `harvest` with
+  `source: calibre` reads `metadata.db` and merges `metadata.opf` into
+  `item_enrichment`. Calibre folders are never modified.
 - PDF documents with real pages belong to the comics-family reader path
   (`media_read` operation `volume`, pages through PdfCraft); reflowable
   ebooks launch externally.

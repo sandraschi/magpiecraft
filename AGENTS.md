@@ -1,7 +1,8 @@
 # MagpieCraft agent rules
 
-Pure-Rust ArtCraft app: L1 core, L2 CLI + MCP, L3 egui. Standard:
-`D:\Dev\repos\mcp-central-docs\standards\RUST_ARTCRAFT_STANDARD.md`.
+Pure-Rust ArtCraft app: L1 core, L2 CLI + MCP, L3 egui. Standards:
+`D:\Dev\repos\mcp-central-docs\standards\RUST_ARTCRAFT_STANDARD.md` and
+`D:\Dev\repos\mcp-central-docs\standards\SANDRASCHI_TRADE_DRESS.md` (`sandraschi_trade_dress`).
 Python, FastMCP, Starlette, webapp and port-claiming rules do not apply here.
 
 ## Line endings and characters

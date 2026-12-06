@@ -16,8 +16,8 @@ stdio server. Every CLI command accepts `--json` (global flag, before or after t
 | `library-remove <name> --confirm` | Drop a library's index rows. Files are never touched |
 | `propose-libraries [roots...] [--media-folder name]` | Suggest one library per level-2 drive folder (pattern pass; AI fills unknowns from Settings) |
 | `scan [library] [--full]` | Incremental scan; `--full` re-reads unchanged files |
-| `poster-import <key>` | Import the best available poster for one video item into the cover cache |
-| `poster-sweep [library] [--limit N]` | Import missing posters for video, audio and photo items (default 200, 0 means every matching item) |
+| `poster-import <key>` | Import the best available poster for one item into the cover cache |
+| `poster-sweep [library] [--limit N]` | Import missing posters for video, audio, photo and ebook items (default 200, 0 means every matching item) |
 | `browse [key]` | No key: the libraries overview. With a key: one folder |
 | `search <words...> [--limit N] [--mode auto\|fts\|substring]` | Whole-collection search |
 | `item <key>` | One item with page count, series, volume, direction, progress |
@@ -186,21 +186,40 @@ Example call:
 
 ### `media_onboard`
 
-First-run inventory. Everything here only reads.
+First-run inventory and metadata enrichment. External Plex, Jellyfin and Calibre stores are opened or
+queried read-only only; writes land in MagpieCraft's catalogue.
 
 | Operation | Arguments | Returns |
 |---|---|---|
 | `apps` | - | Installed media apps (Plex, Jellyfin, Calibre, Immich, Komga, Kavita): what is there, what each stash offers, how to connect what is missing |
 | `disks` | - | Fast volume list for triage: letter, label, size, free |
+| `harvest` | `source` (`plex`, `jellyfin`, `calibre`, `immich`, `audible`) | Matched, stored, missed, failed counts for one read-only metadata pass into `item_enrichment` |
+| `harvest_status` | - | Stored row counts per source and the last `harvest_runs` audit rows |
+
+Metadata harvest does **not** copy poster images. Use `media_posters` for cover JPEGs.
+
+Engine commands (same bus, JSON via `--json` where wired): `harvest`, `harvest.status`, `poster.stats`,
+`poster.import`, `poster.sweep`.
 
 ### `media_posters`
 
-Video cover art. Layers in order: Plex bundle poster by exact file match (series fallback for episodes), sidecar `poster.jpg`/`folder.jpg`, Plex preview thumb, ffmpeg frame grab. Libraries are only read; the one write is the cached JPEG.
+Poster JPEGs in `cache/covers` (plus a `.source` sidecar: `plex`, `calibre`, `ffmpeg`, …). Eligible kinds:
+video, audio, photo, ebook. Plex and Calibre libraries are only read.
+
+Layers in order (when Plex is present):
+
+1. The file itself for plain images (photos).
+2. Plex bundle poster by exact file path (series walk for episodes).
+3. Calibre `cover.jpg` or Plex-style sidecars (`poster.jpg`, `folder.jpg`, …).
+4. Plex preview thumb from the blobs database.
+5. ffmpeg frame grab (not used for ebooks).
 
 | Operation | Arguments | Returns |
 |---|---|---|
 | `import` | `key` | Cached poster path, source layer and byte size |
-| `sweep` | `library`, `limit` (default 200, 0 means every video) | Imported, already cached, failed, plus the first failures |
+| `sweep` | `library`, `limit` (default 200, 0 means every matching item) | Imported, already cached, failed, plus the first failures |
+
+`poster.stats` (engine / dashboard) reports eligible vs cached counts and a breakdown by `.source` tag.
 
 ### `magpie_llm_*` and `magpie_skill_read`
 
