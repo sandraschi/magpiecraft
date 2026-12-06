@@ -33,3 +33,8 @@ reading position where supported. The catalogue records the position with
 
 No DRM removal exists anywhere in this product. A protected file opens in
 whatever reader the user authorised, or not at all.
+
+Do not integrate or automate **Libation**, **OpenAudible**, or any tool whose
+purpose is decrypting purchased audiobooks or ebooks. MagpieCraft may catalogue
+files you already stored in plain formats; the Audible dashboard harvest stays
+`not_configured` until a read-only, non-circumvention metadata path exists.

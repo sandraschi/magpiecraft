@@ -1,17 +1,88 @@
-//! Loopback HTTP server so a browser visualizer (Butterchurn) can play the same
-//! file MagpieCraft is holding, with Range seeks for scrub sync.
+//! Loopback HTTP server: built-in GLSL visualizer + audio stream for the browser.
 
 use std::fs::File;
 use std::io::{Read, Write};
 use std::net::{TcpListener, TcpStream};
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, Ordering};
-use std::sync::{Arc, Mutex};
+use std::sync::{Arc, Mutex, OnceLock};
 use std::thread::{self, JoinHandle};
 use std::time::Duration;
 
 const CORS: &str =
     "Access-Control-Allow-Origin: *\r\nAccess-Control-Allow-Methods: GET, HEAD, OPTIONS\r\n";
+
+const GLSL_HEADER: &str = "#version 300 es\nprecision highp float;\nuniform vec2 u_resolution;\nuniform float u_time;\nuniform float u_bass;\nuniform float u_mid;\nuniform float u_high;\nuniform float u_bpm;\nuniform float u_beat;\nin vec2 v_uv;\nout vec4 fragColor;\n\n";
+
+const BUILTIN_SCENES: &[(&str, &str, &str)] = &[
+    (
+        "prism-waves",
+        "Prism Waves",
+        include_str!("../assets/viz/prism-waves.frag"),
+    ),
+    (
+        "cosmic-bloom",
+        "Cosmic Bloom",
+        include_str!("../assets/viz/cosmic-bloom.frag"),
+    ),
+    (
+        "voronoi-pulse",
+        "Voronoi Pulse",
+        include_str!("../assets/viz/voronoi-pulse.frag"),
+    ),
+    (
+        "neon-grid",
+        "Neon Grid",
+        include_str!("../assets/viz/neon-grid.frag"),
+    ),
+    (
+        "gyroid-pulse",
+        "Gyroid Pulse",
+        include_str!("../assets/viz/gyroid-pulse.frag"),
+    ),
+    (
+        "aurora-curtain",
+        "Aurora Curtain",
+        include_str!("../assets/viz/aurora-curtain.frag"),
+    ),
+    (
+        "neon-tunnel",
+        "Neon Tunnel",
+        include_str!("../assets/viz/neon-tunnel.frag"),
+    ),
+    (
+        "plasma-flow",
+        "Plasma Flow",
+        include_str!("../assets/viz/plasma-flow.frag"),
+    ),
+];
+
+const VIZ_SHELL_HTML: &str = include_str!("../assets/viz/shell.html");
+const VIZ_APP_JS: &str = include_str!("../assets/viz/app.js");
+
+/// Default built-in shader scene id (Settings -> visualizer_scene).
+pub const BUILTIN_SCENE_DEFAULT: &str = "prism-waves";
+
+static VIZ_SCENES_JS: OnceLock<String> = OnceLock::new();
+
+fn viz_scenes_js() -> &'static str {
+    VIZ_SCENES_JS.get_or_init(|| {
+        let scenes: Vec<serde_json::Value> = BUILTIN_SCENES
+            .iter()
+            .map(|(id, name, body)| {
+                serde_json::json!({
+                    "id": id,
+                    "name": name,
+                    "frag": format!("{GLSL_HEADER}{body}")
+                })
+            })
+            .collect();
+        format!(
+            "window.VIZ_SCENES={};window.VIZ_DEFAULT=\"{BUILTIN_SCENE_DEFAULT}\";",
+            serde_json::to_string(&scenes).expect("viz scenes json")
+        )
+    })
+}
 
 /// Serves `GET /now-playing` for one file at a time on 127.0.0.1.
 pub struct VizStream {
@@ -79,6 +150,50 @@ impl Drop for VizStream {
     }
 }
 
+fn request_path(request_line: &str) -> &str {
+    let raw = request_line.split_whitespace().nth(1).unwrap_or("/");
+    raw.split('?').next().unwrap_or("/")
+}
+
+/// Loopback URL for the built-in WebGL page (no butterchurn-mcp required).
+pub fn builtin_visualizer_url(
+    port: u16,
+    start_sec: u64,
+    desktop_audio: bool,
+    scene: &str,
+) -> String {
+    let scene_id = normalize_builtin_scene(scene);
+    let scene_q = pct_encode_query(scene_id);
+    if desktop_audio {
+        format!("http://127.0.0.1:{port}/visualizer?desktop=1&scene={scene_q}")
+    } else {
+        format!("http://127.0.0.1:{port}/visualizer?t={start_sec}&scene={scene_q}")
+    }
+}
+
+/// Map Settings scene ids to a bundled shader; legacy ids remap to default.
+pub fn normalize_builtin_scene(scene: &str) -> &'static str {
+    let id = scene.trim();
+    if id.is_empty() || id == "liquid-chrome" || id == "spectrum-rings" {
+        return BUILTIN_SCENE_DEFAULT;
+    }
+    for (sid, _, _) in BUILTIN_SCENES {
+        if *sid == id {
+            return sid;
+        }
+    }
+    BUILTIN_SCENE_DEFAULT
+}
+
+fn respond_text(stream: &mut TcpStream, status: &str, ctype: &str, body: &str, head_only: bool) -> Result<(), String> {
+    let headers = format!("{CORS}Content-Type: {ctype}\r\nContent-Length: {}\r\n", body.len());
+    if head_only {
+        write_all(stream, status, &format!("{headers}\r\n"))
+    } else {
+        write_all(stream, status, &format!("{headers}\r\n{body}"))
+    }
+}
+
 fn handle_client(stream: &mut TcpStream, path: &Path) -> Result<(), String> {
     let mut buf = [0u8; 2048];
     let n = stream.read(&mut buf).map_err(|e| e.to_string())?;
@@ -92,7 +207,39 @@ fn handle_client(stream: &mut TcpStream, path: &Path) -> Result<(), String> {
         )?;
         return Ok(());
     }
-    if !(first.starts_with("GET /now-playing") || first.starts_with("HEAD /now-playing")) {
+    let req_path = request_path(first);
+    let head_only = first.starts_with("HEAD ");
+    if req_path == "/viz-scenes.js" {
+        return respond_text(
+            stream,
+            "HTTP/1.1 200 OK\r\n",
+            "application/javascript; charset=utf-8",
+            viz_scenes_js(),
+            head_only,
+        );
+    }
+    if req_path == "/viz-app.js" {
+        return respond_text(
+            stream,
+            "HTTP/1.1 200 OK\r\n",
+            "application/javascript; charset=utf-8",
+            VIZ_APP_JS,
+            head_only,
+        );
+    }
+    if req_path == "/visualizer" || req_path == "/" {
+        return respond_text(
+            stream,
+            "HTTP/1.1 200 OK\r\n",
+            "text/html; charset=utf-8",
+            VIZ_SHELL_HTML,
+            head_only,
+        );
+    }
+    if !(req_path == "/now-playing"
+        || first.starts_with("GET /now-playing")
+        || first.starts_with("HEAD /now-playing"))
+    {
         write_all(
             stream,
             "HTTP/1.1 404 Not Found\r\n",
@@ -236,6 +383,52 @@ mod tests {
         let req = "GET /x HTTP/1.1\r\nRange: bytes=10-\r\n";
         let r = parse_range(req, 100).unwrap();
         assert_eq!(r, (10, 99));
+    }
+
+    #[test]
+    fn serves_builtin_visualizer_html() {
+        let dir = std::env::temp_dir().join("magpie-viz-page-test");
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        let path = dir.join("tone.wav");
+        let mut f = File::create(&path).unwrap();
+        f.write_all(b"RIFFfake").unwrap();
+        drop(f);
+        let srv = VizStream::serve(path).unwrap();
+        let mut stream =
+            std::net::TcpStream::connect(format!("127.0.0.1:{}", srv.port())).unwrap();
+        stream
+            .write_all(b"GET /visualizer HTTP/1.1\r\nHost: localhost\r\n\r\n")
+            .unwrap();
+        let mut out = Vec::new();
+        stream.read_to_end(&mut out).unwrap();
+        let text = String::from_utf8_lossy(&out);
+        assert!(text.contains("200 OK"));
+        assert!(text.contains("MagpieCraft"));
+        assert!(text.contains("viz-app.js"));
+    }
+
+    #[test]
+    fn serves_viz_scenes_js() {
+        let dir = std::env::temp_dir().join("magpie-viz-js-test");
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        let path = dir.join("tone.wav");
+        let mut f = File::create(&path).unwrap();
+        f.write_all(b"RIFFfake").unwrap();
+        drop(f);
+        let srv = VizStream::serve(path).unwrap();
+        let mut stream =
+            std::net::TcpStream::connect(format!("127.0.0.1:{}", srv.port())).unwrap();
+        stream
+            .write_all(b"GET /viz-scenes.js HTTP/1.1\r\nHost: localhost\r\n\r\n")
+            .unwrap();
+        let mut out = Vec::new();
+        stream.read_to_end(&mut out).unwrap();
+        let text = String::from_utf8_lossy(&out);
+        assert!(text.contains("200 OK"));
+        assert!(text.contains("prism-waves"));
+        assert!(text.contains("cosmic-bloom"));
     }
 
     #[test]

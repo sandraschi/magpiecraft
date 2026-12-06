@@ -112,7 +112,7 @@ Status is `Implemented`, `Partial` or `Planned`. Nothing is implied by omission.
 | Near-duplicate detection | Implemented | Images by perceptual hash (dHash, 10 of 64 bits); videos by title, year, episode marker and Part/CD suffix. The report says which is which |
 | Verified backup copy | Implemented | `backup-plan --to <root>` copies what is missing, checksums every copy against its source, never overwrites, and undo removes only the copies |
 | ffmpeg presets: remux, MP4 compat, loudness, strip metadata | Implemented | Planned per item with `plan-convert`, encoded on apply, output verified, undo deletes it |
-| Drive health (SMART) | Planned | Needs a Windows API pass |
+| Drive health (SMART) | Partial | Dashboard probes free space, growth snapshots, and smartctl JSON when on PATH; native Windows SMART API still a gap |
 | FTS5 search | Implemented | Prefix tokens, diacritics folded, substring fallback |
 | Offline drive catalogue | Partial | Per-volume item counts and online state; dashboard probes free space and growth between checks |
 | Technical inspection (ffprobe) | Implemented | Video and audio files; ffprobe is optional |

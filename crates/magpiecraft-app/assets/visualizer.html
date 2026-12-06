@@ -1,0 +1,289 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>MagpieCraft Visualizer</title>
+<style>
+  html, body { margin: 0; height: 100%; background: #000; overflow: hidden; }
+  canvas { display: block; width: 100%; height: 100%; }
+  #hint {
+    position: fixed; left: 50%; top: 50%; transform: translate(-50%, -50%);
+    color: #e2e8f0; font: 14px system-ui, sans-serif; text-align: center;
+    max-width: 28rem; padding: 1rem 1.25rem; background: rgba(0,0,0,0.75);
+    border-radius: 8px; display: none;
+  }
+  #badge {
+    position: fixed; left: 12px; top: 12px; color: rgba(255,255,255,0.7);
+    font: 12px ui-monospace, monospace; pointer-events: none;
+  }
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<div id="hint"></div>
+<div id="badge">MagpieCraft · built-in shader</div>
+<script>
+(function () {
+  const params = new URLSearchParams(location.search);
+  const startSec = Math.max(0, parseFloat(params.get("t") || "0") || 0);
+  const desktop = params.get("desktop") === "1";
+  const canvas = document.getElementById("c");
+  const hint = document.getElementById("hint");
+
+  const vertSrc = `#version 300 es
+    in vec2 a_pos;
+    out vec2 v_uv;
+    void main() {
+      v_uv = a_pos * 0.5 + 0.5;
+      gl_Position = vec4(a_pos, 0.0, 1.0);
+    }`;
+
+  const fragSrc = `#version 300 es
+    precision highp float;
+    uniform vec2 u_resolution;
+    uniform float u_time;
+    uniform float u_bass;
+    uniform float u_mid;
+    uniform float u_high;
+    uniform float u_bpm;
+    uniform float u_beat;
+    in vec2 v_uv;
+    out vec4 fragColor;
+
+    float smin(float a, float b, float k) {
+      float h = clamp(0.5 + 0.5 * (b - a) / k, 0.0, 1.0);
+      return mix(b, a, h) - k * h * (1.0 - h);
+    }
+    float scene(vec3 p) {
+      float t = u_time * (0.35 + u_bpm / 400.0);
+      float wobble = 0.35 + u_bass * 0.45;
+      float d = 1e3;
+      for (int i = 0; i < 5; i++) {
+        float fi = float(i);
+        vec3 c = vec3(
+          sin(t * 1.1 + fi * 1.7),
+          cos(t * 0.9 + fi * 2.1),
+          sin(t * 1.3 + fi * 0.8)
+        ) * (0.85 + u_mid * 0.25);
+        d = smin(d, length(p - c) - (0.42 + wobble * 0.12), 0.55);
+      }
+      return d;
+    }
+    vec3 normal(vec3 p) {
+      vec2 e = vec2(0.002, 0.0);
+      return normalize(vec3(
+        scene(p + e.xyy) - scene(p - e.xyy),
+        scene(p + e.yxy) - scene(p - e.yxy),
+        scene(p + e.yyx) - scene(p - e.yyx)
+      ));
+    }
+    void main() {
+      vec2 uv = (gl_FragCoord.xy - 0.5 * u_resolution) / min(u_resolution.x, u_resolution.y);
+      vec3 ro = vec3(0.0, 0.0, -3.2);
+      vec3 rd = normalize(vec3(uv, 1.35));
+      float t = 0.0;
+      vec3 col = vec3(0.01, 0.02, 0.04);
+      for (int i = 0; i < 72; i++) {
+        vec3 p = ro + rd * t;
+        float d = scene(p);
+        if (d < 0.002) {
+          vec3 n = normal(p);
+          vec3 view = normalize(ro - p);
+          float fres = pow(1.0 - max(dot(n, view), 0.0), 3.0);
+          vec3 base = 0.5 + 0.5 * cos(vec3(0.0, 2.1, 4.2) + dot(n, vec3(0.3, 0.7, 0.2)) * 3.0 + u_time * 0.4);
+          col = base * (0.35 + fres * 1.4);
+          col += vec3(1.0, 0.95, 0.85) * pow(fres, 6.0) * (0.4 + u_beat);
+          break;
+        }
+        t += d * 0.85;
+        if (t > 12.0) break;
+      }
+      col += vec3(0.05, 0.12, 0.25) * u_high;
+      col = pow(col, vec3(0.92));
+      fragColor = vec4(col, 1.0);
+    }`;
+
+  function compile(gl, type, src) {
+    const s = gl.createShader(type);
+    gl.shaderSource(s, src);
+    gl.compileShader(s);
+    if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) {
+      console.error(gl.getShaderInfoLog(s));
+      return null;
+    }
+    return s;
+  }
+
+  const gl = canvas.getContext("webgl2", { antialias: false, alpha: false });
+  if (!gl) {
+    hint.textContent = "WebGL2 is not available in this browser.";
+    hint.style.display = "block";
+    return;
+  }
+
+  const vs = compile(gl, gl.VERTEX_SHADER, vertSrc);
+  const fs = compile(gl, gl.FRAGMENT_SHADER, fragSrc);
+  if (!vs || !fs) {
+    hint.textContent = "Shader compile failed.";
+    hint.style.display = "block";
+    return;
+  }
+  const prog = gl.createProgram();
+  gl.attachShader(prog, vs);
+  gl.attachShader(prog, fs);
+  gl.linkProgram(prog);
+  if (!gl.getProgramParameter(prog, gl.LINK_STATUS)) {
+    hint.textContent = "Shader link failed.";
+    hint.style.display = "block";
+    return;
+  }
+  gl.useProgram(prog);
+  const buf = gl.createBuffer();
+  gl.bindBuffer(gl.ARRAY_BUFFER, buf);
+  gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([
+    -1, -1, 1, -1, -1, 1, -1, 1, 1, -1, 1, 1,
+  ]), gl.STATIC_DRAW);
+  const loc = gl.getAttribLocation(prog, "a_pos");
+  gl.enableVertexAttribArray(loc);
+  gl.vertexAttribPointer(loc, 2, gl.FLOAT, false, 0, 0);
+
+  const uRes = gl.getUniformLocation(prog, "u_resolution");
+  const uTime = gl.getUniformLocation(prog, "u_time");
+  const uBass = gl.getUniformLocation(prog, "u_bass");
+  const uMid = gl.getUniformLocation(prog, "u_mid");
+  const uHigh = gl.getUniformLocation(prog, "u_high");
+  const uBpm = gl.getUniformLocation(prog, "u_bpm");
+  const uBeat = gl.getUniformLocation(prog, "u_beat");
+
+  const levels = { bass: 0, mid: 0, high: 0, beat: 0, bpm: 128 };
+  let ctx = null;
+  let analyser = null;
+  let freq = null;
+  const t0 = performance.now();
+
+  function beatBuffer(bpm) {
+    const sampleRate = ctx.sampleRate;
+    const dur = 4;
+    const len = sampleRate * dur;
+    const buffer = ctx.createBuffer(1, len, sampleRate);
+    const data = buffer.getChannelData(0);
+    const spb = Math.round((60 / bpm) * sampleRate);
+    for (let i = 0; i < len; i++) {
+      const phase = (i % spb) / spb;
+      data[i] = (Math.random() * 2 - 1) * Math.exp(-phase * 6) * 0.85;
+    }
+    return buffer;
+  }
+
+  function wireBeat(bpm) {
+    const src = ctx.createBufferSource();
+    src.buffer = beatBuffer(bpm);
+    src.loop = true;
+    src.connect(analyser);
+    src.start();
+    return src;
+  }
+
+  async function wireTrack() {
+    ctx = new AudioContext();
+    analyser = ctx.createAnalyser();
+    analyser.fftSize = 2048;
+    analyser.smoothingTimeConstant = 0.75;
+    freq = new Uint8Array(analyser.frequencyBinCount);
+
+    if (desktop) {
+      hint.innerHTML = "Share <strong>desktop audio</strong> in the browser prompt to match this track (WMA and protected formats).";
+      hint.style.display = "block";
+      try {
+        const stream = await navigator.mediaDevices.getDisplayMedia({ audio: true, video: false });
+        hint.style.display = "none";
+        const src = ctx.createMediaStreamSource(stream);
+        src.connect(analyser);
+        analyser.connect(ctx.destination);
+        return;
+      } catch (e) {
+        hint.textContent = "Desktop audio was not shared. Using beat demo mode.";
+      }
+    }
+
+    const audio = new Audio("/now-playing");
+    audio.crossOrigin = "anonymous";
+    audio.addEventListener("loadedmetadata", () => {
+      if (startSec > 0) audio.currentTime = startSec;
+    }, { once: true });
+    try {
+      const src = ctx.createMediaElementSource(audio);
+      src.connect(analyser);
+      analyser.connect(ctx.destination);
+      await audio.play();
+      hint.style.display = "none";
+    } catch (e) {
+      hint.textContent = "Click anywhere to start audio (browser autoplay policy).";
+      hint.style.display = "block";
+      const start = async () => {
+        hint.style.display = "none";
+        document.removeEventListener("click", start);
+        try {
+          await ctx.resume();
+          await audio.play();
+        } catch {
+          wireBeat(128);
+        }
+      };
+      document.addEventListener("click", start);
+    }
+  }
+
+  function resize() {
+    const dpr = Math.min(window.devicePixelRatio || 1, 1.5);
+    canvas.width = Math.max(16, Math.floor(canvas.clientWidth * dpr));
+    canvas.height = Math.max(16, Math.floor(canvas.clientHeight * dpr));
+    gl.viewport(0, 0, canvas.width, canvas.height);
+  }
+  window.addEventListener("resize", resize);
+  resize();
+
+  function tickLevels() {
+    if (!analyser || !freq) return;
+    analyser.getByteFrequencyData(freq);
+    const n = freq.length;
+    let bass = 0, mid = 0, high = 0;
+    const bEnd = Math.floor(n * 0.08);
+    const mEnd = Math.floor(n * 0.35);
+    for (let i = 0; i < bEnd; i++) bass += freq[i];
+    for (let i = bEnd; i < mEnd; i++) mid += freq[i];
+    for (let i = mEnd; i < n; i++) high += freq[i];
+    levels.bass = bass / bEnd / 255;
+    levels.mid = mid / (mEnd - bEnd) / 255;
+    levels.high = high / (n - mEnd) / 255;
+    levels.beat = Math.max(0, levels.bass - 0.35) * 1.6;
+  }
+
+  function frame() {
+    tickLevels();
+    const t = (performance.now() - t0) / 1000;
+    gl.uniform2f(uRes, canvas.width, canvas.height);
+    gl.uniform1f(uTime, t);
+    gl.uniform1f(uBass, levels.bass);
+    gl.uniform1f(uMid, levels.mid);
+    gl.uniform1f(uHigh, levels.high);
+    gl.uniform1f(uBpm, levels.bpm);
+    gl.uniform1f(uBeat, levels.beat);
+    gl.drawArrays(gl.TRIANGLES, 0, 6);
+    requestAnimationFrame(frame);
+  }
+
+  wireTrack().then(() => {
+    if (ctx && ctx.state === "suspended") {
+      document.addEventListener("click", () => ctx.resume(), { once: true });
+    }
+    requestAnimationFrame(frame);
+  }).catch(() => {
+    hint.textContent = "Audio setup failed.";
+    hint.style.display = "block";
+  });
+})();
+</script>
+</body>
+</html>

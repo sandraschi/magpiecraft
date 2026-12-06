@@ -14,37 +14,53 @@ use magpiecraft_core::MediaKind;
 /// depth from the shadow; text cards get the full treatment.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum CardDecorStyle {
+    /// Flat card, border only (DevCraft Clean Flat).
+    Clean,
     DropShadow,
     NeonGlow,
     /// Baroque double frame: shadow plus an inner gold rule.
     DoubleFrame,
+    /// Star Trek LCARS left bar and top pill (DevCraft).
+    LcarsBracket,
 }
 
 impl CardDecorStyle {
-    pub const ALL: [Self; 3] = [Self::DropShadow, Self::NeonGlow, Self::DoubleFrame];
+    pub const ALL: [Self; 5] = [
+        Self::Clean,
+        Self::DropShadow,
+        Self::NeonGlow,
+        Self::DoubleFrame,
+        Self::LcarsBracket,
+    ];
 
     pub fn id(self) -> &'static str {
         match self {
+            Self::Clean => "clean",
             Self::DropShadow => "drop-shadow",
             Self::NeonGlow => "neon-glow",
             Self::DoubleFrame => "double-frame",
+            Self::LcarsBracket => "lcars-bracket",
         }
     }
 
     pub fn label(self) -> &'static str {
         match self {
-            Self::DropShadow => "Drop shadow",
-            Self::NeonGlow => "Neon glow",
-            Self::DoubleFrame => "Double frame (Baroque)",
+            Self::Clean => "Clean flat",
+            Self::DropShadow => "Bold drop shadow",
+            Self::NeonGlow => "Neon outer glow",
+            Self::DoubleFrame => "Baroque double frame",
+            Self::LcarsBracket => "LCARS Starfleet bracket",
         }
     }
 
     pub fn parse(s: &str) -> Option<Self> {
         match s.trim().to_ascii_lowercase().as_str() {
             "" => None,
+            "clean" | "flat" => Some(Self::Clean),
             "drop-shadow" | "drop" | "shadow" => Some(Self::DropShadow),
             "neon-glow" | "neon" | "glow" => Some(Self::NeonGlow),
-            "double-frame" | "double" | "baroque" | "frame" => Some(Self::DoubleFrame),
+            "double-frame" | "double" | "baroque" | "frame" | "ornate" => Some(Self::DoubleFrame),
+            "lcars-bracket" | "lcars" | "starfleet" => Some(Self::LcarsBracket),
             _ => None,
         }
     }
@@ -55,16 +71,34 @@ impl CardDecorStyle {
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum BackdropStyle {
     Solid,
-    /// Faint diagonal weave, like book cloth.
+    /// Faint diagonal weave, like book cloth (legacy).
     Weave,
     /// A sparse field of dots, like dust in a projector beam.
     Dots,
-    /// Gilded diamond trellis with rosette dots, the Baroque ceiling.
+    /// Gilded diamond trellis (Baroque / DevCraft damask family).
     Damask,
+    BrushedMetal,
+    CarbonWeave,
+    /// Ambient club glow orbs (animated).
+    SparkleClub,
+    /// LCARS grid plus warp streaks (animated).
+    StarfieldWarp,
+    /// DevCraft robot PCB traces and gears (animated).
+    RobotCircuit,
 }
 
 impl BackdropStyle {
-    pub const ALL: [Self; 4] = [Self::Solid, Self::Weave, Self::Dots, Self::Damask];
+    pub const ALL: [Self; 9] = [
+        Self::Solid,
+        Self::BrushedMetal,
+        Self::CarbonWeave,
+        Self::SparkleClub,
+        Self::StarfieldWarp,
+        Self::RobotCircuit,
+        Self::Damask,
+        Self::Weave,
+        Self::Dots,
+    ];
 
     pub fn id(self) -> &'static str {
         match self {
@@ -72,6 +106,11 @@ impl BackdropStyle {
             Self::Weave => "weave",
             Self::Dots => "dots",
             Self::Damask => "damask",
+            Self::BrushedMetal => "brushed-metal",
+            Self::CarbonWeave => "carbon-weave",
+            Self::SparkleClub => "sparkle-club",
+            Self::StarfieldWarp => "starfield-warp",
+            Self::RobotCircuit => "robot-circuit",
         }
     }
 
@@ -80,8 +119,20 @@ impl BackdropStyle {
             Self::Solid => "Solid",
             Self::Weave => "Cloth weave",
             Self::Dots => "Dust dots",
-            Self::Damask => "Damask trellis",
+            Self::Damask => "Baroque damask",
+            Self::BrushedMetal => "Brushed metal",
+            Self::CarbonWeave => "Carbon weave",
+            Self::SparkleClub => "Sparkle club",
+            Self::StarfieldWarp => "Starfield warp (LCARS)",
+            Self::RobotCircuit => "Robot circuit and gears",
         }
+    }
+
+    pub fn animated(self) -> bool {
+        matches!(
+            self,
+            Self::SparkleClub | Self::StarfieldWarp | Self::RobotCircuit
+        )
     }
 
     pub fn parse(s: &str) -> Option<Self> {
@@ -90,7 +141,12 @@ impl BackdropStyle {
             "solid" | "plain" => Some(Self::Solid),
             "weave" | "cloth" => Some(Self::Weave),
             "dots" | "dust" => Some(Self::Dots),
-            "damask" | "trellis" => Some(Self::Damask),
+            "damask" | "trellis" | "baroque-damask" => Some(Self::Damask),
+            "brushed-metal" | "brushed" | "metal" => Some(Self::BrushedMetal),
+            "carbon-weave" | "carbon" => Some(Self::CarbonWeave),
+            "sparkle-club" | "sparkle" => Some(Self::SparkleClub),
+            "starfield-warp" | "starfield" | "warp" => Some(Self::StarfieldWarp),
+            "robot-circuit" | "robot" | "circuit" | "pcb" => Some(Self::RobotCircuit),
             _ => None,
         }
     }
@@ -107,10 +163,15 @@ pub enum SkinId {
     ForestStacks,
     SepiaDesk,
     MidnightArchive,
+    /// DevCraft / craft-biz-ui palette.
+    BattleConsole,
+    DaylightStudio,
+    SynthwaveOutrun,
+    LcarsStarfleet,
 }
 
 impl SkinId {
-    pub const ALL: [Self; 7] = [
+    pub const ALL: [Self; 11] = [
         Self::BaroqueVelvet,
         Self::MagpieInk,
         Self::PaperLibrary,
@@ -118,6 +179,10 @@ impl SkinId {
         Self::ForestStacks,
         Self::SepiaDesk,
         Self::MidnightArchive,
+        Self::BattleConsole,
+        Self::DaylightStudio,
+        Self::SynthwaveOutrun,
+        Self::LcarsStarfleet,
     ];
 
     pub fn id(self) -> &'static str {
@@ -129,6 +194,10 @@ impl SkinId {
             SkinId::ForestStacks => "forest-stacks",
             SkinId::SepiaDesk => "sepia-desk",
             SkinId::MidnightArchive => "midnight-archive",
+            SkinId::BattleConsole => "battle-console",
+            SkinId::DaylightStudio => "daylight-studio",
+            SkinId::SynthwaveOutrun => "synthwave-outrun",
+            SkinId::LcarsStarfleet => "lcars-starfleet",
         }
     }
 
@@ -141,6 +210,10 @@ impl SkinId {
             SkinId::ForestStacks => "Forest Stacks",
             SkinId::SepiaDesk => "Sepia Desk",
             SkinId::MidnightArchive => "Midnight Archive",
+            SkinId::BattleConsole => "Battle Console",
+            SkinId::DaylightStudio => "Daylight Studio",
+            SkinId::SynthwaveOutrun => "Synthwave Outrun",
+            SkinId::LcarsStarfleet => "Star Trek LCARS",
         }
     }
 
@@ -153,18 +226,50 @@ impl SkinId {
             SkinId::ForestStacks => "Deep green dark, reading under the trees",
             SkinId::SepiaDesk => "Aged paper sepia, the archive desk",
             SkinId::MidnightArchive => "Deep blue dark, the vault after hours",
+            SkinId::BattleConsole => "Electric cyan and crimson, DevCraft battle deck",
+            SkinId::DaylightStudio => "High-contrast light studio, DevCraft default day",
+            SkinId::SynthwaveOutrun => "Neon cyan and magenta sunset grid",
+            SkinId::LcarsStarfleet => "Amber and lavender LCARS, starfield backdrop",
+        }
+    }
+
+    pub fn recommended_decor(self) -> CardDecorStyle {
+        match self {
+            Self::LcarsStarfleet => CardDecorStyle::LcarsBracket,
+            Self::BaroqueVelvet => CardDecorStyle::DoubleFrame,
+            Self::NeonShelf | Self::SynthwaveOutrun => CardDecorStyle::NeonGlow,
+            Self::DaylightStudio | Self::PaperLibrary => CardDecorStyle::Clean,
+            _ => CardDecorStyle::DropShadow,
+        }
+    }
+
+    pub fn recommended_backdrop(self) -> BackdropStyle {
+        match self {
+            Self::LcarsStarfleet => BackdropStyle::StarfieldWarp,
+            Self::BaroqueVelvet => BackdropStyle::Damask,
+            Self::NeonShelf | Self::SynthwaveOutrun => BackdropStyle::SparkleClub,
+            Self::BattleConsole => BackdropStyle::RobotCircuit,
+            Self::DaylightStudio => BackdropStyle::Solid,
+            Self::MagpieInk => BackdropStyle::Weave,
+            _ => BackdropStyle::Solid,
         }
     }
 
     pub fn parse(s: &str) -> Option<Self> {
         match s.trim().to_ascii_lowercase().as_str() {
-            "baroque-velvet" | "baroque" | "velvet" => Some(SkinId::BaroqueVelvet),
+            "baroque-velvet" | "baroque" | "velvet" | "baroque-gold" => {
+                Some(SkinId::BaroqueVelvet)
+            }
             "magpie-ink" | "ink" | "dark" => Some(SkinId::MagpieInk),
-            "paper-library" | "paper" | "light" => Some(SkinId::PaperLibrary),
+            "paper-library" | "paper" => Some(SkinId::PaperLibrary),
+            "light" | "daylight-studio" | "daylight" => Some(SkinId::DaylightStudio),
             "neon-shelf" | "neon" => Some(SkinId::NeonShelf),
             "forest-stacks" | "forest" => Some(SkinId::ForestStacks),
             "sepia-desk" | "sepia" => Some(SkinId::SepiaDesk),
             "midnight-archive" | "midnight" | "archive" => Some(SkinId::MidnightArchive),
+            "battle-console" | "battle" => Some(SkinId::BattleConsole),
+            "synthwave-outrun" | "synthwave" | "outrun" => Some(SkinId::SynthwaveOutrun),
+            "lcars-starfleet" | "lcars" | "starfleet" => Some(SkinId::LcarsStarfleet),
             _ => None,
         }
     }
@@ -311,6 +416,86 @@ impl SkinId {
                 decor: CardDecorStyle::DropShadow,
                 backdrop: BackdropStyle::Weave,
             },
+            SkinId::BattleConsole => SkinPalette {
+                is_light: false,
+                canvas: Color32::from_rgb(9, 10, 14),
+                card: Color32::from_rgb(23, 27, 36),
+                border: Color32::from_rgb(54, 62, 82),
+                text: Color32::from_rgb(244, 246, 250),
+                text_dim: Color32::from_rgb(176, 184, 200),
+                accent: Color32::from_rgb(56, 189, 248),
+                accent_dim: Color32::from_rgb(239, 68, 68),
+                kind_comics: Color32::from_rgb(255, 138, 61),
+                kind_manga: Color32::from_rgb(240, 85, 155),
+                kind_magazines: Color32::from_rgb(248, 113, 113),
+                kind_video: Color32::from_rgb(74, 168, 255),
+                kind_audio: Color32::from_rgb(52, 211, 153),
+                kind_ebook: Color32::from_rgb(250, 204, 21),
+                kind_photo: Color32::from_rgb(192, 132, 252),
+                kind_other: Color32::from_rgb(154, 163, 178),
+                decor: CardDecorStyle::DropShadow,
+                backdrop: BackdropStyle::RobotCircuit,
+            },
+            SkinId::DaylightStudio => SkinPalette {
+                is_light: true,
+                canvas: Color32::from_rgb(238, 242, 247),
+                card: Color32::from_rgb(255, 255, 255),
+                border: Color32::from_rgb(196, 206, 220),
+                text: Color32::from_rgb(11, 18, 32),
+                text_dim: Color32::from_rgb(51, 65, 85),
+                accent: Color32::from_rgb(3, 105, 161),
+                accent_dim: Color32::from_rgb(194, 65, 12),
+                kind_comics: Color32::from_rgb(194, 87, 26),
+                kind_manga: Color32::from_rgb(194, 39, 123),
+                kind_magazines: Color32::from_rgb(15, 118, 110),
+                kind_video: Color32::from_rgb(29, 111, 209),
+                kind_audio: Color32::from_rgb(21, 128, 61),
+                kind_ebook: Color32::from_rgb(138, 109, 27),
+                kind_photo: Color32::from_rgb(124, 92, 214),
+                kind_other: Color32::from_rgb(91, 100, 112),
+                decor: CardDecorStyle::Clean,
+                backdrop: BackdropStyle::Solid,
+            },
+            SkinId::SynthwaveOutrun => SkinPalette {
+                is_light: false,
+                canvas: Color32::from_rgb(16, 8, 30),
+                card: Color32::from_rgb(33, 17, 58),
+                border: Color32::from_rgb(126, 58, 178),
+                text: Color32::from_rgb(252, 244, 255),
+                text_dim: Color32::from_rgb(212, 188, 235),
+                accent: Color32::from_rgb(34, 211, 238),
+                accent_dim: Color32::from_rgb(236, 72, 153),
+                kind_comics: Color32::from_rgb(255, 107, 53),
+                kind_manga: Color32::from_rgb(255, 62, 181),
+                kind_magazines: Color32::from_rgb(170, 255, 70),
+                kind_video: Color32::from_rgb(74, 168, 255),
+                kind_audio: Color32::from_rgb(74, 222, 128),
+                kind_ebook: Color32::from_rgb(255, 209, 63),
+                kind_photo: Color32::from_rgb(178, 132, 255),
+                kind_other: Color32::from_rgb(150, 158, 178),
+                decor: CardDecorStyle::NeonGlow,
+                backdrop: BackdropStyle::SparkleClub,
+            },
+            SkinId::LcarsStarfleet => SkinPalette {
+                is_light: false,
+                canvas: Color32::from_rgb(6, 6, 10),
+                card: Color32::from_rgb(20, 20, 28),
+                border: Color32::from_rgb(255, 153, 51),
+                text: Color32::from_rgb(255, 244, 224),
+                text_dim: Color32::from_rgb(214, 194, 170),
+                accent: Color32::from_rgb(255, 153, 51),
+                accent_dim: Color32::from_rgb(204, 153, 204),
+                kind_comics: Color32::from_rgb(255, 153, 102),
+                kind_manga: Color32::from_rgb(204, 102, 153),
+                kind_magazines: Color32::from_rgb(255, 102, 178),
+                kind_video: Color32::from_rgb(85, 204, 255),
+                kind_audio: Color32::from_rgb(255, 255, 102),
+                kind_ebook: Color32::from_rgb(102, 255, 153),
+                kind_photo: Color32::from_rgb(204, 153, 255),
+                kind_other: Color32::from_rgb(170, 170, 190),
+                decor: CardDecorStyle::LcarsBracket,
+                backdrop: BackdropStyle::StarfieldWarp,
+            },
         }
     }
 }
@@ -394,7 +579,9 @@ mod tests {
             assert!(!skin.blurb().is_empty());
         }
         assert_eq!(SkinId::parse("dark"), Some(SkinId::MagpieInk));
-        assert_eq!(SkinId::parse("light"), Some(SkinId::PaperLibrary));
+        assert_eq!(SkinId::parse("light"), Some(SkinId::DaylightStudio));
+        assert_eq!(SkinId::parse("paper"), Some(SkinId::PaperLibrary));
+        assert_eq!(SkinId::parse("lcars"), Some(SkinId::LcarsStarfleet));
         assert_eq!(SkinId::parse("nope"), None);
         assert_eq!(SkinId::parse(""), None);
     }

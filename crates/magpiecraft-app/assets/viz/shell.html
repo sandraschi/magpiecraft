@@ -1,0 +1,40 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>MagpieCraft Visualizer</title>
+<style>
+  html, body { margin: 0; height: 100%; background: #000; overflow: hidden; font-family: system-ui, sans-serif; }
+  canvas { display: block; width: 100%; height: 100%; }
+  #badge {
+    position: fixed; left: 12px; top: 12px; color: rgba(255,255,255,0.75);
+    font: 12px ui-monospace, monospace; pointer-events: none; text-shadow: 0 1px 8px #000;
+  }
+  #hint {
+    position: fixed; left: 50%; top: 50%; transform: translate(-50%, -50%);
+    color: #e2e8f0; font-size: 14px; text-align: center; max-width: 28rem;
+    padding: 1rem 1.25rem; background: rgba(0,0,0,0.8); border-radius: 8px; display: none;
+  }
+  #picker {
+    position: fixed; left: 0; right: 0; bottom: 0; display: flex; flex-wrap: wrap;
+    gap: 6px; justify-content: center; padding: 10px 12px 14px;
+    background: linear-gradient(transparent, rgba(0,0,0,0.85));
+  }
+  #picker button {
+    border: 1px solid rgba(255,255,255,0.25); background: rgba(20,20,30,0.75);
+    color: #e2e8f0; font-size: 11px; padding: 6px 10px; border-radius: 6px; cursor: pointer;
+  }
+  #picker button.on { border-color: #38bdf8; color: #fff; background: rgba(14,116,144,0.45); }
+  #picker button:hover { border-color: rgba(255,255,255,0.5); }
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<div id="hint"></div>
+<div id="badge">MagpieCraft</div>
+<div id="picker"></div>
+<script src="/viz-scenes.js"></script>
+<script src="/viz-app.js"></script>
+</body>
+</html>

@@ -28,6 +28,8 @@ pub enum Nav {
     Read(String),
     /// Hand an item to the player or the OS handler (video, audio, book, photo).
     Launch(String),
+    /// Photo folder slideshow (autoplay advances on a timer).
+    PhotoSlideshow { key: String, autoplay: bool },
     /// Select a card without opening it. Single click selects; double-click
     /// and Enter open. The inspector shows whatever is selected.
     Select(Selection),
@@ -106,6 +108,49 @@ impl BrowseState {
         let needle = self.filter.trim().to_lowercase();
         needle.is_empty() || name.to_lowercase().contains(&needle)
     }
+}
+
+/// Photo item keys in the same order as the browse grid (filter + sort).
+pub fn photo_slideshow_keys(
+    state: &BrowseState,
+    catalog: &Catalog,
+    sort: &str,
+) -> Vec<String> {
+    use magpiecraft_core::MediaKind;
+    if let Some(search) = &state.search {
+        let mut keys: Vec<String> = search
+            .hits
+            .iter()
+            .filter_map(|h| {
+                catalog
+                    .item(&h.key)
+                    .ok()
+                    .filter(|i| i.kind == MediaKind::Photo)
+                    .map(|_| h.key.clone())
+            })
+            .collect();
+        keys.sort_by(|a, b| {
+            let title = |k: &str| {
+                search
+                    .hits
+                    .iter()
+                    .find(|h| h.key == k)
+                    .map(|h| h.title.to_lowercase())
+                    .unwrap_or_default()
+            };
+            title(a).cmp(&title(b))
+        });
+        return keys;
+    }
+    let mut visible: Vec<_> = state
+        .browse
+        .items
+        .iter()
+        .filter(|i| state.matches(&i.title) && i.kind == MediaKind::Photo)
+        .cloned()
+        .collect();
+    sort_items(&mut visible, sort);
+    visible.into_iter().map(|i| i.key).collect()
 }
 
 fn rel_from_key(key: &str) -> &str {
@@ -187,12 +232,14 @@ pub fn show(
     posters: &mut PosterCache,
     catalog: &mut Catalog,
     palette: &SkinPalette,
+    decor: &theme::DecorOpts,
     selected: Option<&str>,
     settings: &mut Settings,
     toast: &mut Option<String>,
     save_settings: &mut bool,
 ) -> Nav {
     let mut nav = Nav::None;
+    let mut slideshow_start: Option<(String, bool)> = None;
     crumbs(ui, state, palette, &mut nav);
     ui.add_space(4.0);
 
@@ -239,6 +286,17 @@ pub fn show(
                 Err(e) => *toast = Some(format!("Export failed: {e}")),
             }
         }
+        let sort_probe = settings.browse_sort.clone();
+        let folder_photos = photo_slideshow_keys(state, catalog, &sort_probe);
+        if !folder_photos.is_empty() {
+            if ui.small_button("Slideshow").clicked() {
+                let start = selected
+                    .filter(|k| folder_photos.iter().any(|p| p.as_str() == *k))
+                    .map(str::to_string)
+                    .unwrap_or_else(|| folder_photos[0].clone());
+                slideshow_start = Some((start, true));
+            }
+        }
         if state.search.is_some() && ui.small_button("Back to browsing").clicked() {
             state.search = None;
             state.pillar_filter = None;
@@ -252,13 +310,16 @@ pub fn show(
             }
         }
     });
+    if let Some((key, autoplay)) = slideshow_start {
+        nav = Nav::PhotoSlideshow { key, autoplay };
+    }
     ui.add_space(6.0);
     let list_mode = settings.browse_layout == "list";
     let sort = settings.browse_sort.clone();
 
     if let Some(search) = state.search.clone() {
         search_results(
-            ui, &search, covers, posters, catalog, palette, selected, &mut nav,
+            ui, &search, covers, posters, catalog, palette, decor, selected, &mut nav,
         );
         return nav;
     }
@@ -283,7 +344,7 @@ pub fn show(
                 } else {
                     CoverFace::Label(kind)
                 };
-                let art = cover(ui, width, key, covers, posters, catalog, palette, face);
+                let art = cover(ui, width, key, covers, posters, catalog, palette, decor, face);
                 let label = format!("{title}  {label_text}");
                 let sub_kind = magpiecraft_core::MediaKind::parse(kind);
                 let response = card_label(ui, &label, kind, sub_kind, palette);
@@ -368,9 +429,10 @@ pub fn show(
                             posters,
                             catalog,
                             palette,
+                            decor,
                             CoverFace::Page(None),
                         ),
-                        None => placeholder(ui, width, palette),
+                        None => placeholder(ui, width, palette, decor),
                     };
                     let label = folder.name.clone();
                     let sub = if folder.items == 1 {
@@ -459,6 +521,7 @@ pub fn show(
                         posters,
                         catalog,
                         palette,
+                        decor,
                         CoverFace::Page(Some(palette.kind_color(item.kind))),
                     )
                 } else {
@@ -472,6 +535,7 @@ pub fn show(
                         posters,
                         catalog,
                         palette,
+                        decor,
                         CoverFace::Label(item.kind.as_str()),
                     )
                 };
@@ -752,27 +816,14 @@ fn cover(
     posters: &mut PosterCache,
     catalog: &mut Catalog,
     palette: &SkinPalette,
+    decor: &theme::DecorOpts,
     face: CoverFace<'_>,
 ) -> egui::Response {
     let height = width * 1.5;
     // The whole card art is the click target: single click selects into the
     // inspector, double click opens. The title label below reports the same.
     let (rect, response) = ui.allocate_exact_size(egui::vec2(width, height), egui::Sense::click());
-    // Drop shadow: a soft dark rect peeking out below and right.
-    let shadow_color = if palette.is_light {
-        Color32::from_rgba_unmultiplied(60, 50, 40, 70)
-    } else {
-        Color32::from_rgba_unmultiplied(0, 0, 0, 150)
-    };
-    ui.painter().rect_filled(
-        egui::Rect::from_min_size(
-            egui::pos2(rect.left(), rect.top() + 3.0),
-            egui::vec2(rect.width(), rect.height()),
-        ),
-        3.0,
-        shadow_color,
-    );
-    ui.painter().rect_filled(rect, 3.0, palette.card);
+    theme::paint_cover_chrome(ui, rect, palette, decor);
     let (label, stripe) = match face {
         CoverFace::Page(stripe) => (None, stripe),
         CoverFace::Label(label) => (Some(label), None),
@@ -790,12 +841,6 @@ fn cover(
             posters.request(key);
         }
         let label = label.unwrap_or("media");
-        ui.painter().rect_stroke(
-            rect,
-            3.0,
-            egui::Stroke::new(1.0, palette.text_dim),
-            egui::StrokeKind::Inside,
-        );
         ui.painter().text(
             rect.center(),
             egui::Align2::CENTER_CENTER,
@@ -822,12 +867,6 @@ fn cover(
     match catalog.cover_source(key) {
         Ok(source) => covers.request(key, source),
         Err(e) => {
-            ui.painter().rect_stroke(
-                rect,
-                3.0,
-                egui::Stroke::new(1.0, palette.text_dim),
-                egui::StrokeKind::Inside,
-            );
             ui.painter().text(
                 rect.center(),
                 egui::Align2::CENTER_CENTER,
@@ -848,20 +887,25 @@ fn cover(
     response
 }
 
-fn placeholder(ui: &mut egui::Ui, width: f32, palette: &SkinPalette) -> egui::Response {
+fn placeholder(
+    ui: &mut egui::Ui,
+    width: f32,
+    palette: &SkinPalette,
+    decor: &theme::DecorOpts,
+) -> egui::Response {
     let (rect, response) =
         ui.allocate_exact_size(egui::vec2(width, width * 1.5), egui::Sense::click());
-    placeholder_paint(ui, palette, rect);
+    placeholder_paint(ui, palette, decor, rect);
     response
 }
 
-fn placeholder_paint(ui: &egui::Ui, palette: &SkinPalette, rect: egui::Rect) {
-    ui.painter().rect_stroke(
-        rect,
-        3.0,
-        egui::Stroke::new(1.0, palette.border),
-        egui::StrokeKind::Inside,
-    );
+fn placeholder_paint(
+    ui: &egui::Ui,
+    palette: &SkinPalette,
+    decor: &theme::DecorOpts,
+    rect: egui::Rect,
+) {
+    theme::paint_cover_chrome(ui, rect, palette, decor);
     ui.painter().text(
         rect.center(),
         egui::Align2::CENTER_CENTER,
@@ -919,6 +963,7 @@ fn search_results(
     posters: &mut PosterCache,
     catalog: &mut Catalog,
     palette: &SkinPalette,
+    decor: &theme::DecorOpts,
     selected: Option<&str>,
     nav: &mut Nav,
 ) {
@@ -962,6 +1007,7 @@ fn search_results(
                 posters,
                 catalog,
                 palette,
+                decor,
                 CoverFace::Page(None),
             );
             let library = if hit.where_.is_empty() {

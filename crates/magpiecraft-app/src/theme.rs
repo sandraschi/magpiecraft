@@ -18,6 +18,8 @@ pub struct DecorOpts {
     pub backdrop_amount: f32,
 }
 
+const CARD_INNER_MARGIN: f32 = 10.0;
+
 impl DecorOpts {
     pub fn amount(self) -> f32 {
         self.backdrop_amount
@@ -163,8 +165,17 @@ pub fn card(
     decor: &DecorOpts,
     add: impl FnOnce(&mut egui::Ui),
 ) -> egui::Response {
-    let corner = CornerRadius::same(8);
+    let corner = match palette.decor {
+        CardDecorStyle::LcarsBracket => CornerRadius::same(14),
+        CardDecorStyle::DoubleFrame => CornerRadius::same(4),
+        _ => CornerRadius::same(8),
+    };
+    let border_col = match palette.decor {
+        CardDecorStyle::NeonGlow => palette.accent,
+        _ => palette.border,
+    };
     let shadow = match palette.decor {
+        CardDecorStyle::Clean => Shadow::NONE,
         CardDecorStyle::DropShadow => Shadow {
             offset: [3, 4],
             blur: 14,
@@ -190,48 +201,314 @@ pub fn card(
         CardDecorStyle::DoubleFrame => Shadow {
             offset: [2, 3],
             blur: 10,
+            spread: 0,
+            color: Color32::from_rgba_unmultiplied(
+                palette.border.r(),
+                palette.border.g(),
+                palette.border.b(),
+                68,
+            ),
+        },
+        CardDecorStyle::LcarsBracket => Shadow {
+            offset: [0, 0],
+            blur: 12,
             spread: 1,
             color: Color32::from_rgba_unmultiplied(
-                0,
-                0,
-                0,
-                if palette.is_light { 70 } else { 150 },
+                palette.accent.r(),
+                palette.accent.g(),
+                palette.accent.b(),
+                90,
             ),
         },
     };
     let response = egui::Frame::NONE
         .fill(palette.card)
-        .stroke(Stroke::new(decor.border_width, palette.border))
+        .stroke(Stroke::new(
+            card_outer_stroke_width(decor, palette.decor),
+            border_col,
+        ))
         .corner_radius(corner)
         .shadow(shadow)
-        .inner_margin(egui::Margin::same(10))
-        .show(ui, |ui| {
-            if let Some(colour) = accent {
-                let rect = ui.clip_rect();
-                ui.painter().rect_filled(
-                    egui::Rect::from_min_size(rect.min, egui::vec2(3.0, rect.height())),
-                    0.0,
-                    colour,
-                );
-            }
-            add(ui);
-        });
-    // The Baroque inner gold rule, painted inside the outer border.
-    if palette.decor == CardDecorStyle::DoubleFrame {
-        ui.painter().rect_stroke(
-            response.response.rect.shrink(4.0),
-            CornerRadius::same(5),
-            Stroke::new(1.0, palette.accent_dim),
-            StrokeKind::Inside,
+        .inner_margin(egui::Margin::same(CARD_INNER_MARGIN as i8))
+        .show(ui, |ui| add(ui));
+    let rect = response.response.rect;
+    let painter = ui.painter();
+    if let Some(colour) = accent {
+        let inner = rect.shrink(CARD_INNER_MARGIN);
+        painter.rect_filled(
+            egui::Rect::from_min_size(inner.min, egui::vec2(3.0, inner.height())),
+            0.0,
+            colour,
         );
     }
+    match palette.decor {
+        CardDecorStyle::DoubleFrame if rect.width() >= 168.0 && rect.height() >= 72.0 => {
+            paint_ornate_double_border(painter, rect, palette)
+        }
+        CardDecorStyle::DoubleFrame => {}
+        CardDecorStyle::LcarsBracket => {
+            let bar_w = 6.0_f32;
+            let left_bar = egui::Rect::from_min_max(
+                egui::pos2(rect.left() + 1.0, rect.top() + 8.0),
+                egui::pos2(rect.left() + bar_w, rect.bottom() - 8.0),
+            );
+            painter.rect_filled(left_bar, CornerRadius::same(3), palette.accent);
+            let top_pill = egui::Rect::from_min_max(
+                egui::pos2(rect.left() + 10.0, rect.top() + 1.0),
+                egui::pos2((rect.left() + 72.0).min(rect.right() - 12.0), rect.top() + 5.0),
+            );
+            painter.rect_filled(top_pill, CornerRadius::same(2), palette.accent_dim);
+        }
+        CardDecorStyle::NeonGlow => {
+            painter.rect_stroke(
+                rect.shrink(2.0),
+                CornerRadius::same(7),
+                Stroke::new(
+                    1.0,
+                    Color32::from_rgba_unmultiplied(
+                        palette.accent_dim.r(),
+                        palette.accent_dim.g(),
+                        palette.accent_dim.b(),
+                        120,
+                    ),
+                ),
+                StrokeKind::Inside,
+            );
+        }
+        _ => {}
+    }
     response.response
+}
+
+fn card_corner_radius(decor: CardDecorStyle) -> CornerRadius {
+    match decor {
+        CardDecorStyle::LcarsBracket => CornerRadius::same(14),
+        CardDecorStyle::DoubleFrame => CornerRadius::same(4),
+        _ => CornerRadius::same(8),
+    }
+}
+
+fn card_border_color(palette: &SkinPalette) -> Color32 {
+    match palette.decor {
+        CardDecorStyle::NeonGlow => palette.accent,
+        _ => palette.border,
+    }
+}
+
+fn card_outer_stroke_width(decor: &DecorOpts, style: CardDecorStyle) -> f32 {
+    match style {
+        // craft-biz-ui skin_card uses 1.3pt on the outer rail for every decor.
+        CardDecorStyle::DoubleFrame | CardDecorStyle::DropShadow | CardDecorStyle::Clean => 1.3,
+        _ => decor.border_width.max(1.2),
+    }
+}
+
+/// Baroque double frame from craft-biz-ui `skin_card` (OrnateDoubleBorder).
+fn paint_ornate_double_border(painter: &egui::Painter, rect: egui::Rect, palette: &SkinPalette) {
+    let gold = palette.border;
+    painter.rect_stroke(
+        rect.shrink(4.0),
+        CornerRadius::same(2),
+        Stroke::new(
+            0.85,
+            Color32::from_rgba_unmultiplied(gold.r(), gold.g(), gold.b(), 140),
+        ),
+        StrokeKind::Inside,
+    );
+    let stud = Color32::from_rgba_unmultiplied(
+        palette.accent.r(),
+        palette.accent.g(),
+        palette.accent.b(),
+        200,
+    );
+    for pt in [
+        rect.left_top(),
+        rect.right_top(),
+        rect.left_bottom(),
+        rect.right_bottom(),
+    ] {
+        painter.circle_filled(pt, 1.8, stud);
+    }
+}
+
+/// Dashboard hero and similar "hero" blocks: one calm panel, no baroque double frame.
+fn hero_panel<R>(
+    ui: &mut egui::Ui,
+    palette: &SkinPalette,
+    add: impl FnOnce(&mut egui::Ui) -> R,
+) -> egui::InnerResponse<R> {
+    let resp = egui::Frame::new()
+        .fill(palette.card)
+        .stroke(Stroke::new(1.0, shell_divider_color(palette)))
+        .corner_radius(CornerRadius::same(10))
+        .inner_margin(egui::Margin::same(16))
+        .show(ui, |ui| {
+            let w = ui.available_width();
+            if w.is_finite() && w > 0.0 {
+                ui.set_width(w);
+            }
+            add(ui)
+        });
+    let rect = resp.response.rect;
+    ui.painter().rect_filled(
+        egui::Rect::from_min_max(rect.min, egui::pos2(rect.right(), rect.top() + 3.0)),
+        CornerRadius {
+            nw: 10,
+            ne: 10,
+            sw: 0,
+            se: 0,
+        },
+        palette.accent,
+    );
+    resp
+}
+
+/// Solid library tree background (damask/grid stays on the main canvas only).
+pub fn tree_surface_frame(palette: &SkinPalette) -> egui::Frame {
+    egui::Frame::new()
+        .fill(Color32::from_rgba_unmultiplied(
+            palette.card.r(),
+            palette.card.g(),
+            palette.card.b(),
+            248,
+        ))
+        .inner_margin(egui::Margin::symmetric(8, 6))
+}
+
+/// Persistent id for the main dashboard scroll area (bump when layout changes).
+pub const MAIN_PAGE_SCROLL_DASHBOARD: &str = "magpie_main_dashboard_v7";
+
+/// Splitter between shell regions (not the skin gold card rail).
+pub fn shell_divider_color(palette: &SkinPalette) -> Color32 {
+    Color32::from_rgba_unmultiplied(
+        palette.text_dim.r(),
+        palette.text_dim.g(),
+        palette.text_dim.b(),
+        if palette.is_light { 140 } else { 110 },
+    )
+}
+
+/// Skin-aware chrome behind a square cover thumbnail (browse grid).
+pub fn paint_cover_chrome(
+    ui: &egui::Ui,
+    rect: egui::Rect,
+    palette: &SkinPalette,
+    decor: &DecorOpts,
+) {
+    let corner = card_corner_radius(palette.decor);
+    let painter = ui.painter();
+    match palette.decor {
+        CardDecorStyle::Clean => {}
+        CardDecorStyle::DropShadow => {
+            let shadow_color = Color32::from_rgba_unmultiplied(
+                0,
+                0,
+                0,
+                if palette.is_light { 70 } else { 150 },
+            );
+            painter.rect_filled(
+                rect.translate(egui::vec2(3.0, 4.0)),
+                corner,
+                shadow_color,
+            );
+        }
+        CardDecorStyle::DoubleFrame => {
+            let shadow_color = Color32::from_rgba_unmultiplied(
+                palette.border.r(),
+                palette.border.g(),
+                palette.border.b(),
+                68,
+            );
+            painter.rect_filled(
+                rect.translate(egui::vec2(2.0, 3.0)),
+                corner,
+                shadow_color,
+            );
+        }
+        CardDecorStyle::NeonGlow => {
+            painter.rect_filled(
+                rect.expand(4.0),
+                CornerRadius::same(10),
+                Color32::from_rgba_unmultiplied(
+                    palette.accent.r(),
+                    palette.accent.g(),
+                    palette.accent.b(),
+                    if palette.is_light { 55 } else { 95 },
+                ),
+            );
+        }
+        CardDecorStyle::LcarsBracket => {
+            painter.rect_filled(
+                rect.expand(2.0),
+                CornerRadius::same(16),
+                Color32::from_rgba_unmultiplied(
+                    palette.accent.r(),
+                    palette.accent.g(),
+                    palette.accent.b(),
+                    45,
+                ),
+            );
+        }
+    }
+    painter.rect_filled(rect, corner, palette.card);
+    painter.rect_stroke(
+        rect,
+        corner,
+        Stroke::new(
+            card_outer_stroke_width(decor, palette.decor),
+            card_border_color(palette),
+        ),
+        StrokeKind::Inside,
+    );
+    match palette.decor {
+        CardDecorStyle::DoubleFrame => paint_ornate_double_border(painter, rect, palette),
+        CardDecorStyle::LcarsBracket => {
+            let bar_w = 5.5_f32;
+            let left_bar = egui::Rect::from_min_max(
+                egui::pos2(rect.left() + 1.0, rect.top() + 8.0),
+                egui::pos2(rect.left() + bar_w, rect.bottom() - 8.0),
+            );
+            painter.rect_filled(left_bar, CornerRadius::same(3), palette.accent);
+            let top_pill = egui::Rect::from_min_max(
+                egui::pos2(rect.left() + 10.0, rect.top() + 1.0),
+                egui::pos2((rect.left() + 68.0).min(rect.right() - 12.0), rect.top() + 4.5),
+            );
+            painter.rect_filled(top_pill, CornerRadius::same(2), palette.accent_dim);
+        }
+        CardDecorStyle::NeonGlow => {
+            painter.rect_stroke(
+                rect.shrink(2.0),
+                CornerRadius::same(7),
+                Stroke::new(
+                    1.0,
+                    Color32::from_rgba_unmultiplied(
+                        palette.accent_dim.r(),
+                        palette.accent_dim.g(),
+                        palette.accent_dim.b(),
+                        120,
+                    ),
+                ),
+                StrokeKind::Inside,
+            );
+        }
+        _ => {}
+    }
 }
 
 /// Paint the skin backdrop over one rect. The caller passes the page area, never
 /// the whole window: the menu bar and search row are painted before this runs and
 /// must not be covered.
-pub fn paint_backdrop(ui: &egui::Ui, palette: &SkinPalette, rect: egui::Rect, decor: &DecorOpts) {
+fn backdrop_alpha(base: u8, amount: f32) -> u8 {
+    ((f32::from(base) * amount).round() as i32).clamp(0, 255) as u8
+}
+
+pub fn paint_backdrop(
+    ui: &egui::Ui,
+    palette: &SkinPalette,
+    rect: egui::Rect,
+    decor: &DecorOpts,
+    time_sec: f32,
+) {
     let painter = ui.painter_at(rect);
     painter.rect_filled(rect, 0.0, palette.canvas);
     let amount = decor.amount();
@@ -240,6 +517,146 @@ pub fn paint_backdrop(ui: &egui::Ui, palette: &SkinPalette, rect: egui::Rect, de
     }
     match palette.backdrop {
         BackdropStyle::Solid => {}
+        BackdropStyle::BrushedMetal => {
+            let step = 4.0_f32;
+            let mut y = rect.top();
+            let mut row = 0u32;
+            while y < rect.bottom() {
+                let base_a = if row.is_multiple_of(3) {
+                    115
+                } else if row.is_multiple_of(2) {
+                    68
+                } else {
+                    36
+                };
+                let alpha = backdrop_alpha(base_a, amount);
+                let col = if palette.is_light {
+                    Color32::from_rgba_unmultiplied(15, 23, 42, alpha)
+                } else {
+                    Color32::from_rgba_unmultiplied(226, 232, 240, alpha)
+                };
+                painter.line_segment(
+                    [egui::pos2(rect.left(), y), egui::pos2(rect.right(), y)],
+                    Stroke::new(1.6, col),
+                );
+                y += step;
+                row += 1;
+            }
+        }
+        BackdropStyle::CarbonWeave => {
+            let step = 14.0_f32;
+            let col_a = Color32::from_rgba_unmultiplied(
+                palette.accent.r(),
+                palette.accent.g(),
+                palette.accent.b(),
+                backdrop_alpha(if palette.is_light { 110 } else { 120 }, amount),
+            );
+            let col_b = Color32::from_rgba_unmultiplied(
+                palette.accent_dim.r(),
+                palette.accent_dim.g(),
+                palette.accent_dim.b(),
+                backdrop_alpha(if palette.is_light { 78 } else { 88 }, amount),
+            );
+            let h = rect.height();
+            let mut x = rect.left() - h;
+            let mut idx = 0u32;
+            while x < rect.right() + h {
+                let col = if idx.is_multiple_of(2) { col_a } else { col_b };
+                painter.line_segment(
+                    [egui::pos2(x, rect.top()), egui::pos2(x + h, rect.bottom())],
+                    Stroke::new(2.8, col),
+                );
+                x += step;
+                idx += 1;
+            }
+        }
+        BackdropStyle::SparkleClub => {
+            for i in 0..48u32 {
+                let seed_x = ((i.wrapping_mul(73856093) ^ 0x5A17) % 1000) as f32 / 1000.0;
+                let seed_y = ((i.wrapping_mul(19349663) ^ 0x2F91) % 1000) as f32 / 1000.0;
+                let phase = (i as f32) * 1.13 + time_sec * (2.0 + (i % 5) as f32 * 0.45);
+                let twinkle = (phase.sin() * 0.5 + 0.5).powf(1.8);
+                let x = rect.left() + seed_x * rect.width();
+                let y = rect.top() + seed_y * rect.height();
+                let col = if i % 3 == 0 {
+                    palette.accent
+                } else if i % 3 == 1 {
+                    palette.accent_dim
+                } else {
+                    palette.kind_video
+                };
+                let alpha = backdrop_alpha((70.0 + 185.0 * twinkle) as u8, amount);
+                let c =
+                    Color32::from_rgba_unmultiplied(col.r(), col.g(), col.b(), alpha);
+                let sz = (2.2 + 4.4 * twinkle) * 0.55;
+                painter.circle_filled(egui::pos2(x, y), sz, c);
+                if twinkle > 0.40 {
+                    painter.line_segment(
+                        [egui::pos2(x - sz * 2.0, y), egui::pos2(x + sz * 2.0, y)],
+                        Stroke::new(1.5, c),
+                    );
+                    painter.line_segment(
+                        [egui::pos2(x, y - sz * 2.0), egui::pos2(x, y + sz * 2.0)],
+                        Stroke::new(1.5, c),
+                    );
+                }
+            }
+        }
+        BackdropStyle::StarfieldWarp => {
+            let grid_step = 48.0_f32;
+            let grid_col = Color32::from_rgba_unmultiplied(
+                palette.accent.r(),
+                palette.accent.g(),
+                palette.accent.b(),
+                backdrop_alpha(48, amount),
+            );
+            let mut gx = rect.left();
+            while gx < rect.right() {
+                painter.line_segment(
+                    [egui::pos2(gx, rect.top()), egui::pos2(gx, rect.bottom())],
+                    Stroke::new(1.0, grid_col),
+                );
+                gx += grid_step;
+            }
+            let mut gy = rect.top();
+            while gy < rect.bottom() {
+                painter.line_segment(
+                    [egui::pos2(rect.left(), gy), egui::pos2(rect.right(), gy)],
+                    Stroke::new(1.0, grid_col),
+                );
+                gy += grid_step;
+            }
+            let center = rect.center();
+            let max_r = rect.width().hypot(rect.height()) * 0.55;
+            for i in 0..90u32 {
+                let angle =
+                    ((i.wrapping_mul(2654435761) % 3600) as f32 / 3600.0) * std::f32::consts::TAU;
+                let speed = 0.14 + (i % 7) as f32 * 0.04;
+                let depth = ((i as f32 * 0.173) + time_sec * speed).fract();
+                let r0 = depth * depth * max_r;
+                let streak = (10.0 + 48.0 * depth) * (0.7 + 0.35 * amount);
+                let dir = egui::vec2(angle.cos(), angle.sin());
+                let p0 = center + dir * r0;
+                let p1 = center + dir * (r0 + streak);
+                let col = if i % 4 == 0 {
+                    palette.accent
+                } else if i % 4 == 1 {
+                    palette.accent_dim
+                } else if i % 4 == 2 {
+                    palette.kind_video
+                } else {
+                    Color32::WHITE
+                };
+                let alpha = backdrop_alpha((60.0 + 190.0 * depth) as u8, amount);
+                painter.line_segment(
+                    [p0, p1],
+                    Stroke::new(
+                        1.0 + 1.8 * depth,
+                        Color32::from_rgba_unmultiplied(col.r(), col.g(), col.b(), alpha),
+                    ),
+                );
+            }
+        }
         BackdropStyle::Weave => {
             // Faint diagonal weave, like book cloth.
             let color = pattern_line(palette, amount);
@@ -273,61 +690,135 @@ pub fn paint_backdrop(ui: &egui::Ui, palette: &SkinPalette, rect: egui::Rect, de
             }
         }
         BackdropStyle::Damask => {
-            // Gilded diamond trellis with rosette dots, the Baroque ceiling.
-            // Two diagonal line families form the lattice; dots on a wide grid
-            // are the medallions. Static, a few hundred shapes at most.
-            let lattice = damask_line(amount);
-            let step = 44.0;
-            let mut x = rect.left() - rect.height();
-            while x < rect.right() {
-                painter.line_segment(
-                    [
-                        egui::pos2(x, rect.bottom()),
-                        egui::pos2(x + rect.height(), rect.top()),
-                    ],
-                    egui::Stroke::new(1.0, lattice),
-                );
-                x += step;
+            let tile = 54.0_f32;
+            let gold = palette.border;
+            let line_col = Color32::from_rgba_unmultiplied(
+                gold.r(),
+                gold.g(),
+                gold.b(),
+                backdrop_alpha(115, amount),
+            );
+            let accent_col = Color32::from_rgba_unmultiplied(
+                palette.accent.r(),
+                palette.accent.g(),
+                palette.accent.b(),
+                backdrop_alpha(72, amount),
+            );
+            let mut y = rect.top() - tile;
+            let mut row = 0u32;
+            while y < rect.bottom() + tile {
+                let mut x = rect.left() - tile
+                    + if row.is_multiple_of(2) {
+                        0.0
+                    } else {
+                        tile * 0.5
+                    };
+                while x < rect.right() + tile {
+                    let cx = x + tile * 0.5;
+                    let cy = y + tile * 0.5;
+                    let r = tile * 0.44;
+                    let top = egui::pos2(cx, cy - r);
+                    let right = egui::pos2(cx + r, cy);
+                    let bot = egui::pos2(cx, cy + r);
+                    let left = egui::pos2(cx - r, cy);
+                    painter.line_segment([top, right], Stroke::new(1.6, line_col));
+                    painter.line_segment([right, bot], Stroke::new(1.6, line_col));
+                    painter.line_segment([bot, left], Stroke::new(1.6, line_col));
+                    painter.line_segment([left, top], Stroke::new(1.6, line_col));
+                    painter.circle_stroke(egui::pos2(cx, cy), r * 0.42, Stroke::new(1.5, line_col));
+                    painter.circle_filled(egui::pos2(cx, cy), r * 0.16, accent_col);
+                    x += tile;
+                }
+                y += tile * 0.85;
+                row += 1;
             }
-            let mut x2 = rect.left();
-            while x2 < rect.right() + rect.height() {
-                painter.line_segment(
-                    [
-                        egui::pos2(x2, rect.top()),
-                        egui::pos2(x2 - rect.height(), rect.bottom()),
-                    ],
-                    egui::Stroke::new(1.0, lattice),
-                );
-                x2 += step;
-            }
-            let rosette = Color32::from_rgba_unmultiplied(
+        }
+        BackdropStyle::RobotCircuit => {
+            let tile = 96.0_f32;
+            let trace_col = Color32::from_rgba_unmultiplied(
+                palette.accent.r(),
+                palette.accent.g(),
+                palette.accent.b(),
+                backdrop_alpha(58, amount),
+            );
+            let node_col = Color32::from_rgba_unmultiplied(
                 palette.accent_dim.r(),
                 palette.accent_dim.g(),
                 palette.accent_dim.b(),
-                damask_alpha(90.0, amount),
+                backdrop_alpha(72, amount),
             );
-            let (dx, dy) = (88.0, 76.0);
-            let mut row = 0;
-            let mut y = rect.top() + dy / 2.0;
-            while y < rect.bottom() {
-                let mut x = rect.left() + dx / 2.0 + if row % 2 == 0 { 0.0 } else { dx / 2.0 };
-                while x < rect.right() {
-                    painter.circle_filled(egui::pos2(x, y), 2.2, rosette);
-                    x += dx;
+            let chassis_col = Color32::from_rgba_unmultiplied(
+                palette.border.r(),
+                palette.border.g(),
+                palette.border.b(),
+                backdrop_alpha(68, amount),
+            );
+            let mut row = 0u32;
+            let mut y = rect.top();
+            while y < rect.bottom() + tile {
+                let mut col = 0u32;
+                let mut x = rect.left();
+                while x < rect.right() + tile {
+                    let cx = x + tile * 0.5;
+                    let cy = y + tile * 0.5;
+                    let p0 = egui::pos2(x + 8.0, y + 18.0);
+                    let p1 = egui::pos2(x + tile * 0.42, y + 18.0);
+                    let p2 = egui::pos2(x + tile * 0.58, y + 34.0);
+                    let p3 = egui::pos2(x + tile - 10.0, y + 34.0);
+                    painter.line_segment([p0, p1], Stroke::new(1.3, trace_col));
+                    painter.line_segment([p1, p2], Stroke::new(1.3, trace_col));
+                    painter.line_segment([p2, p3], Stroke::new(1.3, trace_col));
+                    painter.circle_stroke(p0, 3.0, Stroke::new(1.2, node_col));
+                    painter.circle_filled(p3, 2.4, trace_col);
+                    if (row + col).is_multiple_of(2) {
+                        let gr = 14.0_f32;
+                        painter.circle_stroke(
+                            egui::pos2(cx, cy + 14.0),
+                            gr,
+                            Stroke::new(1.3, chassis_col),
+                        );
+                        painter.circle_stroke(
+                            egui::pos2(cx, cy + 14.0),
+                            5.0,
+                            Stroke::new(1.1, trace_col),
+                        );
+                        for tooth in 0..6u32 {
+                            let ang =
+                                (tooth as f32) * std::f32::consts::FRAC_PI_3 + time_sec * 0.12;
+                            let a = egui::pos2(cx + ang.cos() * gr, cy + 14.0 + ang.sin() * gr);
+                            let b = egui::pos2(
+                                cx + ang.cos() * (gr + 4.5),
+                                cy + 14.0 + ang.sin() * (gr + 4.5),
+                            );
+                            painter.line_segment([a, b], Stroke::new(2.0, chassis_col));
+                        }
+                    } else {
+                        let head = egui::Rect::from_center_size(
+                            egui::pos2(cx, cy + 16.0),
+                            egui::vec2(26.0, 20.0),
+                        );
+                        painter.rect_stroke(
+                            head,
+                            CornerRadius::same(4),
+                            Stroke::new(1.3, chassis_col),
+                            StrokeKind::Inside,
+                        );
+                        painter.line_segment(
+                            [egui::pos2(cx, head.top()), egui::pos2(cx, head.top() - 7.0)],
+                            Stroke::new(1.2, chassis_col),
+                        );
+                        painter.circle_filled(egui::pos2(cx, head.top() - 8.5), 2.2, node_col);
+                        painter.circle_filled(egui::pos2(cx - 5.5, cy + 15.5), 2.2, trace_col);
+                        painter.circle_filled(egui::pos2(cx + 5.5, cy + 15.5), 2.2, trace_col);
+                    }
+                    x += tile;
+                    col += 1;
                 }
-                y += dy;
+                y += tile;
                 row += 1;
             }
         }
     }
-}
-
-fn damask_alpha(base: f32, amount: f32) -> u8 {
-    ((base * amount).round() as i32).clamp(0, 255) as u8
-}
-
-fn damask_line(amount: f32) -> Color32 {
-    Color32::from_rgba_unmultiplied(190, 150, 60, damask_alpha(64.0, amount))
 }
 
 fn pattern_line(palette: &SkinPalette, amount: f32) -> Color32 {
@@ -420,7 +911,7 @@ pub fn kpi_grid(
 pub fn dashboard_hero(
     ui: &mut egui::Ui,
     palette: &SkinPalette,
-    decor: &DecorOpts,
+    _decor: &DecorOpts,
     libraries: usize,
     items: usize,
     bytes: i64,
@@ -429,35 +920,28 @@ pub fn dashboard_hero(
     body: &str,
     actions: impl FnOnce(&mut egui::Ui),
 ) {
-    card(ui, palette, Some(palette.accent), decor, |ui| {
-        let full = ui.clip_rect();
-        let band_h = 4.0;
-        ui.painter().rect_filled(
-            egui::Rect::from_min_max(full.min, egui::pos2(full.right(), full.top() + band_h)),
-            0.0,
-            palette.accent,
-        );
-        ui.add_space(band_h + 6.0);
+    hero_panel(ui, palette, |ui| {
         ui.horizontal(|ui| {
             let (mark_rect, _) =
-                ui.allocate_exact_size(egui::vec2(52.0, 52.0), egui::Sense::hover());
+                ui.allocate_exact_size(egui::vec2(56.0, 56.0), egui::Sense::hover());
             ui.painter()
-                .rect_filled(mark_rect, 10.0, palette.accent_dim);
+                .rect_filled(mark_rect, CornerRadius::same(12), palette.accent);
+            let on_mark = if palette.is_light {
+                Color32::WHITE
+            } else {
+                palette.canvas
+            };
             ui.painter().text(
                 mark_rect.center(),
                 egui::Align2::CENTER_CENTER,
                 "M",
-                egui::FontId::new(28.0, egui::FontFamily::Proportional),
-                if palette.is_light {
-                    Color32::WHITE
-                } else {
-                    palette.canvas
-                },
+                egui::FontId::new(30.0, egui::FontFamily::Proportional),
+                on_mark,
             );
             ui.vertical(|ui| {
                 ui.label(
                     egui::RichText::new(title)
-                        .size(28.0)
+                        .size(27.0)
                         .strong()
                         .color(palette.text),
                 );
@@ -468,34 +952,40 @@ pub fn dashboard_hero(
                 );
             });
         });
-        ui.add_space(10.0);
-        ui.label(
-            egui::RichText::new(body)
-                .size(14.5)
-                .color(dim_text(ui)),
-        );
-        ui.add_space(12.0);
-        ui.horizontal_wrapped(|ui| {
+        if !body.is_empty() {
+            ui.add_space(10.0);
+            ui.label(
+                egui::RichText::new(body)
+                    .size(13.5)
+                    .color(dim_text(ui)),
+            );
+        }
+        ui.add_space(14.0);
+        ui.columns(3, |cols| {
             let chips = [
                 ("Libraries", libraries.to_string()),
                 ("Indexed items", items.to_string()),
                 ("On disk", human_bytes(bytes)),
             ];
-            for (label, value) in chips {
-                ui.vertical(|ui| {
+            for (col, (label, value)) in cols.iter_mut().zip(chips) {
+                col.vertical_centered(|ui| {
                     ui.label(
                         egui::RichText::new(label)
-                            .size(11.0)
+                            .size(11.5)
                             .color(dim_text(ui)),
                     );
-                    ui.label(egui::RichText::new(value).size(17.0).strong());
+                    ui.label(
+                        egui::RichText::new(value)
+                            .size(22.0)
+                            .strong()
+                            .color(palette.text),
+                    );
                 });
-                ui.add_space(16.0);
             }
         });
-        ui.add_space(14.0);
+        ui.add_space(12.0);
         ui.separator();
-        ui.add_space(8.0);
+        ui.add_space(10.0);
         actions(ui);
     });
 }

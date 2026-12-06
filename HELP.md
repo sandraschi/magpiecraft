@@ -5,15 +5,34 @@ No telemetry, no cloud account. This file mirrors the in-app Help Center.
 
 ## Get started
 
+### What this app is
+
+MagpieCraft is a desktop catalogue and reader for comics, manga, magazines, film,
+music, books and photos you already store on your disks. It indexes folders you
+choose into `catalogue.db` under its own data home, shows covers and metadata,
+opens comics in a built-in reader, and hands video, audio and ebooks to VLC, mpv
+or the OS. Optional harvest copies facts and poster JPEGs read-only from Plex,
+Jellyfin and Calibre. Chat and MCP can search and inspect that catalogue. It never
+writes into your library folders.
+
+### What this app is not
+
+Not a downloader, torrenter, stream ripper, or DRM stripper. Not a bulk fix-every-path
+database scrubber: missing files are tracked on the dashboard; the **Renames** page
+is for uncertain filenames and rename plans you approve. Not an in-app video engine
+(except the small audio bar); films launch externally with resume positions stored
+in the catalogue.
+
+### Five steps
+
 1. Open Settings and add a library: a name, the folder on your disk, its kind.
 2. Scan it. File menu, Scan all libraries, or the Scan button on the library row.
 3. Browse: folders and volumes on the Libraries page, whole-collection search with `/`.
 4. Read: Enter opens a comic, manga or magazine in the reader. Anything else
    offers Launch, which hands the file to VLC, mpv or your system handler.
    Nothing plays inside this app.
-5. Curate: the Organise page plans renames, verifies checksums and tracks
-   backups. Every plan is a diff first, applied on confirm, recorded in a
-   journal you can undo.
+5. Renames: review uncertain scanner names, build rename plans, read the diff,
+   apply on confirm; the journal supports undo.
 
 ## Functions
 
@@ -25,7 +44,7 @@ No telemetry, no cloud account. This file mirrors the in-app Help Center.
   depending on fit).
 - Playback handoff: films, tracks, books and photos launch in VLC, mpv or the
   system handler with resume positions. No decoder lives here.
-- Organise: film and TV naming presets, rename plans with diff, journal and
+- Renames: film and TV naming presets, rename plans with diff, journal and
   undo, quarantine instead of delete, review queue.
 - Verify: BLAKE3 manifests, duplicate and near-duplicate grouping,
   verification schedule, backup status and verified copies.
@@ -41,21 +60,21 @@ No telemetry, no cloud account. This file mirrors the in-app Help Center.
 - Posters: **Sweep all** imports missing cover JPEGs (Plex, Calibre `cover.jpg`, sidecars, ffmpeg) into
   the app cache only.
 - Metadata: **Harvest** from Plex / Jellyfin / Calibre copies read-only facts into the catalogue for the
-  Inspector. Never writes into Plex, Jellyfin or Calibre.
-- **Music:** audio tracks play in the bottom bar (rodio). **Visualizer** opens the butterchurn-mcp webapp
-  (`just web` in `butterchurn-mcp`, port 10879): default **GLSL shader** scenes (e.g. `liquid-chrome`) or classic
-  **MilkDrop** (`engine=butterchurn`). Settings: web URL, engine, and shader scene id. Same track streams over
-  loopback HTTP with seek (`t=`); WMA uses desktop-audio mode in the browser.
+  metadata panel. Never writes into Plex, Jellyfin or Calibre.
+- **Music:** audio tracks play in the bottom bar (rodio). **Visualizer** opens a **built-in WebGL** page on loopback
+  (eight GLSL scenes; default **prism-waves**; scene picker and keys 1-9 in the browser; Settings **visualizer scene**
+  id). No butterchurn-mcp required. Optional: butterchurn web URL `http://127.0.0.1:10879` for MilkDrop and the full
+  shader toolbox. WMA uses desktop-audio mode in the browser.
 
 ## Usage
 
 In this window: Libraries page (folders, volumes, Continue reading, `/`
-search), Reader (arrows, Space, H, T, R, Home, End), Organise (Review, Plans,
+search), Reader (arrows, Space, H, T, R, Home, End), Renames (Review, Plans,
 Journals), Settings (libraries, media drives with AI-assisted proposals, reading
-preferences, skins, zoom, LLM provider and chat, plus a separate classifier
+preferences, skins including DevCraft LCARS palettes, zoom, LLM provider and chat, plus a separate classifier
 pair that defaults to the chat pair), Statistics (totals plus per-library items, pages, bytes).
-Left sidebar: drive and folder tree (Ctrl+B to hide). Right rail: Chat and Inspector
-tabs (Ctrl+J, Ctrl+I). Single-click selects for the inspector; double-click or Enter opens.
+Left sidebar: drive and folder tree (Ctrl+B to hide). Right rail: Chat and Metadata
+tabs (Ctrl+J, Ctrl+I). Single-click selects for metadata; double-click or Enter opens.
 
 Command line (same engine, `--json` for scripts): `magpiecraft-mcp status`,
 `libraries`, `propose-libraries`, `scan`, `browse`, `browse-pillar`, `search`, `stats`,
@@ -83,13 +102,16 @@ MCP server: `magpiecraft-mcp mcp` speaks MCP over stdio (`tools/list`, then
   Plug the drive back and scan again.
 - Keyboard: arrows, Space, Shift+Space turn pages. H half page, T two pages,
   R right to left. Home and End jump. Escape goes back. `/` jumps to search.
-  Enter opens the selected card or folder. Single click selects for the
-  inspector, double-click opens. Ctrl+J opens the chat tab, Ctrl+I the
-  inspector tab, Ctrl+B toggles the library sidebar. F11 toggles reader fullscreen.
+  Enter opens the selected card or folder. Single click selects for metadata,
+  double-click opens. Ctrl+J opens the chat tab, Ctrl+I the metadata tab,
+  Ctrl+B toggles the library sidebar. F11 toggles reader fullscreen.
 - Reader mouse wheel (over the page canvas): **Fit: page** - wheel turns pages;
   Ctrl + wheel zooms the whole window. **Fit: width** (toolbar) - wheel pans
   vertically inside the page; Ctrl + wheel zooms the page (about 0.5x to 3x).
   Use Prev/Next or the keyboard when you want a new page in fit-width mode.
+- Skins: Magpie palettes plus DevCraft imports (Battle Console, Daylight Studio,
+  Synthwave Outrun, Star Trek LCARS). Card frame styles include LCARS brackets
+  and neon glow; backdrops include starfield warp and sparkle club (animated).
 
 ## Common pitfalls and safety
 
@@ -98,41 +120,3 @@ MCP server: `magpiecraft-mcp mcp` speaks MCP over stdio (`tools/list`, then
 - Removing a library drops its index rows. The files stay on disk, but rescan
   the folder to get them back.
 - Rename, move and convert plans show a diff first and write a journal.
-  Deletes go to quarantine, and Undo reverses the journal.
-- CBR needs 7-Zip and PDF needs PdfCraft on PATH; video identity needs
-  ffprobe. The status command reports what was found.
-- Playback is a handoff: positions resume where you left off, but chapters,
-  subtitle rendering and transcoding belong to the player.
-- A chat answer is grounded in this catalogue, not the internet. With a cloud
-  provider selected, the app says so before anything is sent.
-
-## Planned extensions
-
-- SMART drive health: read the disks your libraries sit on and warn before
-  they fail.
-- Local subtitle generation with a Rust engine, no cloud service.
-- Undecided: an OPDS listener for e-readers. It would be the only network port
-  in the product, so it stays undecided until the rest is solid.
-
-## Bundled skills
-
-Ten skill texts ship inside the app and double as the chat preprompt: one
-source for agents, the chat model and you. One per media type and task:
-`magpiecraft-workflow`, `magpiecraft-comics`, `magpiecraft-manga`,
-`magpiecraft-magazines`, `magpiecraft-video`, `magpiecraft-audio`,
-`magpiecraft-ebooks`, `magpiecraft-photos`, `magpiecraft-curate`,
-`magpiecraft-verify`.
-
-Agents read them over MCP (`resources/list`, `resources/read`,
-`magpie_skill_read`) or from the command line: `magpiecraft skills list`,
-`magpiecraft skills show <name>`, `magpiecraft skills export --to <dir>`.
-
-## Other crafts
-
-- PdfCraft renders the PDF pages (`pdfcraft-cli info` and `render`). Its repo
-  is upstream and read-only from here.
-- 7-Zip extracts CBR and RAR (`7z` on PATH, Igor Pavlov's tool, invoked only).
-- FFmpeg probes (`ffprobe`) and converts (`ffmpeg`) video and audio. Invoked
-  only, never linked.
-- VLC first, mpv second, then the OS handler for playback. No decoder,
-  subtitle renderer or transcoder lives in this repo.

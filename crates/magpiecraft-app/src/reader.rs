@@ -14,6 +14,7 @@ use magpiecraft_core::{Catalog, FitMode, PageSet, Reader, ReaderSettings};
 use std::collections::{HashMap, HashSet};
 use std::sync::mpsc::{channel, Receiver, Sender};
 
+#[derive(PartialEq, Eq)]
 pub enum Action {
     Back,
     ToggleFullscreen,

@@ -45,6 +45,11 @@ const READ_ONLY: &[&str] = &[
     "presets",
     "plans",
     "journals",
+    "browse.pillar",
+    "item.enrichment",
+    "poster.stats",
+    "harvest.status",
+    "library.problems",
 ];
 
 /// One visible chat row.
@@ -354,6 +359,36 @@ fn tool_specs() -> Vec<ToolSpec> {
                 &["path"],
             ),
         },
+        ToolSpec {
+            name: "catalog_browse_pillar".to_string(),
+            description: "Cross-library browse grid: video, audio, pictures or text pillar"
+                .to_string(),
+            input_schema: obj(
+                json!({"pillar": {"type": "string", "description": "video | audio | pictures | text"}}),
+                &["pillar"],
+            ),
+        },
+        ToolSpec {
+            name: "catalog_item_enrichment".to_string(),
+            description: "Harvested Plex/Jellyfin/Calibre rows for one item key (inspector)"
+                .to_string(),
+            input_schema: obj(json!({"key": key}), &["key"]),
+        },
+        ToolSpec {
+            name: "catalog_poster_stats".to_string(),
+            description: "Poster coverage: eligible, cached, uncached, by source".to_string(),
+            input_schema: obj(json!({}), &[]),
+        },
+        ToolSpec {
+            name: "catalog_harvest_status".to_string(),
+            description: "Last harvest runs and enrichment row counts per source".to_string(),
+            input_schema: obj(json!({}), &[]),
+        },
+        ToolSpec {
+            name: "catalog_library_problems".to_string(),
+            description: "Missing files and containers that did not open during scan".to_string(),
+            input_schema: obj(json!({"limit": limit}), &[]),
+        },
     ]
 }
 
@@ -394,6 +429,13 @@ fn map_tool_call(name: &str, args: &Value) -> Result<Command, String> {
             limit,
         }),
         "health_inspect" => Ok(Command::Inspect { path: req("path")? }),
+        "catalog_browse_pillar" => Ok(Command::BrowsePillar {
+            pillar: req("pillar")?,
+        }),
+        "catalog_item_enrichment" => Ok(Command::ItemEnrichment { key: req("key")? }),
+        "catalog_poster_stats" => Ok(Command::PosterStats),
+        "catalog_harvest_status" => Ok(Command::HarvestStatus),
+        "catalog_library_problems" => Ok(Command::LibraryProblems { limit }),
         _ => Err(format!(
             "{name} is not available in this chat; use the app, the CLI or MCP"
         )),
@@ -585,6 +627,11 @@ mod tests {
             ("health_verify_status", json!({})),
             ("health_duplicates", json!({})),
             ("health_inspect", json!({"path": "D:/x.mkv"})),
+            ("catalog_browse_pillar", json!({"pillar": "video"})),
+            ("catalog_item_enrichment", json!({"key": "lib:1|a.mkv"})),
+            ("catalog_poster_stats", json!({})),
+            ("catalog_harvest_status", json!({})),
+            ("catalog_library_problems", json!({"limit": 20})),
         ] {
             let cmd = map_tool_call(name, &args).unwrap();
             assert!(

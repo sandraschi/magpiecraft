@@ -12,6 +12,7 @@ mod i18n;
 mod library;
 mod onboard;
 mod posters;
+mod photo;
 mod reader;
 mod skins;
 mod theme;

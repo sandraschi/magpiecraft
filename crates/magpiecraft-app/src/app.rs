@@ -13,6 +13,7 @@ use crate::i18n::{t, AppLocale, Str};
 use crate::library::{self, BrowseState, Nav, Selection};
 use crate::onboard::OnboardState;
 use crate::posters::PosterCache;
+use crate::photo::PhotoView;
 use crate::reader::{Action, ReaderView};
 use crate::skins::{BackdropStyle, CardDecorStyle, SkinId, SkinPalette};
 use crate::theme::{self, DashKpi, DashMediaPillar};
@@ -54,6 +55,7 @@ enum Page {
     Dashboard,
     Browse,
     Reader,
+    Photo,
     Organise,
     Stats,
     Settings,
@@ -61,11 +63,11 @@ enum Page {
     Onboarding,
 }
 
-/// Right-rail tab: chat or inspector.
+/// Right-rail tab: chat or metadata.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum RightTab {
     Chat,
-    Inspector,
+    Metadata,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -160,7 +162,7 @@ pub(crate) enum Act {
     LlmClassifierClear,
     ToggleChat,
     ShowChat,
-    ToggleInspector,
+    ToggleMetadata,
     HideRail,
     OpenSelection,
     ChatSend,
@@ -200,7 +202,7 @@ pub struct MagpieApp {
     page: Page,
     browse: BrowseState,
     browse_key: Option<String>,
-    /// Single-click selection shown in the inspector. Never opened
+    /// Single-click selection shown in metadata. Never opened
     /// implicitly: only double-click, Enter or an Open button follows it.
     selection: Option<Selection>,
     /// Hideable library tree on the left, with its filter/page/sort state.
@@ -211,11 +213,11 @@ pub struct MagpieApp {
     tree_browse_rx: Option<Receiver<(String, Result<magpiecraft_core::BrowseView, String>)>>,
     /// Libraries list for the tree, refreshed with everything else.
     libraries: Vec<magpiecraft_core::Library>,
-    /// Right rail visibility and tab. The rail shows chat or the inspector.
+    /// Right rail visibility and tab. The rail shows chat or metadata.
     right_open: bool,
     right_tab: RightTab,
     right_width: f32,
-    /// Inspector cache, rebuilt when the selection changes.
+    /// Metadata panel cache, rebuilt when the selection changes.
     inspect_key: Option<String>,
     inspect_title: String,
     inspect_sub: String,
@@ -231,6 +233,7 @@ pub struct MagpieApp {
     /// Slider drag position while scrubbing; None means follow the player.
     scrub_pos: Option<f32>,
     reader: Option<ReaderView>,
+    photo: Option<PhotoView>,
     stats: Option<StatsView>,
     status: String,
     skin: SkinId,
@@ -357,8 +360,9 @@ impl MagpieApp {
         let left_width = settings.left_width;
         let right_width = settings.right_width;
         let right_open = settings.right_open;
-        let right_tab = if settings.right_tab.trim().eq_ignore_ascii_case("inspector") {
-            RightTab::Inspector
+        let rt = settings.right_tab.trim().to_ascii_lowercase();
+        let right_tab = if rt == "metadata" || rt == "inspector" {
+            RightTab::Metadata
         } else {
             RightTab::Chat
         };
@@ -398,6 +402,7 @@ impl MagpieApp {
             viz_stream: None,
             scrub_pos: None,
             reader: None,
+            photo: None,
             stats: None,
             status: String::new(),
             skin,
@@ -522,6 +527,8 @@ impl MagpieApp {
     fn set_skin(&mut self, skin: SkinId) {
         self.skin = skin;
         self.settings.skin = skin.id().to_string();
+        self.settings.card_decor = skin.recommended_decor().id().to_string();
+        self.settings.backdrop = skin.recommended_backdrop().id().to_string();
         self.settings.theme = if skin.palette().is_light {
             "light"
         } else {
@@ -550,7 +557,7 @@ impl MagpieApp {
         self.selection = Some(select);
         self.page = Page::Browse;
         self.right_open = true;
-        self.right_tab = RightTab::Inspector;
+        self.right_tab = RightTab::Metadata;
         self.reload_browse_grid();
     }
 
@@ -574,7 +581,29 @@ impl MagpieApp {
 
     fn open_reader(&mut self, key: String) {
         self.reader = Some(ReaderView::open(&mut self.catalog, &key));
+        self.photo = None;
         self.page = Page::Reader;
+    }
+
+    fn open_photo(&mut self, key: &str, autoplay: bool) {
+        let keys = library::photo_slideshow_keys(
+            &self.browse,
+            &self.catalog,
+            &self.settings.browse_sort,
+        );
+        self.photo = Some(PhotoView::open_slideshow(
+            &self.catalog,
+            key,
+            keys,
+            autoplay,
+        ));
+        self.reader = None;
+        self.page = Page::Photo;
+        self.status = if autoplay {
+            "Slideshow: Space pause, arrows or side-click for prev/next, Esc back".to_string()
+        } else {
+            "Photo viewer: arrows prev/next, Space play, Ctrl+wheel zoom, Esc back".to_string()
+        };
     }
 
     /// Play a music track in the app instead of handing it to a player.
@@ -630,61 +659,110 @@ impl MagpieApp {
         }
     }
 
-    /// Butterchurn-mcp fullscreen visualizer synced to the now-playing track.
-    /// Native formats stream over loopback HTTP; WMA opens desktop-audio mode.
+    fn viz_stream_port(&mut self, track: std::path::PathBuf) -> Result<u16, String> {
+        if let Some(s) = &mut self.viz_stream {
+            s.set_path(track);
+            return Ok(s.port());
+        }
+        let s = crate::viz_stream::VizStream::serve(track)?;
+        let port = s.port();
+        self.viz_stream = Some(s);
+        Ok(port)
+    }
+
+    fn http_base_reachable(base: &str) -> bool {
+        let trimmed = base.trim().trim_end_matches('/');
+        if trimmed.is_empty() {
+            return false;
+        }
+        let hostport = trimmed
+            .strip_prefix("http://")
+            .or_else(|| trimmed.strip_prefix("https://"))
+            .unwrap_or(trimmed);
+        let (host, port) = match hostport.rsplit_once(':') {
+            Some((h, p)) => (h, p.parse::<u16>().unwrap_or(80)),
+            None => (hostport, 80u16),
+        };
+        let addr = format!("{host}:{port}");
+        let Ok(sock) = addr.parse::<std::net::SocketAddr>() else {
+            return false;
+        };
+        std::net::TcpStream::connect_timeout(&sock, Duration::from_millis(400)).is_ok()
+    }
+
+    /// Built-in WebGL visualizer on loopback; optional butterchurn-mcp when installed and reachable.
     fn open_audio_visualizer(&mut self) {
         let Some(path) = self.audio.current_path().map(std::path::Path::to_path_buf) else {
             return;
         };
         let pos_secs = self.audio.position().as_secs();
-        let web = self.settings.butterchurn_web_url.trim().trim_end_matches('/');
         let ext = path
             .extension()
             .and_then(|e| e.to_str())
             .unwrap_or("")
             .to_ascii_lowercase();
+        let desktop = ext == "wma";
+        let port = match self.viz_stream_port(path) {
+            Ok(p) => p,
+            Err(e) => {
+                self.status = format!("visualizer: {e}");
+                return;
+            }
+        };
+        let scene_norm =
+            crate::viz_stream::normalize_builtin_scene(self.settings.visualizer_scene.trim());
+        let builtin = crate::viz_stream::builtin_visualizer_url(
+            port,
+            pos_secs,
+            desktop,
+            scene_norm,
+        );
+
+        let external = magpiecraft_core::config::butterchurn_visualizer_web_base(
+            &self.settings.butterchurn_web_url,
+        );
         let engine = self.settings.visualizer_engine.trim();
         let scene = self.settings.visualizer_scene.trim();
+        let external_up = !external.is_empty() && Self::http_base_reachable(&external);
         let engine_q = if engine == "butterchurn" {
             "engine=butterchurn".to_string()
         } else {
-            format!(
-                "engine=shader&scene={}",
-                if scene.is_empty() {
-                    "liquid-chrome"
-                } else {
-                    scene
-                }
-            )
-        };
-        let url = if ext == "wma" {
-            format!("{web}/visualizer?{engine_q}&audio=desktop")
-        } else {
-            let port = match &mut self.viz_stream {
-                Some(s) => {
-                    s.set_path(path);
-                    s.port()
-                }
-                None => match crate::viz_stream::VizStream::serve(path) {
-                    Ok(s) => {
-                        let port = s.port();
-                        self.viz_stream = Some(s);
-                        port
-                    }
-                    Err(e) => {
-                        self.status = format!("visualizer: {e}");
-                        return;
-                    }
-                },
+            let scene_id = if scene.is_empty() {
+                crate::viz_stream::BUILTIN_SCENE_DEFAULT
+            } else {
+                scene
             };
-            let stream = format!("http://127.0.0.1:{port}/now-playing");
-            let enc = crate::viz_stream::pct_encode_query(&stream);
-            format!("{web}/visualizer?{engine_q}&audio=url&audioUrl={enc}&t={pos_secs}")
+            let scene_enc = crate::viz_stream::pct_encode_query(scene_id);
+            format!("engine=shader&scene={scene_enc}")
         };
+
+        let used_builtin = !external_up;
+        let url = if external_up {
+            if desktop {
+                format!("{external}/visualizer?{engine_q}&audio=desktop")
+            } else {
+                let stream = format!("http://127.0.0.1:{port}/now-playing");
+                let enc = crate::viz_stream::pct_encode_query(&stream);
+                format!("{external}/visualizer?{engine_q}&audio=url&audioUrl={enc}&t={pos_secs}")
+            }
+        } else {
+            builtin
+        };
+
         self.audio.pause();
         match magpiecraft_tools::open_url(&url) {
             Ok(()) => {
-                self.status = if ext == "wma" {
+                self.status = if used_builtin {
+                    if desktop {
+                        "Built-in visualizer: share desktop audio in the browser".to_string()
+                    } else if engine == "butterchurn" && !external.is_empty() {
+                        "Built-in visualizer (butterchurn-mcp not reachable on that URL)"
+                            .to_string()
+                    } else {
+                        "Built-in visualizer in browser (paused here; browser plays the track)"
+                            .to_string()
+                    }
+                } else if desktop {
                     "Visualizer: share desktop audio in the browser to match this track"
                         .to_string()
                 } else {
@@ -710,11 +788,14 @@ impl MagpieApp {
             }
             Nav::Read(key) => self.open_reader(key),
             Nav::Launch(key) => {
-                let is_audio = matches!(
-                    self.catalog.item(&key),
-                    Ok(item) if item.kind == MediaKind::Audio
-                );
-                if is_audio {
+                let kind = self
+                    .catalog
+                    .item(&key)
+                    .map(|i| i.kind)
+                    .unwrap_or(MediaKind::Other);
+                if kind == MediaKind::Photo {
+                    self.open_photo(&key, false);
+                } else if kind == MediaKind::Audio {
                     self.play_audio(&key);
                 } else {
                     match self.catalog.open_item(&key) {
@@ -737,14 +818,17 @@ impl MagpieApp {
                     }
                 }
             }
+            Nav::PhotoSlideshow { key, autoplay } => {
+                self.open_photo(&key, autoplay);
+            }
             Nav::Select(sel) => {
                 self.selection = Some(sel);
                 // Single click shows the metadata in the right sidebar, so
-                // make sure the rail is visible on the inspector tab. This
+                // make sure the rail is visible on the metadata tab. This
                 // stays session-local; the persisted choice is only changed
                 // by an explicit toggle.
                 self.right_open = true;
-                self.right_tab = RightTab::Inspector;
+                self.right_tab = RightTab::Metadata;
             }
             Nav::None => {}
         }
@@ -1529,12 +1613,12 @@ impl MagpieApp {
                     self.right_tab = RightTab::Chat;
                     self.persist_shell();
                 }
-                Act::ToggleInspector => {
-                    if self.right_open && self.right_tab == RightTab::Inspector {
+                Act::ToggleMetadata => {
+                    if self.right_open && self.right_tab == RightTab::Metadata {
                         self.right_open = false;
                     } else {
                         self.right_open = true;
-                        self.right_tab = RightTab::Inspector;
+                        self.right_tab = RightTab::Metadata;
                     }
                     self.persist_shell();
                 }
@@ -1580,9 +1664,9 @@ impl MagpieApp {
                         library: None,
                     });
                     self.right_open = true;
-                    self.right_tab = RightTab::Inspector;
+                    self.right_tab = RightTab::Metadata;
                     self.inspect_key = None;
-                    self.refresh_inspector();
+                    self.refresh_metadata();
                 }
                 Act::PosterSweep => self.start_poster_sweep(None),
                 Act::Harvest(source) => self.start_harvest(source),
@@ -1737,8 +1821,8 @@ impl MagpieApp {
         self.settings.left_width = self.left_width.clamp(160.0, 520.0);
         self.settings.right_width = self.right_width.clamp(260.0, 520.0);
         self.settings.right_open = self.right_open;
-        self.settings.right_tab = if self.right_tab == RightTab::Inspector {
-            "inspector".to_string()
+        self.settings.right_tab = if self.right_tab == RightTab::Metadata {
+            "metadata".to_string()
         } else {
             "chat".to_string()
         };
@@ -1981,7 +2065,7 @@ impl MagpieApp {
                     actions.push(Act::GoStats);
                     ui.close();
                 }
-                if ui.button("Organise").clicked() {
+                if ui.button("Renames").clicked() {
                     actions.push(Act::GoOrganise);
                     ui.close();
                 }
@@ -1999,7 +2083,7 @@ impl MagpieApp {
                     actions.push(Act::GoLibraries);
                     ui.close();
                 }
-                if ui.button("Organise").clicked() {
+                if ui.button("Renames").clicked() {
                     actions.push(Act::GoOrganise);
                     ui.close();
                 }
@@ -2025,13 +2109,13 @@ impl MagpieApp {
                     actions.push(Act::ToggleChat);
                     ui.close();
                 }
-                let insp_label = if self.right_open && self.right_tab == RightTab::Inspector {
-                    "Close inspector"
+                let insp_label = if self.right_open && self.right_tab == RightTab::Metadata {
+                    "Close metadata"
                 } else {
-                    "Inspector (Ctrl+I)"
+                    "Metadata (Ctrl+I)"
                 };
                 if ui.button(insp_label).clicked() {
-                    actions.push(Act::ToggleInspector);
+                    actions.push(Act::ToggleMetadata);
                     ui.close();
                 }
             });
@@ -2185,8 +2269,12 @@ impl MagpieApp {
                     Some(reader) => format!("Reader  p.{} / {}", reader.page(), reader.count()),
                     None => "Reader".to_string(),
                 },
+                Page::Photo => match self.photo.as_ref() {
+                    Some(photo) => format!("Photo  {}", photo.title()),
+                    None => "Photo".to_string(),
+                },
                 Page::Stats => "Statistics".to_string(),
-                Page::Organise => "Organise".to_string(),
+                Page::Organise => "Renames".to_string(),
                 Page::Settings => "Settings".to_string(),
                 Page::Help => "Help".to_string(),
                 Page::Onboarding => "Getting started".to_string(),
@@ -2279,13 +2367,23 @@ impl MagpieApp {
     }
 
     fn organise_page(&mut self, ui: &mut egui::Ui, actions: &mut Vec<Act>) {
+        ui.set_min_width(ui.available_width());
         let palette = self.palette();
+        let loc = self.locale();
         let view = self.organise.clone().unwrap_or_default();
         theme::card(ui, &palette, Some(palette.accent), &self.decor(), |ui| {
-            ui.label(egui::RichText::new("Organise").size(19.0).strong());
             ui.label(
-                "Renaming is a plan: you read the diff, then apply it. Every applied plan is journalled \
-                 and can be undone. Deleting is a move into quarantine.",
+                egui::RichText::new(t(Str::OrganisePageTitle, loc))
+                    .size(19.0)
+                    .strong(),
+            );
+            ui.label(
+                egui::RichText::new(t(Str::OrganisePageLead, loc))
+                    .color(theme::dim_text(ui)),
+            );
+            ui.add_space(4.0);
+            ui.label(
+                "Apply renames only after reading the diff. Deletes go to quarantine; applied plans are journalled and undoable.",
             );
             ui.add_space(6.0);
             ui.horizontal(|ui| {
@@ -2509,7 +2607,7 @@ impl MagpieApp {
             ui.label(egui::RichText::new("Audio visualizer").size(16.0).strong());
             ui.label(
                 egui::RichText::new(
-                    "Butterchurn-mcp webapp (port 10879). Shader engine is modern GLSL; butterchurn is classic MilkDrop.",
+                    "Built-in WebGL visualizer needs no extra install. Optional: butterchurn-mcp at http://127.0.0.1:10879 (just web) for MilkDrop and more shaders.",
                 )
                 .color(theme::dim_text(ui)),
             );
@@ -2517,7 +2615,7 @@ impl MagpieApp {
                 .add(
                     egui::TextEdit::singleline(&mut self.settings.butterchurn_web_url)
                         .desired_width(320.0)
-                        .hint_text("http://127.0.0.1:10879"),
+                        .hint_text("leave empty for built-in only"),
                 )
                 .lost_focus()
             {
@@ -2548,7 +2646,7 @@ impl MagpieApp {
                     .add(
                         egui::TextEdit::singleline(&mut self.settings.visualizer_scene)
                             .desired_width(200.0)
-                            .hint_text("liquid-chrome"),
+                            .hint_text("prism-waves"),
                     )
                     .lost_focus()
                 {
@@ -2556,7 +2654,7 @@ impl MagpieApp {
                 }
                 ui.label(
                     egui::RichText::new(
-                        "Scene ids: liquid-chrome, aurora-curtain, voronoi-pulse, prism-waves, gyroid-pulse, … (Toolbox in webapp).",
+                        "Built-in: prism-waves, cosmic-bloom, voronoi-pulse, neon-grid, gyroid-pulse, aurora-curtain, neon-tunnel, plasma-flow. Keys 1-9 in the browser. butterchurn-mcp: more scenes in Toolbox.",
                     )
                     .small()
                     .color(theme::dim_text(ui)),
@@ -2971,9 +3069,9 @@ impl MagpieApp {
         });
     }
 
-    /// Rebuild the inspector cache when the selection changes. Folders show
+    /// Rebuild the metadata cache when the selection changes. Folders show
     /// counts from a fresh browse; items show the full catalogue record.
-    fn refresh_inspector(&mut self) {
+    fn refresh_metadata(&mut self) {
         let key = self.selection.as_ref().map(|s| s.key.clone());
         if key == self.inspect_key {
             return;
@@ -3064,10 +3162,10 @@ impl MagpieApp {
                 }
             }
         }
-        self.promote_inspector_description();
+        self.promote_metadata_description();
     }
 
-    fn promote_inspector_description(&mut self) {
+    fn promote_metadata_description(&mut self) {
         if !self.inspect_sub.is_empty() && self.inspect_description.is_empty() {
             self.inspect_description = self.inspect_sub.clone();
             self.inspect_sub.clear();
@@ -3092,10 +3190,10 @@ impl MagpieApp {
         }
     }
 
-    /// The inspector tab: metadata for the single-click selection, plus an
+    /// Metadata tab: fields for the single-click selection, plus an
     /// Open button. Selecting never navigates; only this button, Enter or a
     /// double-click opens.
-    fn show_inspector(
+    fn show_metadata(
         &mut self,
         ui: &mut egui::Ui,
         _rect: egui::Rect,
@@ -3103,13 +3201,10 @@ impl MagpieApp {
         actions: &mut Vec<Act>,
     ) {
         ui.style_mut().wrap_mode = Some(egui::TextWrapMode::Wrap);
-        egui::Frame::NONE
-            .fill(palette.card)
-            .stroke(egui::Stroke::new(1.0, palette.border))
-            .inner_margin(egui::Margin::same(8))
-            .show(ui, |ui| {
+        let decor = self.decor();
+        theme::card(ui, palette, None, &decor, |ui| {
                 ui.horizontal(|ui| {
-                    ui.label(egui::RichText::new("Inspector").size(17.0).strong());
+                    ui.label(egui::RichText::new("Metadata").size(17.0).strong());
                     ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                         if self.selection.is_some()
                             && ui.small_button("Open").clicked()
@@ -3128,7 +3223,7 @@ impl MagpieApp {
                     );
                     return;
                 }
-                self.refresh_inspector();
+                self.refresh_metadata();
                 egui::ScrollArea::vertical()
                     .auto_shrink([false, false])
                     .show(ui, |ui| {
@@ -3145,7 +3240,7 @@ impl MagpieApp {
                             );
                         }
                         ui.add_space(6.0);
-                        egui::Grid::new("inspector_grid")
+                        egui::Grid::new("metadata_grid")
                             .num_columns(2)
                             .spacing([8.0, 4.0])
                             .show(ui, |ui| {
@@ -3160,7 +3255,7 @@ impl MagpieApp {
                             actions.push(Act::OpenSelection);
                         }
                     });
-            });
+        });
     }
 
     /// The chat dock: provider pill, context meter, messages, input bar.
@@ -3174,11 +3269,8 @@ impl MagpieApp {
         actions: &mut Vec<Act>,
     ) {
         ui.style_mut().wrap_mode = Some(egui::TextWrapMode::Wrap);
-        egui::Frame::NONE
-            .fill(palette.card)
-            .stroke(egui::Stroke::new(1.0, palette.border))
-            .inner_margin(egui::Margin::same(8))
-            .show(ui, |ui| {
+        let decor = self.decor();
+        theme::card(ui, palette, None, &decor, |ui| {
                 ui.horizontal(|ui| {
                     let pill = if self.llm.model.trim().is_empty() {
                         "no model".to_string()
@@ -3732,6 +3824,16 @@ impl MagpieApp {
 
     /// Global overview: media pillars, enrichment, agent surface, drives, curation.
     fn dashboard_page(&mut self, ui: &mut egui::Ui, palette: &SkinPalette, actions: &mut Vec<Act>) {
+        let w = ui.available_width();
+        if w.is_finite() && w > 0.0 {
+            ui.set_width(w);
+        }
+        if self.stats.is_none() {
+            self.stats = self.catalog.stats().ok();
+        }
+        if self.organise.is_none() {
+            self.refresh_organise();
+        }
         self.ensure_drive_data_fresh();
         let stats = self.stats.clone().unwrap_or_default();
         let loc = self.locale();
@@ -3772,49 +3874,6 @@ impl MagpieApp {
                 });
             },
         );
-        ui.add_space(10.0);
-        let pillars = [
-            DashMediaPillar {
-                title: t(Str::DashPillarVideo, loc),
-                subtitle: t(Str::DashPillarVideoSub, loc),
-                count: Self::stats_kind_count(&stats, &["video"]),
-                detail: "open with player",
-                accent: palette.kind_video,
-            },
-            DashMediaPillar {
-                title: t(Str::DashPillarAudio, loc),
-                subtitle: t(Str::DashPillarAudioSub, loc),
-                count: Self::stats_kind_count(&stats, &["audio"]),
-                detail: "in-app or handoff",
-                accent: palette.kind_audio,
-            },
-            DashMediaPillar {
-                title: t(Str::DashPillarPicture, loc),
-                subtitle: t(Str::DashPillarPictureSub, loc),
-                count: Self::stats_kind_count(&stats, &["photo"]),
-                detail: "image as its own cover",
-                accent: palette.kind_photo,
-            },
-            DashMediaPillar {
-                title: t(Str::DashPillarText, loc),
-                subtitle: t(Str::DashPillarTextSub, loc),
-                count: Self::stats_kind_count(
-                    &stats,
-                    &["ebook", "comics", "manga", "magazines"],
-                ),
-                detail: "reader or external",
-                accent: palette.kind_comics,
-            },
-        ];
-        if let Some(idx) = theme::media_pillar_row(ui, palette, &decor, &pillars) {
-            let pillar = match idx {
-                0 => MediaPillar::Video,
-                1 => MediaPillar::Audio,
-                2 => MediaPillar::Picture,
-                _ => MediaPillar::Text,
-            };
-            actions.push(Act::BrowsePillar(pillar));
-        }
         ui.add_space(10.0);
         let missing_sub = if stats.missing > 0 {
             format!("{} unplugged or deleted", stats.missing)
@@ -3857,6 +3916,49 @@ impl MagpieApp {
                 2 => actions.push(Act::GoStats),
                 _ => actions.push(Act::GoLibraries),
             }
+        }
+        ui.add_space(10.0);
+        let pillars = [
+            DashMediaPillar {
+                title: t(Str::DashPillarVideo, loc),
+                subtitle: t(Str::DashPillarVideoSub, loc),
+                count: Self::stats_kind_count(&stats, &["video"]),
+                detail: "open with player",
+                accent: palette.kind_video,
+            },
+            DashMediaPillar {
+                title: t(Str::DashPillarAudio, loc),
+                subtitle: t(Str::DashPillarAudioSub, loc),
+                count: Self::stats_kind_count(&stats, &["audio"]),
+                detail: "in-app or handoff",
+                accent: palette.kind_audio,
+            },
+            DashMediaPillar {
+                title: t(Str::DashPillarPicture, loc),
+                subtitle: t(Str::DashPillarPictureSub, loc),
+                count: Self::stats_kind_count(&stats, &["photo"]),
+                detail: "image as its own cover",
+                accent: palette.kind_photo,
+            },
+            DashMediaPillar {
+                title: t(Str::DashPillarText, loc),
+                subtitle: t(Str::DashPillarTextSub, loc),
+                count: Self::stats_kind_count(
+                    &stats,
+                    &["ebook", "comics", "manga", "magazines"],
+                ),
+                detail: "reader or external",
+                accent: palette.kind_comics,
+            },
+        ];
+        if let Some(idx) = theme::media_pillar_row(ui, palette, &decor, &pillars) {
+            let pillar = match idx {
+                0 => MediaPillar::Video,
+                1 => MediaPillar::Audio,
+                2 => MediaPillar::Picture,
+                _ => MediaPillar::Text,
+            };
+            actions.push(Act::BrowsePillar(pillar));
         }
         ui.add_space(10.0);
 
@@ -4058,12 +4160,12 @@ impl MagpieApp {
                         .strong()
                         .color(palette.accent),
                     );
-                    if ui.small_button("Open Organise").clicked() {
+                    if ui.small_button(t(Str::OpenOrganise, loc)).clicked() {
                         actions.push(Act::GoOrganise);
                     }
                 });
                 ui.label(
-                    egui::RichText::new("Click a row for the inspector. Run Scan after fixing paths.")
+                    egui::RichText::new("Click a row for metadata. Run Scan after fixing paths.")
                         .size(12.0)
                         .color(theme::dim_text(ui)),
                 );
@@ -4141,7 +4243,7 @@ impl MagpieApp {
         theme::card(ui, palette, None, &self.decor(), |ui| {
             ui.horizontal(|ui| {
                 ui.label(egui::RichText::new("Curation pipeline").size(16.0).strong());
-                if ui.small_button("Open Organise").clicked() {
+                if ui.small_button(t(Str::OpenOrganise, loc)).clicked() {
                     actions.push(Act::GoOrganise);
                 }
             });
@@ -4154,7 +4256,7 @@ impl MagpieApp {
                     ui.vertical(|ui| {
                         if ui
                             .small_button(format!("{} ({})", title, items.len()))
-                            .on_hover_text("Open in Organise")
+                            .on_hover_text("Open Renames page")
                             .clicked()
                         {
                             actions.push(Act::GoOrganise);
@@ -4349,22 +4451,44 @@ impl MagpieApp {
         self.help_card(
             ui,
             palette,
-            "Get started in five steps",
+            "What this app is",
             &[
-                "1. Open Settings and add a library: a name, the folder on your disk, its kind.",
-                "2. Scan it. File menu, Scan all libraries, or the Scan button on the library row.",
-                "3. Browse: folders and volumes on the Libraries page, whole-collection search with /.",
-                "4. Read: Enter opens a comic, manga or magazine in the reader. Anything else offers Launch, which hands the file to VLC, mpv or your system handler. Nothing plays inside this app.",
-                "5. Curate: the Organise page plans renames, verifies checksums and tracks backups. Every plan is a diff first, applied on confirm, recorded in a journal you can undo.",
+                "MagpieCraft is a desktop catalogue and reader for comics, manga, magazines, film, music, books and photos you already store on your disks.",
+                "It indexes folders you choose into catalogue.db under its own data home, shows covers and metadata, opens comics and photos in a built-in viewer, and hands video, audio and ebooks to VLC, mpv or the OS.",
+                "Optional harvest copies facts and poster JPEGs read-only from Plex, Jellyfin and Calibre. Chat and MCP can search and inspect that catalogue. Nothing here downloads from the internet.",
+                "It never writes into your library folders. Scans, caches, manifests and enrichment rows live in MagpieCraft's home only.",
             ],
         );
         self.help_card(
             ui,
             palette,
-            "What this app is",
+            "What this app is not",
             &[
-                "MagpieCraft inventories and reads media you already own. It has no downloaders, no tracker or indexer integration, no stream rippers and no DRM circumvention.",
-                "It never writes into your libraries. Covers, caches, manifests and the catalogue live under its own data home.",
+                "Not a downloader, torrenter, stream ripper, or DRM stripper.",
+                "Not a bulk fix-every-path database scrubber: missing files are tracked on the dashboard; the Renames page is for uncertain names and planned renames you approve.",
+                "Not an in-app video or music engine (except the small audio bar for tracks). Films and albums launch externally with resume positions stored in the catalogue.",
+            ],
+        );
+        self.help_card(
+            ui,
+            palette,
+            "Get started in five steps",
+            &[
+                "1. Settings: add a library (name, folder path, kind). Kinds decide how files are interpreted in that tree.",
+                "2. Scan: File menu, Scan all libraries, or Scan on the library row. Incremental scan skips unchanged paths.",
+                "3. Browse: Libraries page or left tree; / or the search row searches the whole catalogue.",
+                "4. Read or launch: Enter opens comics in the reader and photos in the built-in viewer. Video, audio and books still launch in VLC, mpv or the system handler.",
+                "5. Renames: review uncertain scanner names, build rename plans, read the diff, apply on confirm; journal supports undo.",
+            ],
+        );
+        self.help_card(
+            ui,
+            palette,
+            "Renames page (was Organise)",
+            &[
+                "To review: filenames the parser flagged as low confidence. Fix the file or add ComicInfo.xml, then rescan.",
+                "Plans: batch renames waiting for you to read the diff and press Apply.",
+                "Journals: what was applied; undo reverses journalled renames. Deletes go to quarantine, not the recycle bin.",
             ],
         );
     }
@@ -4377,8 +4501,8 @@ impl MagpieApp {
             &[
                 "Catalogue: libraries, incremental scan, whole-collection search, series and reading progress.",
                 "Reader: CBZ and ZIP pages, CBR through 7-Zip, PDF through PdfCraft, ComicInfo metadata, spreads, half-page and right-to-left.",
-                "Playback handoff: films, tracks, books and photos launch in VLC, mpv or the system handler with resume positions. No decoder lives here.",
-                "Organise: film and TV naming presets, rename plans with diff, journal and undo, quarantine instead of delete, review queue.",
+                "Playback: photos open in-app (zoom/pan). Films, tracks and books launch in VLC, mpv or the system handler with resume positions.",
+                "Renames: film and TV naming presets, rename plans with diff, journal and undo, quarantine instead of delete, review queue.",
                 "Verify: BLAKE3 manifests, duplicate and near-duplicate grouping, verification schedule, backup status and verified copies.",
                 "Drives: dashboard auto-checks disks, free space, and growth; Stats shows the same report.",
                 "Drive scan: one proposed library per level-2 folder (Settings).",
@@ -4397,9 +4521,9 @@ impl MagpieApp {
                 "Dashboard: the landing page. Global totals, drives with free-space bars, the curation pipeline, warnings.",
                 "Left sidebar (Ctrl+B): your drives and folder tree. Single click opens a folder and selects it.",
                 "Libraries page: folders, volumes, Continue reading, search with / or the search row. Single click selects, double-click or Enter opens.",
-                "Right rail: Chat and Inspector tabs (Ctrl+J, Ctrl+I). The inspector shows whatever is selected.",
+                "Right rail: Chat and Metadata tabs (Ctrl+J, Ctrl+I). Metadata shows whatever is selected.",
                 "Reader: arrows, Space and Shift+Space turn pages. H half page, T two pages, R right to left, Home and End jump.",
-                "Organise: Review lists what is uncertain, Plans holds diffs to apply, Journals records what was applied.",
+                "Renames: Review lists uncertain names, Plans holds diffs to apply, Journals records what was applied.",
                 "Settings: libraries, media drives with AI-assisted proposals, reading preferences, skins, zoom, LLM provider and chat (plus a separate classifier pair that defaults to chat).",
                 "Statistics: totals plus per-library items, pages and bytes.",
             ],
@@ -4442,9 +4566,9 @@ impl MagpieApp {
                 "Escape: back to the library",
                 "/: jump to the search box",
                 "Enter: open the selected card or folder",
-                "Single click: select (inspector shows it); double-click: open",
+                "Single click: select (metadata panel shows it); double-click: open",
                 "Ctrl+J: chat tab of the right rail",
-                "Ctrl+I: inspector tab of the right rail",
+                "Ctrl+I: metadata tab of the right rail",
                 "Ctrl+B: toggle the library sidebar",
                 "Reader canvas, Fit: page: wheel turns pages; Ctrl + wheel zooms the window",
                 "Reader canvas, Fit: width: wheel pans vertically; Ctrl + wheel zooms the page (0.5x-3x)",
@@ -4459,6 +4583,17 @@ impl MagpieApp {
                 "The search row searches the whole collection. The filter above the grid narrows the folder you are in.",
                 "Scan is incremental: unchanged files are skipped by path, size and time. Full rescan re-reads everything and takes longer.",
                 "Removed or unplugged files are kept as missing, so progress is never lost. Plug the drive back and scan again.",
+            ],
+        );
+        self.help_card(
+            ui,
+            palette,
+            "Skins (DevCraft parity)",
+            &[
+                "Eleven palettes: Magpie stacks plus Battle Console, Daylight Studio, Synthwave Outrun and Star Trek LCARS.",
+                "Settings: card frame (clean flat, drop shadow, neon, Baroque double, LCARS bracket) and backdrop (metal, carbon, sparkle club, starfield warp, robot circuit, damask).",
+                "LCARS uses amber borders, bracket frames and an animated warp grid; Battle Console defaults to robot circuit gears.",
+                "Browse cover thumbnails and help cards share the same skinned borders as the dashboard.",
             ],
         );
     }
@@ -4613,11 +4748,11 @@ impl MagpieApp {
                             ("Skin: Sepia Desk", Act::Skin(SkinId::SepiaDesk)),
                             ("Skin: Midnight Archive", Act::Skin(SkinId::MidnightArchive)),
                             ("Statistics", Act::GoStats),
-                            ("Organise", Act::GoOrganise),
+                            ("Renames", Act::GoOrganise),
                             ("Dashboard", Act::GoDashboard),
                             ("Getting started", Act::GoOnboarding),
                             ("Chat", Act::ToggleChat),
-                            ("Inspector", Act::ToggleInspector),
+                            ("Metadata", Act::ToggleMetadata),
                             ("Plan renames", Act::PlanRename),
                             ("Settings", Act::GoSettings),
                             ("Libraries", Act::GoLibraries),
@@ -4923,11 +5058,11 @@ impl MagpieApp {
             self.persist_shell();
         }
         if !typing && ctrl_i {
-            if self.right_open && self.right_tab == RightTab::Inspector {
+            if self.right_open && self.right_tab == RightTab::Metadata {
                 self.right_open = false;
             } else {
                 self.right_open = true;
-                self.right_tab = RightTab::Inspector;
+                self.right_tab = RightTab::Metadata;
             }
             self.persist_shell();
         }
@@ -4991,6 +5126,9 @@ impl eframe::App for MagpieApp {
         let covers_dir = self.catalog.paths().covers_dir().to_path_buf();
         self.posters.poll(ctx, &covers_dir);
         self.poll_audio(ctx);
+        if self.palette().backdrop.animated() {
+            ctx.request_repaint();
+        }
     }
 
     fn ui(&mut self, ui: &mut egui::Ui, _frame: &mut eframe::Frame) {
@@ -5036,20 +5174,23 @@ impl eframe::App for MagpieApp {
             egui::pos2(window.left(), content.bottom() + audio_height),
             egui::pos2(window.right(), window.bottom()),
         );
-        let show_left = self.left_open && self.page != Page::Reader && !immersive_reader;
+        let show_left = self.left_open && self.page != Page::Reader && self.page != Page::Photo
+            && !immersive_reader;
         let show_right_rail = self.right_open
             && self.page != Page::Reader
+            && self.page != Page::Photo
             && !immersive_reader
             && !self.chat.maximized;
 
         ui.scope_builder(egui::UiBuilder::new().max_rect(content), |ui| {
             let palette = self.palette();
-            theme::paint_backdrop(ui, &palette, content, &self.decor());
+            let time_sec = ui.input(|i| i.time) as f32;
+            theme::paint_backdrop(ui, &palette, content, &self.decor(), time_sec);
             if self.right_open && self.chat.maximized {
                 match self.right_tab {
                     RightTab::Chat => self.show_chat(ui, content, &palette, &mut actions),
-                    RightTab::Inspector => {
-                        self.show_inspector(ui, content, &palette, &mut actions)
+                    RightTab::Metadata => {
+                        self.show_metadata(ui, content, &palette, &mut actions)
                     }
                 }
             } else {
@@ -5066,18 +5207,26 @@ impl eframe::App for MagpieApp {
                         egui::pos2(content.left() + left_w, content.bottom()),
                     );
                     let sel_key = self.selection.as_ref().map(|s| s.key.as_str());
-                    let tree_out =
-                        ui.scope_builder(egui::UiBuilder::new().max_rect(left_rect), |ui| {
-                            crate::tree::show_tree(
-                                ui,
-                                &palette,
-                                &self.catalog,
-                                &self.libraries,
-                                &mut self.tree_ui,
-                                &self.browse_key,
-                                sel_key,
-                            )
-                        });
+                    let tree_out = ui.scope_builder(
+                        egui::UiBuilder::new().max_rect(left_rect),
+                        |ui| {
+                            ui.set_min_height(left_rect.height());
+                            theme::tree_surface_frame(&palette)
+                                .show(ui, |ui| {
+                                    ui.set_min_height(left_rect.height() - 12.0);
+                                    crate::tree::show_tree(
+                                        ui,
+                                        &palette,
+                                        &self.catalog,
+                                        &self.libraries,
+                                        &mut self.tree_ui,
+                                        &self.browse_key,
+                                        sel_key,
+                                    )
+                                })
+                                .inner
+                        },
+                    );
                     self.drain_tree_browse_queue();
                     match tree_out.inner {
                         crate::tree::TreeOut::None => {}
@@ -5087,7 +5236,7 @@ impl eframe::App for MagpieApp {
                         crate::tree::TreeOut::Select(select) => {
                             self.selection = Some(select);
                             self.right_open = true;
-                            self.right_tab = RightTab::Inspector;
+                            self.right_tab = RightTab::Metadata;
                         }
                     }
                     let split_x = left_rect.right();
@@ -5121,7 +5270,7 @@ impl eframe::App for MagpieApp {
                             } else {
                                 1.0
                             },
-                            palette.border,
+                            theme::shell_divider_color(&palette),
                         ),
                     );
                     rest = egui::Rect::from_min_max(
@@ -5145,14 +5294,17 @@ impl eframe::App for MagpieApp {
                     rest
                 };
                 ui.scope_builder(egui::UiBuilder::new().max_rect(page_rect), |ui| {
+                    ui.set_min_size(page_rect.size());
                     match self.page {
                         Page::Dashboard => {
                             egui::ScrollArea::vertical()
-                                .auto_shrink([false, false])
+                                .id_salt(theme::MAIN_PAGE_SCROLL_DASHBOARD)
+                                .auto_shrink([false, true])
                                 .show(ui, |ui| self.dashboard_page(ui, &palette, &mut actions));
                         }
                         Page::Browse => {
                             let selected = self.selection.as_ref().map(|s| s.key.as_str());
+                            let browse_decor = self.decor();
                             let mut save_browse_settings = false;
                             let nav = egui::ScrollArea::vertical()
                                 .auto_shrink([false, false])
@@ -5172,6 +5324,7 @@ impl eframe::App for MagpieApp {
                                         &mut self.posters,
                                         &mut self.catalog,
                                         &palette,
+                                        &browse_decor,
                                         selected,
                                         &mut self.settings,
                                         &mut self.browse_toast,
@@ -5212,6 +5365,22 @@ impl eframe::App for MagpieApp {
                                 self.page = Page::Browse;
                                 self.reader = None;
                                 self.refresh();
+                            }
+                        }
+                        Page::Photo => {
+                            let mut back = false;
+                            let viewport = ui.max_rect();
+                            if let Some(photo) = self.photo.as_mut() {
+                                if photo.show(ui, viewport, &palette, &self.catalog) == Action::Back {
+                                    back = true;
+                                }
+                            } else {
+                                ui.label("No photo is open.");
+                                back = true;
+                            }
+                            if back {
+                                self.page = Page::Browse;
+                                self.photo = None;
                             }
                         }
                         Page::Stats => {
@@ -5285,7 +5454,7 @@ impl eframe::App for MagpieApp {
                             } else {
                                 1.0
                             },
-                            palette.border,
+                            theme::shell_divider_color(&palette),
                         ),
                     );
                     let rail_rect = egui::Rect::from_min_max(
@@ -5305,12 +5474,12 @@ impl eframe::App for MagpieApp {
                             }
                             if ui
                                 .selectable_label(
-                                    self.right_tab == RightTab::Inspector,
-                                    "Inspector",
+                                    self.right_tab == RightTab::Metadata,
+                                    "Metadata",
                                 )
                                 .clicked()
                             {
-                                self.right_tab = RightTab::Inspector;
+                                self.right_tab = RightTab::Metadata;
                                 tab_changed = true;
                             }
                             ui.with_layout(
@@ -5327,8 +5496,8 @@ impl eframe::App for MagpieApp {
                             RightTab::Chat => {
                                 self.show_chat(ui, rail_rect, &palette, &mut actions)
                             }
-                            RightTab::Inspector => {
-                                self.show_inspector(ui, rail_rect, &palette, &mut actions)
+                            RightTab::Metadata => {
+                                self.show_metadata(ui, rail_rect, &palette, &mut actions)
                             }
                         }
                         if tab_changed {
@@ -5336,6 +5505,7 @@ impl eframe::App for MagpieApp {
                         }
                     });
                 }
+                ui.advance_cursor_after_rect(content);
             }
         });
 

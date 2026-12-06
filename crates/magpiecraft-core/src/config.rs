@@ -212,7 +212,7 @@ pub struct Settings {
     /// Right rail open. Persisted so chat/inspector stay where left.
     #[serde(default = "default_true")]
     pub right_open: bool,
-    /// Right rail tab: "chat" or "inspector". Persisted with the rail.
+    /// Right rail tab: "chat" or "metadata". Persisted with the rail ("inspector" upgraded on load).
     #[serde(default = "default_right_tab")]
     pub right_tab: String,
     /// Top command strip: `menubar` (default) or `buttonbar` (compact row).
@@ -259,7 +259,18 @@ fn default_browse_sort() -> String {
 }
 
 fn default_butterchurn_web_url() -> String {
-    "http://127.0.0.1:10879".to_string()
+    String::new()
+}
+
+/// Optional butterchurn-mcp Vite base (10879). Empty means use MagpieCraft's built-in page.
+pub fn butterchurn_visualizer_web_base(url: &str) -> String {
+    let trimmed = url.trim().trim_end_matches('/');
+    if trimmed.is_empty() {
+        return String::new();
+    }
+    trimmed
+        .replace("127.0.0.1:10878", "127.0.0.1:10879")
+        .replace("localhost:10878", "localhost:10879")
 }
 
 fn default_visualizer_engine() -> String {
@@ -267,7 +278,7 @@ fn default_visualizer_engine() -> String {
 }
 
 fn default_visualizer_scene() -> String {
-    "liquid-chrome".to_string()
+    "prism-waves".to_string()
 }
 
 fn default_locale() -> String {
@@ -381,10 +392,8 @@ impl Settings {
             .map(|r| r.trim().to_string())
             .filter(|r| !r.is_empty())
             .collect();
-        self.butterchurn_web_url = self.butterchurn_web_url.trim().to_string();
-        if self.butterchurn_web_url.is_empty() {
-            self.butterchurn_web_url = default_butterchurn_web_url();
-        }
+        self.butterchurn_web_url =
+            butterchurn_visualizer_web_base(&self.butterchurn_web_url);
         match self.visualizer_engine.trim().to_ascii_lowercase().as_str() {
             "butterchurn" | "milkdrop" => self.visualizer_engine = "butterchurn".to_string(),
             _ => self.visualizer_engine = "shader".to_string(),
@@ -399,7 +408,7 @@ impl Settings {
             self.media_folder = self.media_folder.trim().to_string();
         }
         match self.right_tab.trim().to_ascii_lowercase().as_str() {
-            "inspector" => self.right_tab = "inspector".to_string(),
+            "metadata" | "inspector" => self.right_tab = "metadata".to_string(),
             _ => self.right_tab = "chat".to_string(),
         }
         if SkinId::parse(&self.skin).is_none() {
@@ -485,6 +494,22 @@ mod tests {
         std::fs::write(paths.settings_file(), "{not json").unwrap();
         assert_eq!(load_settings(&paths), Settings::default(), "broken file");
         std::fs::remove_dir_all(paths.home()).unwrap();
+    }
+
+    #[test]
+    fn butterchurn_api_port_maps_to_spa_port() {
+        let s = Settings {
+            butterchurn_web_url: "http://127.0.0.1:10878".to_string(),
+            ..Settings::default()
+        }
+        .sanitised();
+        assert_eq!(s.butterchurn_web_url, "http://127.0.0.1:10879");
+        assert_eq!(
+            butterchurn_visualizer_web_base("http://localhost:10878/"),
+            "http://localhost:10879"
+        );
+        assert!(butterchurn_visualizer_web_base("").is_empty());
+        assert!(Settings::default().butterchurn_web_url.is_empty());
     }
 
     #[test]
