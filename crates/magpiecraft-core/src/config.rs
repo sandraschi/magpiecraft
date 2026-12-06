@@ -404,8 +404,7 @@ impl Settings {
             .map(|r| r.trim().to_string())
             .filter(|r| !r.is_empty())
             .collect();
-        self.butterchurn_web_url =
-            butterchurn_visualizer_web_base(&self.butterchurn_web_url);
+        self.butterchurn_web_url = butterchurn_visualizer_web_base(&self.butterchurn_web_url);
         match self.visualizer_engine.trim().to_ascii_lowercase().as_str() {
             "butterchurn" | "milkdrop" => self.visualizer_engine = "butterchurn".to_string(),
             _ => self.visualizer_engine = "shader".to_string(),

@@ -120,11 +120,7 @@ fn parse_ass_timestamp(text: &str) -> Option<i64> {
             let digits: String = frac.chars().take(3).collect();
             let padded = format!("{digits:0<3}");
             let value: i64 = padded.parse().ok()?;
-            let millis = if frac.len() <= 2 {
-                value * 10
-            } else {
-                value
-            };
+            let millis = if frac.len() <= 2 { value * 10 } else { value };
             (clock, millis)
         }
         None => (cleaned, 0),

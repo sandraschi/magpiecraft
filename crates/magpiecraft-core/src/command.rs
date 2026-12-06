@@ -1029,13 +1029,7 @@ mod tests {
             .filter_map(|a| a.get("id").and_then(|v| v.as_str()).map(str::to_string))
             .collect();
         for id in [
-            "plex",
-            "jellyfin",
-            "calibre",
-            "immich",
-            "komga",
-            "kavita",
-            "digibib5",
+            "plex", "jellyfin", "calibre", "immich", "komga", "kavita", "digibib5",
         ] {
             assert!(ids.contains(&id.to_string()), "{ids:?}");
         }

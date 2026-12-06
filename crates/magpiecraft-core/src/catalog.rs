@@ -697,7 +697,11 @@ impl Catalog {
         self.browse_inner(key, false)
     }
 
-    fn browse_inner(&self, key: Option<&str>, enrich_child_folders: bool) -> MagpieResult<BrowseView> {
+    fn browse_inner(
+        &self,
+        key: Option<&str>,
+        enrich_child_folders: bool,
+    ) -> MagpieResult<BrowseView> {
         let mature_visible = self.settings.mature_visible;
         match key {
             None => {
@@ -770,8 +774,7 @@ impl Catalog {
                 let child_counts = if enrich_child_folders {
                     std::collections::HashMap::new()
                 } else {
-                    self.store
-                        .count_items_under_children(lib.id, &key.rel)?
+                    self.store.count_items_under_children(lib.id, &key.rel)?
                 };
                 let mut folders = Vec::with_capacity(dir_rows.len());
                 for dir in &dir_rows {
@@ -783,10 +786,7 @@ impl Catalog {
                             self.store.count_items_under(lib.id, &dir.rel)?,
                         )
                     } else {
-                        (
-                            None,
-                            child_counts.get(&dir.rel).copied().unwrap_or(0),
-                        )
+                        (None, child_counts.get(&dir.rel).copied().unwrap_or(0))
                     };
                     folders.push(FolderView {
                         key: ItemKey::new(lib.id, &dir.rel).as_string(),
@@ -855,9 +855,7 @@ impl Catalog {
     pub fn browse_pillar(&self, pillar: crate::model::MediaPillar) -> MagpieResult<SearchView> {
         use crate::model::MediaPillar;
         let limit = self.settings.search_limit;
-        let rows = self
-            .store
-            .items_of_media_kinds(pillar.kinds(), limit)?;
+        let rows = self.store.items_of_media_kinds(pillar.kinds(), limit)?;
         let libs = self.store.libraries()?;
         let hits = rows
             .iter()
@@ -1263,7 +1261,11 @@ impl Catalog {
     }
 
     /// Write a tab-separated file list for the current browse folder.
-    pub fn export_browse_tsv(&self, key: Option<&str>, include_folders: bool) -> MagpieResult<PathBuf> {
+    pub fn export_browse_tsv(
+        &self,
+        key: Option<&str>,
+        include_folders: bool,
+    ) -> MagpieResult<PathBuf> {
         let view = self.browse(key)?;
         let stamp = chrono::Utc::now().format("%Y%m%d-%H%M%S");
         let name = format!("browse-export-{stamp}.tsv");
@@ -1275,7 +1277,9 @@ impl Catalog {
             for folder in &view.folders {
                 lines.push(format!(
                     "folder\t{}\t{}\t{}\t0",
-                    folder.key, folder.name, folder.key.split_once('|').map(|(_, r)| r).unwrap_or("")
+                    folder.key,
+                    folder.name,
+                    folder.key.split_once('|').map(|(_, r)| r).unwrap_or("")
                 ));
             }
         }

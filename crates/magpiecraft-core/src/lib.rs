@@ -28,12 +28,10 @@ pub use command::{dispatch, Command};
 pub use config::{load_settings, save_settings, Paths, Settings, SkinId};
 pub use error::{MagpieError, MagpieResult};
 pub use model::{
-    BrowseView, Crumb, DriveView, DupGroupView, DuplicatesView, FolderView, ItemKey, ItemView,
-    HarvestReportView, HarvestRunView, HarvestStatusView, Library, LibraryProblem,
-    LibraryProblemsView, LibraryStatsView, MediaKind, MediaPillar, PageSetInfo,
-    PosterStatsView,
-    ProgressView, ScanItemReport,
-    ScanReportView, SearchHit, SearchView, StatsView,
+    BrowseView, Crumb, DriveView, DupGroupView, DuplicatesView, FolderView, HarvestReportView,
+    HarvestRunView, HarvestStatusView, ItemKey, ItemView, Library, LibraryProblem,
+    LibraryProblemsView, LibraryStatsView, MediaKind, MediaPillar, PageSetInfo, PosterStatsView,
+    ProgressView, ScanItemReport, ScanReportView, SearchHit, SearchView, StatsView,
 };
 
 /// Re-exports so L2 and L3 do not need to depend on every leaf crate.

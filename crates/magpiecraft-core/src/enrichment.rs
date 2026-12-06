@@ -42,7 +42,9 @@ impl Catalog {
             "audible" => Err(MagpieError::not_configured(
                 "audible harvest needs a defined on-disk source (no cloud access)".to_string(),
             )),
-            other => Err(MagpieError::invalid(format!("unknown harvest source: {other}"))),
+            other => Err(MagpieError::invalid(format!(
+                "unknown harvest source: {other}"
+            ))),
         }
     }
 
@@ -88,9 +90,7 @@ impl Catalog {
         let t0 = Instant::now();
         let home = self
             .plex_home()
-            .ok_or_else(|| {
-                MagpieError::not_configured("Plex Media Server data not found")
-            })?;
+            .ok_or_else(|| MagpieError::not_configured("Plex Media Server data not found"))?;
         let index = magpiecraft_tools::plex::PlexIndex::open(&home);
         let mut matched = 0usize;
         let mut stored = 0usize;
@@ -127,8 +127,13 @@ impl Catalog {
                     match_note: Some("plex media_parts.file".to_string()),
                     ..EnrichmentPayload::default()
                 };
-                if self.persist_enrichment(item.library_id, &item.rel, "plex", &harvested_at, &payload)
-                {
+                if self.persist_enrichment(
+                    item.library_id,
+                    &item.rel,
+                    "plex",
+                    &harvested_at,
+                    &payload,
+                ) {
                     stored += 1;
                 } else {
                     failed += 1;
@@ -253,11 +258,9 @@ impl Catalog {
             }
             let candidate = std::path::Path::new(&lib.root).join("metadata.db");
             if candidate.is_file() {
-                if let Ok(idx) =
-                    magpiecraft_tools::calibre::CalibreLibraryIndex::open(std::path::Path::new(
-                        &lib.root,
-                    ))
-                {
+                if let Ok(idx) = magpiecraft_tools::calibre::CalibreLibraryIndex::open(
+                    std::path::Path::new(&lib.root),
+                ) {
                     if !indices.iter().any(|i| i.root() == idx.root()) {
                         indices.push(idx);
                     }
@@ -286,9 +289,7 @@ impl Catalog {
                         continue;
                     }
                 };
-                let payload = if let Some(idx) = indices
-                    .iter()
-                    .find(|i| abs.starts_with(i.root()))
+                let payload = if let Some(idx) = indices.iter().find(|i| abs.starts_with(i.root()))
                 {
                     idx.meta_for_abs(&abs).map(|db| {
                         let mut p = opf_payload_from_db(&db);
@@ -307,11 +308,13 @@ impl Catalog {
                 let payload = if let Some(p) = payload {
                     Some(p)
                 } else if let Some(opf_path) = magpiecraft_tools::calibre::opf_path_for(&abs) {
-                    magpiecraft_tools::calibre::read_opf(&opf_path).ok().map(|opf| {
-                        let mut p = opf_payload(&opf);
-                        p.match_note = Some("metadata.opf beside book".into());
-                        p
-                    })
+                    magpiecraft_tools::calibre::read_opf(&opf_path)
+                        .ok()
+                        .map(|opf| {
+                            let mut p = opf_payload(&opf);
+                            p.match_note = Some("metadata.opf beside book".into());
+                            p
+                        })
                 } else {
                     None
                 };
@@ -320,8 +323,13 @@ impl Catalog {
                     continue;
                 };
                 matched += 1;
-                if self.persist_enrichment(item.library_id, &item.rel, "calibre", &harvested_at, &payload)
-                {
+                if self.persist_enrichment(
+                    item.library_id,
+                    &item.rel,
+                    "calibre",
+                    &harvested_at,
+                    &payload,
+                ) {
                     stored += 1;
                 } else {
                     failed += 1;
@@ -424,7 +432,10 @@ pub fn rows_to_inspector(rows: &[EnrichmentRow]) -> Vec<(String, String)> {
         };
         out.push((
             "Metadata".to_string(),
-            format!("{label} (harvested {})", &row.harvested_at[..row.harvested_at.len().min(19)]),
+            format!(
+                "{label} (harvested {})",
+                &row.harvested_at[..row.harvested_at.len().min(19)]
+            ),
         ));
         let Ok(payload) = serde_json::from_str::<EnrichmentPayload>(&row.payload) else {
             out.push(("Payload".to_string(), "(parse error)".to_string()));
