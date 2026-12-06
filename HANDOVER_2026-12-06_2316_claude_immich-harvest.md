@@ -39,8 +39,7 @@ Immich on Goliath not answering (Docker). Not a code blocker.
 
 ## Open items
 
-- `cargo clippy --workspace -D warnings` still fails with 29 pre-existing errors, all in `magpiecraft-app` (Cursor/earlier code), incl. `if has identical blocks` at app.rs ~5473 worth a real look, and a large enum variant in `epub_view.rs`. `just ci` stays red until those are fixed.
-- Unused deps warned: `magpiecraft-meta` (core), `thiserror`, `serde_json`.
+- Done 23:45 (`137277a`..`fc7b52a`): workspace clippy `-D warnings` clean, unused deps dropped, `just ci` green. Real bugs found on the way: tree label panic on multibyte folder names, per-sample audio buffer shifting.
 - Manual UI smoke from the cursor handover still open (subs tag stripping, timeline, `<` back, wheel direction).
 - M2 remainder: Audible sidecar contract, inspector stale badge / per-source re-harvest, harvest_runs on dashboard, browse filters from enrichment.
 - Untracked legacy root `HANDOVER.md` left untouched (its M0 "tag v0.12.0" box is stale: v0.12.0 and v0.12.1 are released).
