@@ -4,6 +4,8 @@
 one CLI, and one MCP server on the same command bus. No downloads, no DRM circumvention, no accounts,
 no telemetry, no open ports.
 
+> **Owner's Manual (Read on iPhone / Tablet / Desktop)**: Download the [**EPUB 3 e-book**](https://github.com/sandraschi/magpiecraft/releases/download/v0.12.1/magpiecraft-manual-v0.12.1.epub) (Apple Books, Kindle, Kobo, Calibre) or the [**Print-Ready A5 PDF**](https://github.com/sandraschi/magpiecraft/releases/download/v0.12.1/magpiecraft-manual-v0.12.1.pdf) ([source files](docs/booklet/)).
+
 ## Contents
 
 - [Preview](#preview)
