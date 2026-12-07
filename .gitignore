@@ -36,3 +36,6 @@ covers/
 .vscode/
 *.orig
 *.rej
+
+# editor and agent backup files
+*.bak_*
