@@ -1692,6 +1692,31 @@ impl Store {
         Ok(rows)
     }
 
+    pub fn enrichments_for_library(&self, library_id: i64) -> StoreResult<Vec<EnrichmentRow>> {
+        let mut st = self
+            .conn
+            .prepare(
+                "SELECT library_id, rel, source, harvested_at, payload
+                 FROM item_enrichment WHERE library_id = ?1
+                 ORDER BY rel, source",
+            )
+            .map_err(StoreError::sqlite)?;
+        let rows = st
+            .query_map(params![library_id], |r| {
+                Ok(EnrichmentRow {
+                    library_id: r.get(0)?,
+                    rel: r.get(1)?,
+                    source: r.get(2)?,
+                    harvested_at: r.get(3)?,
+                    payload: r.get(4)?,
+                })
+            })
+            .map_err(StoreError::sqlite)?
+            .collect::<Result<Vec<_>, _>>()
+            .map_err(StoreError::sqlite)?;
+        Ok(rows)
+    }
+
     pub fn count_enrichment_by_source(&self, source: &str) -> StoreResult<usize> {
         let n: i64 = self
             .conn
@@ -2034,5 +2059,22 @@ mod tests {
         assert_eq!(batch.get("Other").copied(), Some(1));
         assert_eq!(s.count_items_under(1, "Series").unwrap(), 2);
         assert_eq!(s.count_items_under(1, "Other").unwrap(), 1);
+    }
+
+    #[test]
+    fn enrichments_for_library_returns_rows_for_that_library_only() {
+        let mut s = store();
+        s.add_library("Books", "D:/books", "ebook", false, None)
+            .unwrap();
+        s.add_library("Films", "D:/films", "video", false, None)
+            .unwrap();
+        s.upsert_enrichment(1, "a.epub", "calibre", "2026-12-06T00:00:00Z", "{}")
+            .unwrap();
+        s.upsert_enrichment(2, "b.mkv", "plex", "2026-12-06T00:00:00Z", "{}")
+            .unwrap();
+        let rows = s.enrichments_for_library(1).unwrap();
+        assert_eq!(rows.len(), 1);
+        assert_eq!(rows[0].rel, "a.epub");
+        assert_eq!(rows[0].source, "calibre");
     }
 }

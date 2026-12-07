@@ -11,6 +11,11 @@ Added:
   path, raw path, then a unique file name + size. Needs `MAGPIECRAFT_IMMICH_API_KEY`; a key scoped to `asset.read`,
   `album.read` and `person.read` is enough, so Immich itself refuses writes. See docs/IMMICH.md.
 - Inspector rows: Taken, Location, Camera, People, Albums.
+- **M2 Enrichment Studio completion:**
+  - Dashboard Enrichment Studio now displays each source's latest `harvest_runs` summary (timestamp, matched/stored/failed counts, duration, and error detail when present).
+  - Inspector now shows harvested enrichment sources with timestamps, a `[STALE]` badge for rows older than 30 days, and per-source **Re-harvest** buttons that refresh the inspector on completion.
+  - Browse view adds enrichment filters (**Year**, **Series**, **Tag / subject**) when the active library has harvested enrichment rows, applied to cards, list, slideshow, and TSV export.
+  - Added read-only Audible sidecar metadata contract (`docs/AUDIBLE.md`); zero DRM circumvention or cloud login.
 
 Fixed:
 

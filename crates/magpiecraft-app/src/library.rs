@@ -10,9 +10,11 @@ use crate::skins::SkinPalette;
 use crate::theme;
 use egui::Color32;
 use magpiecraft_core::{
-    config::Settings, BrowseView, Catalog, FolderView, ItemView, MediaKind, MediaPillar, SearchView,
+    config::Settings, BrowseView, Catalog, FolderView, ItemEnrichmentSummary, ItemKey, ItemView,
+    MediaKind, MediaPillar, SearchView,
 };
 use serde_json::Value;
+use std::collections::HashMap;
 use std::path::PathBuf;
 
 const CARD_WIDTH: f32 = 158.0;
@@ -76,6 +78,11 @@ pub fn nav_open_for_kind(key: String, kind: MediaKind) -> Nav {
 pub struct BrowseState {
     pub browse: BrowseView,
     pub filter: String,
+    /// Enrichment filters (year, series, tags/subjects/albums/people) when present.
+    pub year_filter: String,
+    pub series_filter: String,
+    pub tag_filter: String,
+    pub enrichment: HashMap<String, ItemEnrichmentSummary>,
     pub search: Option<SearchView>,
     /// Set when the user opened a dashboard media pillar (cross-library grid).
     pub pillar_filter: Option<MediaPillar>,
@@ -105,6 +112,14 @@ impl BrowseState {
                 })
             }
         };
+        let lib_id = key
+            .as_deref()
+            .and_then(ItemKey::parse)
+            .map(|k| k.library_id)
+            .or_else(|| browse.items.first().map(|i| i.library_id));
+        let enrichment = lib_id
+            .and_then(|id| catalog.enrichment_summaries_for_library(id).ok())
+            .unwrap_or_default();
         let continue_row = catalog
             .continue_reading(12)
             .ok()
@@ -114,6 +129,10 @@ impl BrowseState {
             BrowseState {
                 browse,
                 filter: String::new(),
+                year_filter: String::new(),
+                series_filter: String::new(),
+                tag_filter: String::new(),
+                enrichment,
                 search: None,
                 pillar_filter: None,
                 continue_row,
@@ -126,6 +145,52 @@ impl BrowseState {
     fn matches(&self, name: &str) -> bool {
         let needle = self.filter.trim().to_lowercase();
         needle.is_empty() || name.to_lowercase().contains(&needle)
+    }
+
+    pub fn has_enrichment_filters(&self) -> bool {
+        !self.year_filter.trim().is_empty()
+            || !self.series_filter.trim().is_empty()
+            || !self.tag_filter.trim().is_empty()
+    }
+
+    pub fn matches_item(&self, item: &ItemView) -> bool {
+        if !self.matches(&item.title) {
+            return false;
+        }
+        let year_q = self.year_filter.trim();
+        let series_q = self.series_filter.trim().to_lowercase();
+        let tag_q = self.tag_filter.trim().to_lowercase();
+        if year_q.is_empty() && series_q.is_empty() && tag_q.is_empty() {
+            return true;
+        }
+        let summary = self.enrichment.get(&item.key);
+        if !year_q.is_empty() {
+            let Some(year) = summary.and_then(|s| s.year) else {
+                return false;
+            };
+            if !year.to_string().contains(year_q) {
+                return false;
+            }
+        }
+        if !series_q.is_empty() {
+            let item_series = item
+                .series
+                .as_deref()
+                .is_some_and(|s| s.to_lowercase().contains(&series_q));
+            let enriched_series = summary
+                .and_then(|s| s.series.as_deref())
+                .is_some_and(|s| s.to_lowercase().contains(&series_q));
+            if !item_series && !enriched_series {
+                return false;
+            }
+        }
+        if !tag_q.is_empty() {
+            let has_tag = summary.is_some_and(|s| s.tags.iter().any(|tag| tag.contains(&tag_q)));
+            if !has_tag {
+                return false;
+            }
+        }
+        true
     }
 }
 
@@ -161,7 +226,7 @@ pub fn photo_slideshow_keys(state: &BrowseState, catalog: &Catalog, sort: &str) 
         .browse
         .items
         .iter()
-        .filter(|i| state.matches(&i.title) && i.kind == MediaKind::Photo)
+        .filter(|i| state.matches_item(i) && i.kind == MediaKind::Photo)
         .cloned()
         .collect();
     sort_items(&mut visible, sort);
@@ -199,6 +264,10 @@ pub fn export_library_root_tsv(catalog: &Catalog, library_key: &str) -> Result<P
     let state = BrowseState {
         browse,
         filter: String::new(),
+        year_filter: String::new(),
+        series_filter: String::new(),
+        tag_filter: String::new(),
+        enrichment: HashMap::new(),
         search: None,
         pillar_filter: None,
         continue_row: Vec::new(),
@@ -240,7 +309,7 @@ pub fn export_filtered_tsv(
         .browse
         .items
         .iter()
-        .filter(|i| state.matches(&i.title))
+        .filter(|i| state.matches_item(i))
         .cloned()
         .collect();
     sort_items(&mut items, "title_asc");
@@ -348,6 +417,35 @@ pub fn show(
             }
         }
     });
+    if !state.enrichment.is_empty() || state.has_enrichment_filters() {
+        ui.horizontal(|ui| {
+            ui.label(
+                egui::RichText::new("Enrichment")
+                    .size(12.0)
+                    .color(theme::dim_text(ui)),
+            );
+            ui.add(
+                egui::TextEdit::singleline(&mut state.year_filter)
+                    .desired_width(64.0)
+                    .hint_text("Year"),
+            );
+            ui.add(
+                egui::TextEdit::singleline(&mut state.series_filter)
+                    .desired_width(130.0)
+                    .hint_text("Series"),
+            );
+            ui.add(
+                egui::TextEdit::singleline(&mut state.tag_filter)
+                    .desired_width(130.0)
+                    .hint_text("Tag / subject"),
+            );
+            if state.has_enrichment_filters() && ui.small_button("Clear filters").clicked() {
+                state.year_filter.clear();
+                state.series_filter.clear();
+                state.tag_filter.clear();
+            }
+        });
+    }
     if let Some((key, autoplay)) = slideshow_start {
         nav = Nav::PhotoSlideshow { key, autoplay };
     }
@@ -498,7 +596,7 @@ pub fn show(
             .browse
             .items
             .iter()
-            .filter(|i| state.matches(&i.title))
+            .filter(|i| state.matches_item(i))
             .cloned()
             .collect();
         sort_items(&mut visible, &sort);
@@ -1112,5 +1210,55 @@ mod tests {
         assert!(!state.matches("Berserk v01"));
         state.filter.clear();
         assert!(state.matches("anything"));
+    }
+
+    #[test]
+    fn enrichment_filters_match_year_series_and_tags() {
+        let home = std::env::temp_dir().join(format!("magpie-enrich-filt-{}", std::process::id()));
+        let mut catalog = Catalog::open_in_memory(magpiecraft_core::Paths::at(home)).unwrap();
+        let (mut state, _) = BrowseState::load(&mut catalog, None);
+        let item = ItemView {
+            key: "lib:1|dune.epub".to_string(),
+            library_id: 1,
+            library: "Books".to_string(),
+            rel: "dune.epub".to_string(),
+            parent: String::new(),
+            name: "dune.epub".to_string(),
+            title: "Dune".to_string(),
+            kind: MediaKind::Ebook,
+            container: magpiecraft_core::ContainerKind::File,
+            readable: true,
+            size: 1024,
+            mtime: 0,
+            page_count: None,
+            series: None,
+            series_id: None,
+            volume: None,
+            rtl: false,
+            page_offset: 0,
+            confidence: 1.0,
+            needs_review: false,
+            comic_info: false,
+            progress: None,
+        };
+        state.enrichment.insert(
+            item.key.clone(),
+            ItemEnrichmentSummary {
+                year: Some(1965),
+                series: Some("Dune Chronicles".to_string()),
+                tags: vec!["sci-fi".to_string(), "desert".to_string()],
+            },
+        );
+        state.year_filter = "1965".to_string();
+        assert!(state.matches_item(&item));
+        state.year_filter = "1984".to_string();
+        assert!(!state.matches_item(&item));
+        state.year_filter.clear();
+        state.series_filter = "chronicles".to_string();
+        assert!(state.matches_item(&item));
+        state.tag_filter = "SCI".to_string();
+        assert!(state.matches_item(&item));
+        state.tag_filter = "fantasy".to_string();
+        assert!(!state.matches_item(&item));
     }
 }

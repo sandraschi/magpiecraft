@@ -6,11 +6,69 @@
 use crate::catalog::Catalog;
 use crate::error::{MagpieError, MagpieResult};
 use crate::model::{HarvestReportView, HarvestRunView, HarvestStatusView, ItemKey};
-use chrono::Utc;
+use chrono::{DateTime, Duration, Utc};
 use magpiecraft_store::EnrichmentRow;
 use serde::{Deserialize, Serialize};
+use std::collections::HashMap;
 use std::path::PathBuf;
 use std::time::Instant;
+
+/// Enrichment rows older than this many days show a stale badge in the inspector.
+pub const DEFAULT_ENRICHMENT_STALE_DAYS: i64 = 30;
+
+/// Compact enrichment summary per item for in-memory browse filtering (year, series, tags).
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct ItemEnrichmentSummary {
+    pub year: Option<i32>,
+    pub series: Option<String>,
+    /// Lowercased subjects, albums and people from harvested metadata.
+    pub tags: Vec<String>,
+}
+
+/// True when `harvested_at` (RFC 3339) is older than `max_age_days` relative to `now`.
+/// Unparseable timestamps return false so corrupt strings do not invent warnings.
+pub fn is_enrichment_stale(harvested_at: &str, now: DateTime<Utc>, max_age_days: i64) -> bool {
+    let Ok(parsed) = DateTime::parse_from_rfc3339(harvested_at.trim()) else {
+        return false;
+    };
+    let age = now.signed_duration_since(parsed.with_timezone(&Utc));
+    age > Duration::days(max_age_days)
+}
+
+/// Merge one enrichment row into an item's browse-filter summary.
+pub fn merge_enrichment_summary(summary: &mut ItemEnrichmentSummary, row: &EnrichmentRow) {
+    let Ok(payload) = serde_json::from_str::<EnrichmentPayload>(&row.payload) else {
+        return;
+    };
+    if summary.year.is_none() {
+        summary.year = payload.year.or_else(|| {
+            payload
+                .published
+                .as_deref()
+                .and_then(|s| s.get(..4))
+                .and_then(|y| y.parse::<i32>().ok())
+        });
+    }
+    if summary.series.is_none() {
+        if let Some(s) = payload.series {
+            let trimmed = s.trim();
+            if !trimmed.is_empty() {
+                summary.series = Some(trimmed.to_string());
+            }
+        }
+    }
+    for raw in payload
+        .subjects
+        .iter()
+        .chain(payload.albums.iter())
+        .chain(payload.people.iter())
+    {
+        let tag = raw.trim().to_lowercase();
+        if !tag.is_empty() && !summary.tags.contains(&tag) {
+            summary.tags.push(tag);
+        }
+    }
+}
 
 /// Normalised enrichment document stored as JSON in `item_enrichment.payload`.
 /// `serde(default)` keeps rows written before a field existed readable.
@@ -92,6 +150,34 @@ impl Catalog {
             .store()
             .enrichments_for_item(parsed.library_id, &parsed.rel)?;
         Ok(rows_to_inspector(&rows))
+    }
+
+    /// Harvested `(source, harvested_at)` pairs for one item (used by the inspector).
+    pub fn item_enrichment_sources(&self, key: &str) -> MagpieResult<Vec<(String, String)>> {
+        let parsed = ItemKey::parse(key)
+            .ok_or_else(|| MagpieError::invalid(format!("bad item key: {key}")))?;
+        let rows = self
+            .store()
+            .enrichments_for_item(parsed.library_id, &parsed.rel)?;
+        Ok(rows
+            .into_iter()
+            .map(|r| (r.source, r.harvested_at))
+            .collect())
+    }
+
+    /// Per-item enrichment summaries for one library, keyed by `lib:<id>|<rel>`.
+    pub fn enrichment_summaries_for_library(
+        &self,
+        library_id: i64,
+    ) -> MagpieResult<HashMap<String, ItemEnrichmentSummary>> {
+        let rows = self.store().enrichments_for_library(library_id)?;
+        let mut map: HashMap<String, ItemEnrichmentSummary> = HashMap::new();
+        for row in &rows {
+            let key = format!("lib:{}|{}", row.library_id, row.rel);
+            let entry = map.entry(key).or_default();
+            merge_enrichment_summary(entry, row);
+        }
+        Ok(map)
     }
 
     fn harvest_plex(&mut self) -> MagpieResult<HarvestReportView> {
@@ -643,5 +729,51 @@ mod tests {
         let lines = rows_to_inspector(&[row]);
         assert!(lines.iter().any(|(k, _)| k == "Title"));
         assert!(lines.iter().any(|(_, v)| v == "X"));
+    }
+
+    #[test]
+    fn stale_check_respects_day_threshold_and_handles_bad_dates() {
+        let now = DateTime::parse_from_rfc3339("2026-12-07T12:00:00Z")
+            .unwrap()
+            .with_timezone(&Utc);
+        assert!(!is_enrichment_stale("2026-12-06T12:00:00Z", now, 30));
+        assert!(!is_enrichment_stale("2026-11-07T12:00:00Z", now, 30));
+        assert!(is_enrichment_stale("2026-11-06T11:59:59Z", now, 30));
+        assert!(!is_enrichment_stale("not-a-date", now, 30));
+    }
+
+    #[test]
+    fn enrichment_summary_merges_year_series_and_tags() {
+        let calibre = EnrichmentPayload {
+            published: Some("1984-05-01".into()),
+            series: Some("Dune Chronicles".into()),
+            subjects: vec!["Sci-Fi".into(), "Classic".into()],
+            ..Default::default()
+        };
+        let immich = EnrichmentPayload {
+            albums: vec!["Vienna".into()],
+            people: vec!["Sandra".into(), "sci-fi".into()],
+            ..Default::default()
+        };
+        let row1 = EnrichmentRow {
+            library_id: 1,
+            rel: "dune.epub".into(),
+            source: "calibre".into(),
+            harvested_at: "2026-12-06T00:00:00Z".into(),
+            payload: serde_json::to_string(&calibre).unwrap(),
+        };
+        let row2 = EnrichmentRow {
+            library_id: 1,
+            rel: "dune.epub".into(),
+            source: "immich".into(),
+            harvested_at: "2026-12-06T00:00:00Z".into(),
+            payload: serde_json::to_string(&immich).unwrap(),
+        };
+        let mut summary = ItemEnrichmentSummary::default();
+        merge_enrichment_summary(&mut summary, &row1);
+        merge_enrichment_summary(&mut summary, &row2);
+        assert_eq!(summary.year, Some(1984));
+        assert_eq!(summary.series.as_deref(), Some("Dune Chronicles"));
+        assert_eq!(summary.tags, vec!["sci-fi", "classic", "vienna", "sandra"]);
     }
 }

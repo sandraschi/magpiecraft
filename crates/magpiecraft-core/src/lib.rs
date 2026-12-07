@@ -26,6 +26,7 @@ pub mod verify;
 pub use catalog::{Catalog, SearchMode};
 pub use command::{dispatch, Command};
 pub use config::{load_settings, save_settings, Paths, Settings, SkinId};
+pub use enrichment::{is_enrichment_stale, ItemEnrichmentSummary, DEFAULT_ENRICHMENT_STALE_DAYS};
 pub use error::{MagpieError, MagpieResult};
 pub use model::{
     BrowseView, Crumb, DriveView, DupGroupView, DuplicatesView, FolderView, HarvestReportView,

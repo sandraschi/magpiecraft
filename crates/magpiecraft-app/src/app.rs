@@ -236,6 +236,7 @@ pub struct MagpieApp {
     inspect_kind: String,
     inspect_description: String,
     inspect_rows: Vec<(String, String)>,
+    inspect_sources: Vec<(String, String)>,
     covers: CoverCache,
     posters: PosterCache,
     /// In-app music player (rodio).
@@ -400,6 +401,10 @@ impl MagpieApp {
             browse: BrowseState {
                 browse: empty_browse(),
                 filter: String::new(),
+                year_filter: String::new(),
+                series_filter: String::new(),
+                tag_filter: String::new(),
+                enrichment: std::collections::HashMap::new(),
                 search: None,
                 pillar_filter: None,
                 continue_row: Vec::new(),
@@ -422,6 +427,7 @@ impl MagpieApp {
             inspect_kind: String::new(),
             inspect_description: String::new(),
             inspect_rows: Vec::new(),
+            inspect_sources: Vec::new(),
             covers: CoverCache::new(),
             posters: PosterCache::new(catalog.paths().clone()),
             audio: AudioPlayer::new(volume),
@@ -3503,6 +3509,7 @@ impl MagpieApp {
         }
         self.inspect_key = key.clone();
         self.inspect_rows.clear();
+        self.inspect_sources.clear();
         self.inspect_title.clear();
         self.inspect_sub.clear();
         self.inspect_kind.clear();
@@ -3585,6 +3592,10 @@ impl MagpieApp {
                 for row in self.catalog.item_external_metadata(&sel.key) {
                     self.inspect_rows.push(row);
                 }
+                self.inspect_sources = self
+                    .catalog
+                    .item_enrichment_sources(&sel.key)
+                    .unwrap_or_default();
             }
         }
         self.promote_metadata_description();
@@ -3673,6 +3684,51 @@ impl MagpieApp {
                                 ui.end_row();
                             }
                         });
+                    if !self.inspect_sources.is_empty() {
+                        ui.add_space(6.0);
+                        ui.label(egui::RichText::new("Enrichment sources").strong());
+                        let now = chrono::Utc::now();
+                        let busy = self.harvest_busy.clone();
+                        for (source, harvested_at) in self.inspect_sources.clone() {
+                            let stale = magpiecraft_core::is_enrichment_stale(
+                                &harvested_at,
+                                now,
+                                magpiecraft_core::DEFAULT_ENRICHMENT_STALE_DAYS,
+                            );
+                            let stamp = short_timestamp(&harvested_at);
+                            ui.horizontal_wrapped(|ui| {
+                                ui.label(
+                                    egui::RichText::new(format!("{source} ({stamp})"))
+                                        .size(11.5)
+                                        .color(theme::dim_text(ui)),
+                                );
+                                if stale {
+                                    ui.label(
+                                        egui::RichText::new("[STALE]")
+                                            .size(11.0)
+                                            .strong()
+                                            .color(palette.accent),
+                                    );
+                                }
+                                let running = busy.as_deref() == Some(source.as_str());
+                                let can_run = busy.is_none() && source != "audible";
+                                if ui
+                                    .add_enabled(
+                                        can_run,
+                                        egui::Button::new(if running {
+                                            "Harvesting..."
+                                        } else {
+                                            "Re-harvest"
+                                        })
+                                        .small(),
+                                    )
+                                    .clicked()
+                                {
+                                    actions.push(Act::Harvest(source));
+                                }
+                            });
+                        }
+                    }
                     ui.add_space(8.0);
                     if ui.button("Open").clicked() {
                         actions.push(Act::OpenSelection);
@@ -4499,11 +4555,23 @@ impl MagpieApp {
                                 }
                             }
                         });
-                        for (source, count) in self.harvest_status.stored_counts.iter().take(4) {
+                        for (source, count) in &self.harvest_status.stored_counts {
+                            let run = self
+                                .harvest_status
+                                .last_runs
+                                .iter()
+                                .find(|r| r.source == *source);
+                            let line = format_harvest_run_line(source, *count, run);
+                            let has_err = run
+                                .is_some_and(|r| r.failed > 0 || r.detail.is_some());
                             ui.label(
-                                egui::RichText::new(format!("{source}: {count} rows"))
+                                egui::RichText::new(line)
                                     .size(11.0)
-                                    .color(theme::dim_text(ui)),
+                                    .color(if has_err {
+                                        palette.accent
+                                    } else {
+                                        theme::dim_text(ui)
+                                    }),
                             );
                         }
                     });
@@ -5548,6 +5616,7 @@ impl MagpieApp {
             self.status = message;
             self.harvest_rx = None;
             self.harvest_busy = None;
+            self.inspect_key = None;
             self.refresh();
         }
     }
@@ -6280,6 +6349,34 @@ fn parent_browse_key_for_item(item_key: &str) -> String {
     format!("{prefix}|{}", &rel[..slash])
 }
 
+fn short_timestamp(ts: &str) -> String {
+    let clean: String = ts.chars().take(16).collect();
+    clean.replace('T', " ")
+}
+
+fn format_harvest_run_line(
+    source: &str,
+    count: usize,
+    run: Option<&magpiecraft_core::HarvestRunView>,
+) -> String {
+    let Some(r) = run else {
+        return format!("{source}: {count} rows | never run");
+    };
+    let when = short_timestamp(r.finished_at.as_deref().unwrap_or(&r.started_at));
+    let mut line = format!(
+        "{source}: {count} rows | last {when} (matched {}, stored {}, failed {}, {} ms)",
+        r.matched, r.stored, r.failed, r.ms
+    );
+    if let Some(detail) = &r.detail {
+        let trimmed = detail.trim();
+        if !trimmed.is_empty() {
+            let short: String = trimmed.chars().take(60).collect();
+            line.push_str(&format!(" | {short}"));
+        }
+    }
+    line
+}
+
 pub(crate) fn human_bytes(n: i64) -> String {
     let mut value = n as f64;
     let mut unit = 0usize;
@@ -6322,5 +6419,29 @@ mod tests {
             "lib:1|Steamboat Willie"
         );
         assert_eq!(parent_browse_key_for_item("lib:4|still.png"), "lib:4|");
+    }
+
+    #[test]
+    fn harvest_run_line_formats_missing_and_completed_runs() {
+        assert_eq!(
+            format_harvest_run_line("plex", 0, None),
+            "plex: 0 rows | never run"
+        );
+        let run = magpiecraft_core::HarvestRunView {
+            source: "immich".to_string(),
+            started_at: "2026-12-06T23:10:00Z".to_string(),
+            finished_at: Some("2026-12-06T23:11:05Z".to_string()),
+            matched: 12,
+            stored: 11,
+            missed: 2,
+            failed: 1,
+            ms: 340,
+            detail: Some("timeout on 1 album".to_string()),
+        };
+        let line = format_harvest_run_line("immich", 11, Some(&run));
+        assert!(line.contains("immich: 11 rows"));
+        assert!(line.contains("2026-12-06 23:11"));
+        assert!(line.contains("matched 12, stored 11, failed 1, 340 ms"));
+        assert!(line.contains("timeout on 1 album"));
     }
 }
