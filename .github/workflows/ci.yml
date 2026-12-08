@@ -26,6 +26,9 @@ jobs:
       - name: Clippy
         run: cargo clippy --workspace --all-targets --all-features -- -D warnings
 
+      - name: Install ffmpeg (poster import tests extract video frames)
+        run: choco install ffmpeg --no-progress -y
+
       - name: Tests
         run: cargo test --workspace
 
