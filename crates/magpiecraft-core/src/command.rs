@@ -1016,8 +1016,13 @@ mod tests {
         assert_eq!(empty["ok"], json!(false));
     }
 
+    /// Tests that set MAGPIECRAFT_PLEX_HOME (or read it through the app inventory)
+    /// must not run at the same time: the variable is process-wide.
+    static PLEX_ENV: std::sync::Mutex<()> = std::sync::Mutex::new(());
+
     #[test]
     fn onboard_inventory_lists_seven_apps_and_volumes() {
+        let _env = PLEX_ENV.lock().unwrap_or_else(|e| e.into_inner());
         let mut c = catalog();
         let apps = dispatch(&mut c, Command::AppInventory);
         assert_eq!(apps["apps"].as_array().map(|a| a.len()), Some(7));
@@ -1040,6 +1045,7 @@ mod tests {
 
     #[test]
     fn poster_import_uses_plex_bundle_then_cache() {
+        let _env = PLEX_ENV.lock().unwrap_or_else(|e| e.into_inner());
         use std::io::Write as _;
         let _guard = ENV_LOCK.lock().unwrap();
         // Fixture collection with one video file.
@@ -1108,6 +1114,7 @@ mod tests {
 
     #[test]
     fn poster_import_covers_photos_and_audio_sidecars() {
+        let _env = PLEX_ENV.lock().unwrap_or_else(|e| e.into_inner());
         let _guard = ENV_LOCK.lock().unwrap();
         let base = std::env::temp_dir().join(format!(
             "magpie-poster-pa-{}-{}",
