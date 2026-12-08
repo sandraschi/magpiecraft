@@ -1094,7 +1094,7 @@ mod tests {
         f.write_all(&jpeg).unwrap();
         std::env::set_var("MAGPIECRAFT_PLEX_HOME", &plex_home);
         let first = dispatch(&mut c, Command::PosterImport { key: key.clone() });
-        assert_eq!(first["ok"], json!(true));
+        assert_eq!(first["ok"], json!(true), "poster.import answered {first}");
         assert_eq!(first["source"], json!("plex"));
         assert_eq!(first["cached"], json!(false));
         let second = dispatch(&mut c, Command::PosterImport { key: key.clone() });
