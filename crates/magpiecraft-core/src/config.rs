@@ -189,7 +189,7 @@ pub struct Settings {
     pub extract_cache_mb: u64,
     /// Ceiling for rendered PDF pages, in MiB.
     pub render_cache_mb: u64,
-    /// Folders that hold backups, checked by ackup_status.
+    /// Folders that hold backups, checked by backup_status.
     pub backup_roots: Vec<String>,
     /// Card border width in points, 1.0 to 3.0. Tuned in Settings, Appearance.
     pub border_width: f32,
