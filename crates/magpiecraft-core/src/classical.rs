@@ -5,15 +5,19 @@
 //! (Karajan; BePh 84).mp3`. Nothing here touches a disk or the network. The
 //! parser reads the file name plus the parent chain and returns a structured
 //! guess: composer, work, catalogue number (op, KV, BWV, D. and friends),
-//! movement number and movement tempo, performer and track number.
+//! movement number and movement tempo, performer, conductor, soloist, track
+//! number and a four-digit year.
 //!
 //! Design notes:
 //! - Pure functions over strings, so golden tests pin behaviour without a disk.
-//! - Never invent: every field is `Option`, and a name with no catalogue or
-//!   movement markers yields `None`s, not guesses.
+//! - Never invent: every field is `Option`, and a name with no catalogue,
+//!   movement or ensemble markers yields `None`s, not guesses.
 //! - A trailing `(1955)`-style paren is a year, not a performer. Two-digit
 //!   years (`Pletnev 97`) stay inside the performer string; only four-digit
 //!   1900-2099 years are reported as a year.
+//! - Conductor and soloist are heuristics over the performer credit, and the
+//!   doc comment on each field says exactly what the rule is. When the credit
+//!   does not decide, the field stays `None` instead of guessing.
 
 use serde::{Deserialize, Serialize};
 
@@ -42,6 +46,22 @@ pub struct ClassicalInfo {
     /// `performer`; this is the lookup, not a rewrite.
     #[serde(default)]
     pub orchestras: Vec<String>,
+    /// Conductor from the performer credit, e.g. `Karajan` in
+    /// `Karajan; BePh 84`. Rule: one named person beside an ensemble is the
+    /// conductor when the surname is known; with several names the last one
+    /// wins when it is known, otherwise the first one wins when it is known,
+    /// otherwise nobody conducts. Dual-role artists (playing and conducting)
+    /// are deliberately absent from the surname list, so a bare `Richter 85`
+    /// reads as the pianist, not a guess at the podium.
+    #[serde(default)]
+    pub conductor: Option<String>,
+    /// Soloist or named artists from the performer credit, e.g. `Végh` is
+    /// the conductor and `Schiff` the soloist in `Schiff; Végh; CamAc 90`.
+    /// Several artists are joined with `, `. A bare instrumental credit with
+    /// no ensemble (`Brendel 94`) is a soloist. Stays `None` for pure years
+    /// and for pop-style credits, which never reach this rule.
+    #[serde(default)]
+    pub soloist: Option<String>,
     /// Four-digit recording or release year found in the name.
     pub year: Option<i32>,
     /// Leading disc-style track number, e.g. the `22` in `22-Beethoven - ...`.
@@ -84,14 +104,16 @@ impl ClassicalInfo {
         }
     }
 
-    /// True when nothing catalogue-like was found: no work, number, movement
-    /// or recognised ensemble.
+    /// True when nothing catalogue-like was found: no work, number, movement,
+    /// recognised ensemble, conductor or soloist.
     pub fn is_empty(&self) -> bool {
         self.catalogue.is_none()
             && self.movement_no.is_none()
             && self.movement_title.is_none()
             && self.work.is_none()
             && self.orchestras.is_empty()
+            && self.conductor.is_none()
+            && self.soloist.is_none()
     }
 }
 
@@ -112,8 +134,14 @@ pub fn parse_classical_filename(name: &str, parent: &str) -> ClassicalInfo {
     // A leading `22-` or `05 - ` is a track number, not part of the work.
     let (without_track, track_no) = strip_leading_track_no(&work_str);
     work_str = without_track;
-    // Catalogue numbers first: they anchor work vs movement.
-    let (catalogue, catalogue_system) = find_catalogue(&work_str);
+    // Catalogue numbers first: they anchor work vs movement. The stem wins;
+    // a foldered work (`Die schöne Müllerin op. 25, D 795`) lends its number
+    // to tracks whose own names carry none (`05 - Danksagung an den Bach`).
+    let (stem_catalogue, stem_system) = find_catalogue(&work_str);
+    let (catalogue, catalogue_system) = match stem_catalogue {
+        Some(_) => (stem_catalogue, stem_system),
+        None => find_catalogue(parent),
+    };
     // Split the remainder into composer / work / movement segments.
     let segments: Vec<String> = work_str
         .split(" - ")
@@ -126,6 +154,16 @@ pub fn parse_classical_filename(name: &str, parent: &str) -> ClassicalInfo {
     let work = work.map(|w| strip_catalogue_token(&w, &catalogue));
     let work = work.filter(|w| !w.is_empty());
     let orchestras = find_orchestras(&performer_groups);
+    // Conductor and soloist only when the name is classical at all: a
+    // catalogue number (stem or parent), a movement, or a recognised
+    // ensemble. Otherwise a pop credit like `SalaAM ReMi LP Mix` would
+    // invent artists.
+    let (conductor, soloist) =
+        if catalogue.is_some() || movement_no.is_some() || !orchestras.is_empty() {
+            find_artists(&performer_groups, &orchestras)
+        } else {
+            (None, None)
+        };
     ClassicalInfo {
         composer,
         work,
@@ -135,6 +173,8 @@ pub fn parse_classical_filename(name: &str, parent: &str) -> ClassicalInfo {
         movement_title,
         performer,
         orchestras,
+        conductor,
+        soloist,
         year,
         track_no,
     }
@@ -608,9 +648,12 @@ const ORCHESTRAS: &[(&str, &str)] = &[
     ("lso", "London Symphony Orchestra"),
     ("newphilo", "New Philharmonia Orchestra"),
     ("nyph", "New York Philharmonic"),
+    ("onatrtf", "Orchestre National de la RTF"),
     ("philo", "Philharmonia Orchestra"),
     ("quaita", "Quartetto Italiano"),
     ("runao", "Russian National Orchestra"),
+    ("sobr", "Bavarian Radio Symphony Orchestra"),
+    ("stpso", "St. Paul Chamber Orchestra"),
     ("vieph", "Vienna Philharmonic"),
     ("wieph", "Vienna Philharmonic"),
     ("wph", "Vienna Philharmonic"),
@@ -624,13 +667,138 @@ fn orchestra_full_name(token: &str) -> Option<&'static str> {
         .map(|(_, full)| *full)
 }
 
-/// Expanded orchestra names from the trailing performer credits. Scans every
-/// group (performer and year alike: a year has no letters to match), splits
-/// on anything that is not a letter or digit, and looks each standalone
-/// token up in the table. Order of first appearance, no duplicates.
+/// Ensembles written out instead of abbreviated, matched as substrings of a
+/// credit (lowercase key, display value). Distinctive multiword names only,
+/// so there is nothing a person's name can collide with.
+const FULL_ENSEMBLES: &[(&str, &str)] = &[
+    ("alban berg quartet", "Alban Berg Quartet"),
+    ("amsterdam baroque", "Amsterdam Baroque Orchestra"),
+    ("chanticleer", "Chanticleer"),
+    ("concentus musicus", "Concentus Musicus"),
+    ("ensemble gilles binchois", "Ensemble Gilles Binchois"),
+    ("ensemble organum", "Ensemble Organum"),
+    ("estonian phil", "Estonian Philharmonic Chamber Choir"),
+    ("gothic voices", "Gothic Voices"),
+    ("hilliard ensemble", "Hilliard Ensemble"),
+    ("kronos quartet", "Kronos Quartet"),
+    ("les arts florissants", "Les Arts Florissants"),
+    ("rso berlin", "Berlin Radio Symphony Orchestra"),
+    ("santo domingo de silos", "Monks of Santo Domingo de Silos"),
+    ("swedish radio choir", "Swedish Radio Choir"),
+    ("tallis scholars", "Tallis Scholars"),
+];
+
+/// Surnames of conductors, ASCII-folded and lowercase. Pure podium names
+/// only: dual-role artists who also record as soloists (Richter, Barenboim,
+/// Ashkenazy, Kocsis) are deliberately absent, so a bare `Richter 85` reads
+/// as the pianist, not a guess at the podium.
+const CONDUCTORS: &[&str] = &[
+    "abbado",
+    "barbirolli",
+    "bernstein",
+    "bohm",
+    "christie",
+    "davis",
+    "dohnanyi",
+    "dorati",
+    "gardiner",
+    "haitink",
+    "harnoncourt",
+    "kaljuste",
+    "karajan",
+    "kleiber",
+    "klemperer",
+    "koopman",
+    "kubelik",
+    "levine",
+    "maazel",
+    "marriner",
+    "ozawa",
+    "peres",
+    "pinnock",
+    "savall",
+    "solti",
+    "tennstedt",
+    "vegh",
+];
+
+/// Fold accented Latin to ASCII for surname matching (`Végh` -> `vegh`,
+/// `Pérès` -> `peres`). Anything outside the table passes through, so an
+/// unknown name never matches by accident.
+fn fold_ascii(s: &str) -> String {
+    let mut out = String::with_capacity(s.len());
+    for ch in s.chars() {
+        match ch {
+            'á' | 'à' | 'â' | 'ä' | 'å' | 'ā' | 'ă' => out.push('a'),
+            'Á' | 'À' | 'Â' | 'Ä' | 'Å' => out.push('A'),
+            'é' | 'è' | 'ê' | 'ë' | 'ē' => out.push('e'),
+            'É' | 'È' | 'Ê' | 'Ë' => out.push('E'),
+            'í' | 'ì' | 'î' | 'ï' | 'ī' => out.push('i'),
+            'Í' | 'Ì' | 'Î' | 'Ï' => out.push('I'),
+            'ó' | 'ò' | 'ô' | 'ö' | 'ø' | 'ō' => out.push('o'),
+            'Ó' | 'Ò' | 'Ô' | 'Ö' | 'Ø' => out.push('O'),
+            'ú' | 'ù' | 'û' | 'ü' | 'ū' => out.push('u'),
+            'Ú' | 'Ù' | 'Û' | 'Ü' => out.push('U'),
+            'ý' | 'ÿ' => out.push('y'),
+            'Ý' => out.push('Y'),
+            'ñ' => out.push('n'),
+            'Ñ' => out.push('N'),
+            'ç' => out.push('c'),
+            'Ç' => out.push('C'),
+            'ß' => out.push_str("ss"),
+            'æ' => out.push_str("ae"),
+            'Æ' => out.push_str("AE"),
+            'œ' => out.push_str("oe"),
+            'Œ' => out.push_str("OE"),
+            'š' => out.push('s'),
+            'Š' => out.push('S'),
+            'ž' => out.push('z'),
+            'Ž' => out.push('Z'),
+            'č' => out.push('c'),
+            'Č' => out.push('C'),
+            'ř' => out.push('r'),
+            'Ř' => out.push('R'),
+            'ď' | 'đ' => out.push('d'),
+            'Ď' => out.push('D'),
+            'ť' => out.push('t'),
+            'Ť' => out.push('T'),
+            'ň' => out.push('n'),
+            'Ň' => out.push('N'),
+            'ů' => out.push('u'),
+            'Ů' => out.push('U'),
+            'ł' => out.push('l'),
+            'Ł' => out.push('L'),
+            _ => out.push(ch),
+        }
+    }
+    out
+}
+
+/// True when any whitespace- or comma-separated token of the name is a known
+/// conductor surname (`Bernstein, Leonard` matches on `Bernstein`; `te
+/// Kanawa` matches nothing).
+fn is_known_conductor(name: &str) -> bool {
+    name.split([' ', ',', '-'])
+        .filter(|t| !t.is_empty())
+        .any(|t| {
+            let folded = fold_ascii(t).to_ascii_lowercase();
+            let clean: String = folded.chars().filter(|c| c.is_ascii_alphabetic()).collect();
+            CONDUCTORS.contains(&clean.as_str())
+        })
+}
+
+/// Expanded orchestra names from the trailing performer credits. Abbreviated
+/// tokens (`BePh`) match standalone words; written-out ensembles (`Tallis
+/// Scholars`) match substrings. Order of first appearance, no duplicates.
 fn find_orchestras(groups: &[String]) -> Vec<String> {
     let mut out: Vec<String> = Vec::new();
     for group in groups {
+        let lower = group.to_ascii_lowercase();
+        for (name, full) in FULL_ENSEMBLES {
+            if lower.contains(name) && !out.iter().any(|s| s == *full) {
+                out.push((*full).to_string());
+            }
+        }
         let mut token = String::new();
         let flush = |token: &mut String, out: &mut Vec<String>| {
             if token.len() >= 2 {
@@ -652,6 +820,172 @@ fn find_orchestras(groups: &[String]) -> Vec<String> {
         flush(&mut token, &mut out);
     }
     out
+}
+
+/// A two-to-four digit run: a year inside a performer credit.
+fn is_year_token(token: &str) -> bool {
+    !token.is_empty() && token.len() <= 4 && token.chars().all(|c| c.is_ascii_digit())
+}
+
+/// Tokens that are never a person: movement-style markers that leak into a
+/// parenthesised credit.
+fn is_marker_token(token: &str) -> bool {
+    matches!(
+        token.to_ascii_lowercase().as_str(),
+        "no" | "nr" | "n" | "var" | "op"
+    )
+}
+
+/// One credit segment with ensemble mentions, years and markers removed, so
+/// what remains names people. Byte spans are ASCII-only (abbreviations,
+/// digits), so slicing at them is always on a char boundary; hyphens and
+/// particles (`Fischer-Dieskau`, `te Kanawa`) survive untouched.
+fn person_text(segment: &str) -> String {
+    let lower = segment.to_ascii_lowercase();
+    let mut drop: Vec<(usize, usize)> = Vec::new();
+    for (name, _) in FULL_ENSEMBLES {
+        let mut from = 0usize;
+        while from < lower.len() {
+            let rest = lower.get(from..).unwrap_or("");
+            let Some(p) = rest.find(name) else { break };
+            drop.push((from + p, from + p + name.len()));
+            from += p + name.len();
+        }
+    }
+    let bytes = segment.as_bytes();
+    let mut i = 0usize;
+    while i < bytes.len() {
+        if bytes[i].is_ascii_alphanumeric() {
+            let mut j = i;
+            while j < bytes.len() && bytes[j].is_ascii_alphanumeric() {
+                j += 1;
+            }
+            let tok = segment.get(i..j).unwrap_or("");
+            if orchestra_full_name(tok).is_some() || is_year_token(tok) || is_marker_token(tok) {
+                drop.push((i, j));
+            }
+            i = j;
+        } else {
+            i += 1;
+        }
+    }
+    drop.sort();
+    let mut out = String::with_capacity(segment.len());
+    let mut k = 0usize;
+    for (a, b) in drop {
+        if a > k {
+            out.push_str(segment.get(k..a).unwrap_or(""));
+        }
+        if b > k {
+            k = b;
+        }
+    }
+    if k < segment.len() {
+        out.push_str(segment.get(k..).unwrap_or(""));
+    }
+    collapse_spaces(&out)
+}
+
+/// True for a string that can name a person: letters, not a bare number or
+/// a recording note.
+fn person_like(p: &str) -> bool {
+    let t = p.trim().trim_matches([',', ';', '.', '-', ':', '_']);
+    !t.is_empty()
+        && t.chars().any(|c| c.is_alphabetic())
+        && !t.chars().all(|c| c.is_ascii_digit())
+        && t.len() >= 2
+}
+
+/// Named people in the performer credits, in credit order, no duplicates.
+/// Semicolons always separate artists; a comma separates two artists only
+/// when both sides are multiword (`Fischer-Dieskau, Gerald Moore`), so a
+/// `Last, First` credit (`Bernstein, Leonard`) stays one person. Groups that
+/// are venue notes (`live Salzburg 1956`) are skipped whole.
+fn credit_persons(groups: &[String]) -> Vec<String> {
+    let mut persons: Vec<String> = Vec::new();
+    for group in groups {
+        if group
+            .split(|c: char| !c.is_ascii_alphanumeric())
+            .any(|t| t.eq_ignore_ascii_case("live"))
+        {
+            continue;
+        }
+        for segment in group.split(';') {
+            let cleaned = person_text(segment);
+            if !person_like(&cleaned) {
+                continue;
+            }
+            let parts: Vec<&str> = cleaned.split(',').map(str::trim).collect();
+            if parts.len() == 2
+                && parts[0].contains(' ')
+                && parts[1].contains(' ')
+                && person_like(parts[0])
+                && person_like(parts[1])
+            {
+                for part in parts {
+                    if !persons.iter().any(|q| q == part) {
+                        persons.push(part.to_string());
+                    }
+                }
+            } else {
+                let clean = cleaned.trim_matches([',', ';']).trim().to_string();
+                if person_like(&clean) && !persons.iter().any(|q| q == &clean) {
+                    persons.push(clean);
+                }
+            }
+        }
+    }
+    persons
+}
+
+/// Conductor and soloist from the performer credits. `orchestras` (already
+/// expanded) decides the shape:
+/// - one person beside an ensemble conducts when the name is a known
+///   conductor (`Karajan; BePh`); an unknown lone name is the artist
+///   (`Vellard` sings as well as directs);
+/// - several people beside an ensemble: the last conducts when it is a known
+///   conductor surname (`Schiff; Végh; CamAc`), else the first does when it
+///   is known (`Davis; te Kanawa, Nimsgern; PhilO`); when neither end is
+///   known nobody conducts and every artist is listed
+///   (`Kirkby; Page; Gothic Voices`);
+/// - no ensemble: a lone known conductor conducts (`Gardiner`), otherwise
+///   the named artists are soloists (`Brendel 94`, lieder duos).
+///
+/// Returns `(conductor, soloist)`; several artists join with `, `.
+fn find_artists(groups: &[String], orchestras: &[String]) -> (Option<String>, Option<String>) {
+    let persons = credit_persons(groups);
+    if persons.is_empty() {
+        return (None, None);
+    }
+    if orchestras.is_empty() {
+        if persons.len() == 1 && is_known_conductor(&persons[0]) {
+            return (Some(persons[0].clone()), None);
+        }
+        return (None, Some(persons.join(", ")));
+    }
+    if persons.len() == 1 {
+        // A lone name beside an ensemble usually holds the baton (`Marriner;
+        // AcSMF`), but an unknown name with no podium credit is the artist,
+        // not a guessed conductor (`Vellard` sings as well as directs).
+        if is_known_conductor(&persons[0]) {
+            return (Some(persons[0].clone()), None);
+        }
+        return (None, Some(persons[0].clone()));
+    }
+    if let Some(last) = persons.last() {
+        if is_known_conductor(last) {
+            let soloists: Vec<&str> = persons[..persons.len().saturating_sub(1)]
+                .iter()
+                .map(String::as_str)
+                .collect();
+            return (Some(last.clone()), Some(soloists.join(", ")));
+        }
+    }
+    if is_known_conductor(&persons[0]) {
+        let soloists: Vec<&str> = persons.iter().skip(1).map(String::as_str).collect();
+        return (Some(persons[0].clone()), Some(soloists.join(", ")));
+    }
+    (None, Some(persons.join(", ")))
 }
 
 /// True when any parent component mentions `head` (either direction), so a
@@ -1224,6 +1558,63 @@ mod tests {
                 "{credit}"
             );
         }
+    }
+
+    #[test]
+    fn conductor_and_soloist_follow_documented_rules() {
+        // One known name beside an ensemble: the podium.
+        let p = parse_classical_filename(
+            "Beethoven - Symphony #5 in C minor op 67 - 1 Allegro (Karajan; BePh 73)",
+            "Beethoven/Symphonies",
+        );
+        assert_eq!(p.conductor.as_deref(), Some("Karajan"));
+        assert!(p.soloist.is_none());
+        // Soloist, conductor, ensemble in that order.
+        let q = parse_classical_filename(
+            "Mozart - Piano Concerto KV 466 - 1 Allegro (Schiff; Végh; CamAc 90)",
+            "Mozart/Concertos",
+        );
+        assert_eq!(q.conductor.as_deref(), Some("Végh"));
+        assert_eq!(q.soloist.as_deref(), Some("Schiff"));
+        // Conductor first, vocal soloists after.
+        let r = parse_classical_filename(
+            "Mozart - Requiem KV 626 - 1 Introitus (Davis; te Kanawa; Nimsgern; PhilO 77)",
+            "Mozart",
+        );
+        assert_eq!(r.conductor.as_deref(), Some("Davis"));
+        assert_eq!(r.soloist.as_deref(), Some("te Kanawa, Nimsgern"));
+        // Nobody known at either end: no invented podium.
+        let s = parse_classical_filename(
+            "Tallis - Lamentations - 1 (Kirkby; Page; Gothic Voices 81)",
+            "Tallis",
+        );
+        assert!(s.conductor.is_none());
+        assert_eq!(s.soloist.as_deref(), Some("Kirkby, Page"));
+    }
+
+    #[test]
+    fn bare_instrumentalists_are_soloists_not_conductors() {
+        let p = parse_classical_filename("Beethoven - Sonata op 13 - 1 (Brendel 94)", "Beethoven");
+        assert_eq!(p.soloist.as_deref(), Some("Brendel"));
+        assert!(p.conductor.is_none());
+        // A lone known conductor still conducts, even with no ensemble named.
+        let q = parse_classical_filename("Bach - Magnificat BWV 243 - 1 (Gardiner)", "Bach, J.S");
+        assert_eq!(q.conductor.as_deref(), Some("Gardiner"));
+        // Lieder: singer and pianist, no podium.
+        let r = parse_classical_filename(
+            "05 - Danksagung an den Bach (Dietrich Fischer-Dieskau, Gerald Moore 62)",
+            "Schubert, Franz/Die schöne Müllerin op. 25, D 795",
+        );
+        assert_eq!(
+            r.catalogue.as_deref(),
+            Some("d 795"),
+            "the parent folder lends the work number"
+        );
+        assert_eq!(
+            r.soloist.as_deref(),
+            Some("Dietrich Fischer-Dieskau, Gerald Moore")
+        );
+        assert!(r.conductor.is_none());
     }
 
     #[test]

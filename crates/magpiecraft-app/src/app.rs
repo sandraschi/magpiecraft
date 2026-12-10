@@ -3589,6 +3589,13 @@ impl MagpieApp {
                                 self.inspect_rows
                                     .push(("Performer".to_string(), perf.clone()));
                             }
+                            if let Some(cond) = &info.conductor {
+                                self.inspect_rows
+                                    .push(("Conductor".to_string(), cond.clone()));
+                            }
+                            if let Some(sol) = &info.soloist {
+                                self.inspect_rows.push(("Soloist".to_string(), sol.clone()));
+                            }
                             for orch in &info.orchestras {
                                 self.inspect_rows
                                     .push(("Orchestra".to_string(), orch.clone()));

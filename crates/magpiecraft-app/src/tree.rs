@@ -476,9 +476,13 @@ fn show_kids(
         } else {
             SelOpen::Launch
         };
+        // The label carries the name; a "-" bullet used to sit in front of it
+        // and read as a leftover separator once the parent prefix was
+        // stripped, so leaves now start flush with a small fixed indent that
+        // keeps them aligned with the folder rows above.
         let item_label = scrub_child_label(scrub_parent, &item.title);
         ui.horizontal(|ui| {
-            ui.label(egui::RichText::new("-").small().color(palette.text_dim));
+            ui.add_space(14.0);
             let row_w = (ui.max_rect().width() - 28.0).max(48.0);
             if tree_selectable_label(
                 ui,
