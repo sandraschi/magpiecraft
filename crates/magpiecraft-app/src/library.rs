@@ -480,11 +480,11 @@ pub fn show(
                 } else {
                     CoverFace::Label(kind)
                 };
+                let sub_kind = magpiecraft_core::MediaKind::parse(kind);
                 let art = cover(
-                    ui, width, key, covers, posters, catalog, palette, decor, face,
+                    ui, width, key, covers, posters, catalog, palette, decor, face, sub_kind,
                 );
                 let label = format!("{title}  {label_text}");
-                let sub_kind = magpiecraft_core::MediaKind::parse(kind);
                 let response = card_label(ui, &label, kind, sub_kind, palette);
                 let open = if comicish {
                     SelOpen::Read
@@ -565,6 +565,7 @@ pub fn show(
                             palette,
                             decor,
                             CoverFace::Page(None),
+                            state.browse.kind,
                         ),
                         None => placeholder(ui, width, palette, decor),
                     };
@@ -656,6 +657,7 @@ pub fn show(
                             palette,
                             decor,
                             CoverFace::Page(Some(palette.kind_color(item.kind))),
+                        Some(item.kind),
                         )
                     } else {
                         // A film or a book has no page to use as a cover, so the card
@@ -670,6 +672,7 @@ pub fn show(
                             palette,
                             decor,
                             CoverFace::Label(item.kind.as_str()),
+                        Some(item.kind),
                         )
                     };
                     let sub = item_subtitle(item);
@@ -951,6 +954,7 @@ fn cover(
     palette: &SkinPalette,
     decor: &theme::DecorOpts,
     face: CoverFace<'_>,
+    kind: Option<magpiecraft_core::MediaKind>,
 ) -> egui::Response {
     let height = width * 1.5;
     // The whole card art is the click target: single click selects into the
@@ -983,6 +987,25 @@ fn cover(
         );
         return response;
     }
+    // A page face over a non-page kind (an audio, video, photo or ebook
+    // folder whose cover is a track, film, photo or book) has no pages to
+    // render: use the poster pipeline instead of failing out of the page
+    // pipeline. Comic kinds fall through to the page renderer below.
+    if let Some(k) = kind {
+        if !k.is_comicish() {
+            if !posters.failed(key) {
+                posters.request(key);
+            }
+            ui.painter().text(
+                rect.center(),
+                egui::Align2::CENTER_CENTER,
+                k.as_str(),
+                egui::FontId::proportional(13.0),
+                palette.text_dim,
+            );
+            return response;
+        }
+    }
     if let Some(tex) = covers.texture(key) {
         paint_texture(ui, rect, tex, stripe);
         return response;
@@ -991,7 +1014,7 @@ fn cover(
         ui.painter().text(
             rect.center(),
             egui::Align2::CENTER_CENTER,
-            "cover failed",
+            "cover unavailable",
             egui::FontId::proportional(12.0),
             palette.text_dim,
         );
@@ -1148,6 +1171,7 @@ fn search_results(
                     palette,
                     decor,
                     CoverFace::Page(Some(palette.kind_color(hit.kind))),
+                        Some(hit.kind),
                 )
             } else {
                 cover(
@@ -1160,6 +1184,7 @@ fn search_results(
                     palette,
                     decor,
                     CoverFace::Label(hit.kind.as_str()),
+                        Some(hit.kind),
                 )
             };
             let library = if hit.where_.is_empty() {
