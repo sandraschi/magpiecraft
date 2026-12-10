@@ -23,7 +23,10 @@ macro_rules! tln {
 /// `{name}` template fill into the embedded catalogs (bidi-safe). Values are
 /// copied because the lookup table only borrows them for the call.
 macro_rules! tlf {
-    ($loc:expr, $template:expr, $($name:expr => $value:expr),* $(,)?) => {{
+    ($loc:expr, $template:expr) => {
+        magpiecraft_core::i18n::t($loc, $template)
+    };
+    ($loc:expr, $template:expr, $($name:expr => $value:expr),+ $(,)?) => {{
         let template: String = magpiecraft_core::i18n::t($loc, $template);
         let pairs: Vec<(String, String)> =
             vec![$(($name.to_string(), $value.to_string())),*];

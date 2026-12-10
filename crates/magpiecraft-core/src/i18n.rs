@@ -270,7 +270,7 @@ fn catalogs() -> &'static HashMap<Lang, Parsed> {
         let raws = raw_catalogs();
         let mut map = HashMap::new();
         for (idx, lang) in Lang::ALL.iter().enumerate() {
-            let text = raws[idx];
+            let text = raws[idx].strip_prefix('\u{feff}').unwrap_or(raws[idx]);
             let mut rows: Vec<Entry> = Vec::new();
             let mut problems: Vec<String> = Vec::new();
             let mut seen = std::collections::HashSet::new();

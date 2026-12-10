@@ -10,8 +10,8 @@ use crate::skins::SkinPalette;
 use crate::theme;
 use egui::Color32;
 use magpiecraft_core::{
-    config::Settings, BrowseView, Catalog, FolderView, ItemEnrichmentSummary, ItemKey, ItemView,
-    MediaKind, MediaPillar, SearchView,
+    config::Settings, i18n::Lang, BrowseView, Catalog, FolderView, ItemEnrichmentSummary, ItemKey,
+    ItemView, MediaKind, MediaPillar, SearchView,
 };
 use serde_json::Value;
 use std::collections::HashMap;
@@ -340,6 +340,7 @@ pub fn show(
     settings: &mut Settings,
     toast: &mut Option<String>,
     save_settings: &mut bool,
+    loc: Lang,
 ) -> Nav {
     let mut nav = Nav::None;
     let mut slideshow_start: Option<(String, bool)> = None;
@@ -347,38 +348,38 @@ pub fn show(
     ui.add_space(4.0);
 
     ui.horizontal(|ui| {
-        ui.label("Filter");
+        ui.label(tl!(loc, "Filter"));
         ui.add(
             egui::TextEdit::singleline(&mut state.filter)
                 .desired_width(200.0)
-                .hint_text("narrow this folder"),
+                .hint_text(tl!(loc, "narrow this folder")),
         );
-        if !state.filter.is_empty() && ui.small_button("clear").clicked() {
+        if !state.filter.is_empty() && ui.small_button(tl!(loc, "clear")).clicked() {
             state.filter.clear();
         }
         ui.separator();
-        ui.label("View");
+        ui.label(tl!(loc, "View"));
         if ui
-            .selectable_label(settings.browse_layout == "cards", "Cards")
+            .selectable_label(settings.browse_layout == "cards", tl!(loc, "Cards"))
             .clicked()
         {
             settings.browse_layout = "cards".to_string();
             *save_settings = true;
         }
         if ui
-            .selectable_label(settings.browse_layout == "list", "List")
+            .selectable_label(settings.browse_layout == "list", tl!(loc, "List"))
             .clicked()
         {
             settings.browse_layout = "list".to_string();
             *save_settings = true;
         }
         ui.separator();
-        ui.label("Sort");
+        ui.label(tl!(loc, "Sort"));
         let sorts = [
-            ("title_asc", "Title A-Z"),
-            ("title_desc", "Title Z-A"),
-            ("size_desc", "Size"),
-            ("mtime_desc", "Modified"),
+            ("title_asc", tl!(loc, "Title A-Z")),
+            ("title_desc", tl!(loc, "Title Z-A")),
+            ("size_desc", tl!(loc, "Size")),
+            ("mtime_desc", tl!(loc, "Modified")),
         ];
         for (id, label) in sorts {
             if ui
@@ -389,29 +390,36 @@ pub fn show(
                 *save_settings = true;
             }
         }
-        if ui.small_button("Export list").clicked() {
+        if ui.small_button(tl!(loc, "Export list")).clicked() {
             match export_filtered_tsv(catalog, state, None) {
-                Ok(path) => *toast = Some(format!("Exported {}", path.display())),
-                Err(e) => *toast = Some(format!("Export failed: {e}")),
+                Ok(path) => *toast = Some(tlf!(loc, "Exported {path}", "path" => path.display().to_string().as_str())),
+                Err(e) => {
+                    let detail = if e == "nothing visible to export" {
+                        tl!(loc, "nothing visible to export")
+                    } else {
+                        e
+                    };
+                    *toast = Some(tlf!(loc, "Export failed: {err}", "err" => detail.as_str()));
+                }
             }
         }
         let sort_probe = settings.browse_sort.clone();
         let folder_photos = photo_slideshow_keys(state, catalog, &sort_probe);
-        if !folder_photos.is_empty() && ui.small_button("Slideshow").clicked() {
+        if !folder_photos.is_empty() && ui.small_button(tl!(loc, "Slideshow")).clicked() {
             let start = selected
                 .filter(|k| folder_photos.iter().any(|p| p.as_str() == *k))
                 .map(str::to_string)
                 .unwrap_or_else(|| folder_photos[0].clone());
             slideshow_start = Some((start, true));
         }
-        if state.search.is_some() && ui.small_button("Back to browsing").clicked() {
+        if state.search.is_some() && ui.small_button(tl!(loc, "Back to browsing")).clicked() {
             state.search = None;
             state.pillar_filter = None;
         }
         if let Some(pillar) = state.pillar_filter {
             ui.separator();
-            ui.label(egui::RichText::new(format!("Pillar: {}", pillar.label())).strong());
-            if ui.small_button("Clear pillar").clicked() {
+            ui.label(egui::RichText::new(tlf!(loc, "Pillar: {label}", "label" => pillar.label())).strong());
+            if ui.small_button(tl!(loc, "Clear pillar")).clicked() {
                 state.search = None;
                 state.pillar_filter = None;
             }
@@ -420,26 +428,26 @@ pub fn show(
     if !state.enrichment.is_empty() || state.has_enrichment_filters() {
         ui.horizontal(|ui| {
             ui.label(
-                egui::RichText::new("Enrichment")
+                egui::RichText::new(tl!(loc, "Enrichment"))
                     .size(12.0)
                     .color(theme::dim_text(ui)),
             );
             ui.add(
                 egui::TextEdit::singleline(&mut state.year_filter)
                     .desired_width(64.0)
-                    .hint_text("Year"),
+                    .hint_text(tl!(loc, "Year")),
             );
             ui.add(
                 egui::TextEdit::singleline(&mut state.series_filter)
                     .desired_width(130.0)
-                    .hint_text("Series"),
+                    .hint_text(tl!(loc, "Series")),
             );
             ui.add(
                 egui::TextEdit::singleline(&mut state.tag_filter)
                     .desired_width(130.0)
-                    .hint_text("Tag / subject"),
+                    .hint_text(tl!(loc, "Tag / subject")),
             );
-            if state.has_enrichment_filters() && ui.small_button("Clear filters").clicked() {
+            if state.has_enrichment_filters() && ui.small_button(tl!(loc, "Clear filters")).clicked() {
                 state.year_filter.clear();
                 state.series_filter.clear();
                 state.tag_filter.clear();
@@ -455,13 +463,13 @@ pub fn show(
 
     if let Some(search) = state.search.clone() {
         search_results(
-            ui, &search, covers, posters, catalog, palette, decor, selected, &mut nav,
+            ui, &search, covers, posters, catalog, palette, decor, selected, &mut nav, loc,
         );
         return nav;
     }
 
     if state.browse.crumbs.len() <= 1 && !state.continue_row.is_empty() {
-        section(ui, palette, "Continue reading");
+        section(ui, palette, &tl!(loc, "Continue reading"));
         let entries = state.continue_row.clone();
         grid(
             ui,
@@ -482,7 +490,7 @@ pub fn show(
                 };
                 let sub_kind = magpiecraft_core::MediaKind::parse(kind);
                 let art = cover(
-                    ui, width, key, covers, posters, catalog, palette, decor, face, sub_kind,
+                    ui, width, key, covers, posters, catalog, palette, decor, face, sub_kind, loc,
                 );
                 let label = format!("{title}  {label_text}");
                 let response = card_label(ui, &label, kind, sub_kind, palette);
@@ -523,13 +531,13 @@ pub fn show(
             .cloned()
             .collect();
         sort_folders(&mut visible, &sort);
-        section(ui, palette, &format!("Folders ({})", visible.len()));
+        section(ui, palette, &tlf!(loc, "Folders ({n})", "n" => visible.len().to_string().as_str()));
         if list_mode {
             for folder in &visible {
                 let sub = if folder.items == 1 {
-                    "1 volume".to_string()
+                    tln!(loc, "{n} volume", "{n} volumes", 1)
                 } else {
-                    format!("{} volumes", folder.items)
+                    tln!(loc, "{n} volume", "{n} volumes", folder.items as i64)
                 };
                 let label = format!("{}  ({sub})", folder.name);
                 let is_sel = selected == Some(folder.key.as_str());
@@ -566,14 +574,15 @@ pub fn show(
                             decor,
                             CoverFace::Page(None),
                             state.browse.kind,
+                            loc,
                         ),
-                        None => placeholder(ui, width, palette, decor),
+                        None => placeholder(ui, width, palette, decor, loc),
                     };
                     let label = folder.name.clone();
                     let sub = if folder.items == 1 {
-                        "1 volume".to_string()
+                        tln!(loc, "{n} volume", "{n} volumes", 1)
                     } else {
-                        format!("{} volumes", folder.items)
+                        tln!(loc, "{n} volume", "{n} volumes", folder.items as i64)
                     };
                     let response = card_label(ui, &label, &sub, None, palette);
                     if response.double_clicked() || art.double_clicked() {
@@ -604,11 +613,11 @@ pub fn show(
         section(
             ui,
             palette,
-            &items_heading(state.browse.kind, visible.len()),
+            &items_heading(state.browse.kind, visible.len(), loc),
         );
         if list_mode {
             for item in &visible {
-                let sub = item_subtitle(item);
+                let sub = item_subtitle(item, loc);
                 let is_sel = selected == Some(item.key.as_str());
                 let response = ui.selectable_label(is_sel, format!("{}  ({sub})", item.title));
                 let open = if item.kind.is_comicish() {
@@ -658,6 +667,7 @@ pub fn show(
                             decor,
                             CoverFace::Page(Some(palette.kind_color(item.kind))),
                             Some(item.kind),
+                            loc,
                         )
                     } else {
                         // A film or a book has no page to use as a cover, so the card
@@ -673,9 +683,10 @@ pub fn show(
                             decor,
                             CoverFace::Label(item.kind.as_str()),
                             Some(item.kind),
+                            loc,
                         )
                     };
-                    let sub = item_subtitle(item);
+                    let sub = item_subtitle(item, loc);
                     let response = card_label(ui, &item.title, &sub, Some(item.kind), palette);
                     let open = if item.kind.is_comicish() {
                         SelOpen::Read
@@ -707,9 +718,10 @@ pub fn show(
         let filter_active = !state.filter.trim().is_empty();
         if filter_active {
             ui.label(
-                egui::RichText::new(format!(
-                    "Filter \"{}\" hides everything in this folder. Clear the filter box above.",
-                    state.filter.trim()
+                egui::RichText::new(tlf!(
+                    loc,
+                    "Filter \"{raw}\" hides everything in this folder. Clear the filter box above.",
+                    "raw" => state.filter.trim()
                 ))
                 .color(palette.accent),
             );
@@ -717,23 +729,23 @@ pub fn show(
             ui.label(egui::RichText::new(err).color(palette.accent));
             ui.label(
                 egui::RichText::new(
-                    "The drive may be unplugged or the folder moved. Plug it back and run File > Scan all libraries.",
+                    tl!(loc, "The drive may be unplugged or the folder moved. Plug it back and run File > Scan all libraries."),
                 )
                 .color(palette.text_dim),
             );
         } else {
-            ui.label(egui::RichText::new("Nothing readable here.").color(palette.text_dim));
+            ui.label(egui::RichText::new(tl!(loc, "Nothing readable here.")).color(palette.text_dim));
             if state.browse.crumbs.len() <= 1 {
                 ui.label(
                     egui::RichText::new(
-                        "Add a library folder in File > Add library..., then run File > Scan all libraries.",
+                        tl!(loc, "Add a library folder in File > Add library..., then run File > Scan all libraries."),
                     )
                     .color(palette.text_dim),
                 );
             } else {
                 ui.label(
                     egui::RichText::new(
-                        "This folder holds no indexed items. If files are there, run File > Scan all libraries.",
+                        tl!(loc, "This folder holds no indexed items. If files are there, run File > Scan all libraries."),
                     )
                     .color(palette.text_dim),
                 );
@@ -743,7 +755,7 @@ pub fn show(
     nav
 }
 
-fn item_subtitle(item: &magpiecraft_core::ItemView) -> String {
+fn item_subtitle(item: &magpiecraft_core::ItemView, loc: Lang) -> String {
     let mut parts: Vec<String> = Vec::new();
     match item.kind {
         magpiecraft_core::MediaKind::Comics
@@ -751,7 +763,7 @@ fn item_subtitle(item: &magpiecraft_core::ItemView) -> String {
         | magpiecraft_core::MediaKind::Magazines => {
             parts.push(match item.page_count {
                 Some(p) => format!("{p} p"),
-                None => "unknown pages".to_string(),
+                None => tl!(loc, "unknown pages"),
             });
             if let Some(series) = &item.series {
                 if !series.is_empty() {
@@ -759,7 +771,7 @@ fn item_subtitle(item: &magpiecraft_core::ItemView) -> String {
                 }
             }
             if !item.readable {
-                parts.push(format!("{} (not readable yet)", item.container.as_str()));
+                parts.push(tlf!(loc, "{} (not readable yet)", "kind" => item.container.as_str()));
             }
         }
         other => {
@@ -804,18 +816,18 @@ fn section(ui: &mut egui::Ui, palette: &SkinPalette, title: &str) {
 }
 
 /// Section heading for the items on screen, in the words of the kind on screen.
-fn items_heading(kind: Option<magpiecraft_core::MediaKind>, count: usize) -> String {
+fn items_heading(kind: Option<magpiecraft_core::MediaKind>, count: usize, loc: Lang) -> String {
     let noun = match kind {
         Some(magpiecraft_core::MediaKind::Comics)
         | Some(magpiecraft_core::MediaKind::Manga)
-        | Some(magpiecraft_core::MediaKind::Magazines) => "Volumes and issues",
-        Some(magpiecraft_core::MediaKind::Video) => "Videos",
-        Some(magpiecraft_core::MediaKind::Audio) => "Tracks",
-        Some(magpiecraft_core::MediaKind::Ebook) => "Books",
-        Some(magpiecraft_core::MediaKind::Photo) => "Photos",
-        _ => "Items",
+        | Some(magpiecraft_core::MediaKind::Magazines) => tl!(loc, "Volumes and issues"),
+        Some(magpiecraft_core::MediaKind::Video) => tl!(loc, "Videos"),
+        Some(magpiecraft_core::MediaKind::Audio) => tl!(loc, "Tracks"),
+        Some(magpiecraft_core::MediaKind::Ebook) => tl!(loc, "Books"),
+        Some(magpiecraft_core::MediaKind::Photo) => tl!(loc, "Photos"),
+        _ => tl!(loc, "Items"),
     };
-    format!("{noun} ({count})")
+    tlf!(loc, "{noun} ({count})", "noun" => noun.as_str(), "count" => count.to_string().as_str())
 }
 
 fn crumbs(ui: &mut egui::Ui, state: &mut BrowseState, palette: &SkinPalette, nav: &mut Nav) {
@@ -967,6 +979,7 @@ fn cover(
     decor: &theme::DecorOpts,
     face: CoverFace<'_>,
     kind: Option<magpiecraft_core::MediaKind>,
+    loc: Lang,
 ) -> egui::Response {
     let height = width * 1.5;
     // The whole card art is the click target: single click selects into the
@@ -989,7 +1002,7 @@ fn cover(
         if !posters.failed(key) {
             posters.request(key);
         }
-        let label = label.unwrap_or("media");
+        let label = label.map(str::to_string).unwrap_or_else(|| tl!(loc, "media"));
         ui.painter().text(
             rect.center(),
             egui::Align2::CENTER_CENTER,
@@ -1026,7 +1039,7 @@ fn cover(
         ui.painter().text(
             rect.center(),
             egui::Align2::CENTER_CENTER,
-            "cover unavailable",
+            tl!(loc, "cover unavailable"),
             egui::FontId::proportional(12.0),
             palette.text_dim,
         );
@@ -1038,7 +1051,7 @@ fn cover(
             ui.painter().text(
                 rect.center(),
                 egui::Align2::CENTER_CENTER,
-                format!("unavailable: {e}"),
+                tlf!(loc, "unavailable: {err}", "err" => e.to_string().as_str()),
                 egui::FontId::proportional(11.0),
                 palette.text_dim,
             );
@@ -1060,10 +1073,11 @@ fn placeholder(
     width: f32,
     palette: &SkinPalette,
     decor: &theme::DecorOpts,
+    loc: Lang,
 ) -> egui::Response {
     let (rect, response) =
         ui.allocate_exact_size(egui::vec2(width, width * 1.5), egui::Sense::click());
-    placeholder_paint(ui, palette, decor, rect);
+    placeholder_paint(ui, palette, decor, rect, loc);
     response
 }
 
@@ -1072,12 +1086,13 @@ fn placeholder_paint(
     palette: &SkinPalette,
     decor: &theme::DecorOpts,
     rect: egui::Rect,
+    loc: Lang,
 ) {
     theme::paint_cover_chrome(ui, rect, palette, decor);
     ui.painter().text(
         rect.center(),
         egui::Align2::CENTER_CENTER,
-        "folder",
+        tl!(loc, "folder"),
         egui::FontId::proportional(12.0),
         palette.text_dim,
     );
@@ -1134,26 +1149,22 @@ fn search_results(
     decor: &theme::DecorOpts,
     selected: Option<&str>,
     nav: &mut Nav,
+    loc: Lang,
 ) {
     let heading = if search.mode == "pillar" {
-        format!(
-            "{} item{}{}",
-            search.count,
-            if search.count == 1 { "" } else { "s" },
-            if search.truncated {
-                " (list capped)"
-            } else {
-                ""
-            }
-        )
+        let base = tln!(loc, "{n} item", "{n} items", search.count as i64);
+        if search.truncated {
+            tlf!(loc, "{base} (list capped)", "base" => base.as_str())
+        } else {
+            base
+        }
     } else {
-        format!(
-            "{} result{}{} via {}",
-            search.count,
-            if search.count == 1 { "" } else { "s" },
-            if search.truncated { "+" } else { "" },
-            search.mode
-        )
+        let base = tln!(loc, "{n} result", "{n} results", search.count as i64);
+        if search.truncated {
+            tlf!(loc, "{base}+ via {mode}", "base" => base.as_str(), "mode" => search.mode.as_str())
+        } else {
+            tlf!(loc, "{base} via {mode}", "base" => base.as_str(), "mode" => search.mode.as_str())
+        }
     };
     section(ui, palette, &heading);
     if search.mode == "pillar" {
@@ -1184,6 +1195,7 @@ fn search_results(
                     decor,
                     CoverFace::Page(Some(palette.kind_color(hit.kind))),
                     Some(hit.kind),
+                    loc,
                 )
             } else {
                 cover(
@@ -1197,6 +1209,7 @@ fn search_results(
                     decor,
                     CoverFace::Label(hit.kind.as_str()),
                     Some(hit.kind),
+                    loc,
                 )
             };
             let library = if hit.where_.is_empty() {
@@ -1220,7 +1233,7 @@ fn search_results(
     );
     if search.count == 0 {
         ui.label(
-            egui::RichText::new("No matches. Try fewer words, or the substring mode.")
+            egui::RichText::new(tl!(loc, "No matches. Try fewer words, or the substring mode."))
                 .color(palette.text_dim),
         );
     }

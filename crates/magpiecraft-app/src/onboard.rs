@@ -10,6 +10,7 @@ use crate::app::Act;
 use crate::skins::SkinPalette;
 use crate::theme::{self, DecorOpts};
 use egui::Ui;
+use magpiecraft_core::i18n::Lang;
 use magpiecraft_core::{Catalog, Paths};
 use serde_json::Value;
 use std::sync::mpsc::{channel, Receiver};
@@ -71,7 +72,7 @@ impl OnboardState {
                 }
                 Err(std::sync::mpsc::TryRecvError::Disconnected) => {
                     self.report = Some(serde_json::json!({
-                        "ok": false, "error": "onboarding probe stopped unexpectedly",
+                        "ok": false, "error": "onboarding probe stopped unexpectedly"
                     }));
                     self.rx = None;
                     self.busy = false;
@@ -113,7 +114,7 @@ impl Default for OnboardState {
 
 /// Harvest readiness derived from the detected state. Only sources verified
 /// on this machine claim readiness; everything else names its blocker.
-fn harvest_line(app: &Value) -> (String, bool) {
+fn harvest_line(app: &Value, loc: Lang) -> (String, bool) {
     let id = app.get("id").and_then(Value::as_str).unwrap_or("");
     let state = app.get("state").and_then(Value::as_str).unwrap_or("");
     if state != "ready" {
@@ -124,15 +125,25 @@ fn harvest_line(app: &Value) -> (String, bool) {
         return (blocker.to_string(), false);
     }
     let line = match id {
-        "plex" => {
+        "plex" => tlf!(
+            loc,
             "Posters plus episode thumbnails: ready to harvest (exact file match, verified here)"
-        }
-        "jellyfin" => "Video posters plus titles: ready to harvest (server API verified)",
-        "calibre" => "Ebook covers plus authors and series: ready to harvest (library found)",
-        "immich" => "Photo thumbnails plus albums: ready to harvest (server API verified)",
-        _ => "ready",
+        ),
+        "jellyfin" => tlf!(
+            loc,
+            "Video posters plus titles: ready to harvest (server API verified)"
+        ),
+        "calibre" => tlf!(
+            loc,
+            "Ebook covers plus authors and series: ready to harvest (library found)"
+        ),
+        "immich" => tlf!(
+            loc,
+            "Photo thumbnails plus albums: ready to harvest (server API verified)"
+        ),
+        _ => tl!(loc, "ready"),
     };
-    (line.to_string(), true)
+    (line, true)
 }
 
 fn state_color(palette: &SkinPalette, state: &str) -> egui::Color32 {
@@ -145,6 +156,7 @@ fn state_color(palette: &SkinPalette, state: &str) -> egui::Color32 {
 
 /// The four onboarding stages. `libraries` and `items` come from the stats
 /// the app already holds; every probe result comes from the worker report.
+#[allow(clippy::too_many_arguments)] // one screen: ui, state, skin, actions, stats, locale
 pub fn show(
     ui: &mut Ui,
     state: &mut OnboardState,
@@ -153,11 +165,12 @@ pub fn show(
     actions: &mut Vec<Act>,
     libraries: usize,
     items: usize,
+    loc: Lang,
 ) {
     theme::card(ui, palette, Some(palette.accent), decor, |ui| {
         ui.horizontal(|ui| {
             ui.label(
-                egui::RichText::new("Welcome to MagpieCraft")
+                egui::RichText::new(tl!(loc, "Welcome to MagpieCraft"))
                     .size(19.0)
                     .strong(),
             );
@@ -166,9 +179,9 @@ pub fn show(
                     .add_enabled(
                         !state.busy,
                         egui::Button::new(if state.busy {
-                            "Checking..."
+                            tl!(loc, "Checking...")
                         } else {
-                            "Check again"
+                            tl!(loc, "Check again")
                         }),
                     )
                     .clicked()
@@ -179,9 +192,7 @@ pub fn show(
         });
         ui.label(
             egui::RichText::new(
-                "First run in four steps: see the disks, see which media apps are installed, \
-                 see what their metadata stashes offer, then add the first library. \
-                 Everything here only reads.",
+                tl!(loc, "First run in four steps: see the disks, see which media apps are installed, see what their metadata stashes offer, then add the first library. Everything here only reads."),
             )
             .color(theme::dim_text(ui)),
         );
@@ -190,14 +201,14 @@ pub fn show(
 
     // Stage 1: disks.
     theme::card(ui, palette, None, decor, |ui| {
-        ui.label(egui::RichText::new("1. Disks").size(16.0).strong());
+        ui.label(egui::RichText::new(tl!(loc, "1. Disks")).size(16.0).strong());
         let disks = state.disks();
         if disks.is_empty() {
             ui.label(
                 egui::RichText::new(if state.busy {
-                    "Probing volumes..."
+                    tl!(loc, "Probing volumes...")
                 } else {
-                    "No volumes reported yet. Press Check again."
+                    tl!(loc, "No volumes reported yet. Press Check again.")
                 })
                 .color(theme::dim_text(ui)),
             );
@@ -217,12 +228,17 @@ pub fn show(
                 ui.label(egui::RichText::new(format!("{letter}:  {label}")).strong());
                 ui.add(egui::ProgressBar::new(frac).desired_width(140.0));
                 ui.label(
-                    egui::RichText::new(format!("{} free of {}", bytes(free), bytes(size)))
-                        .size(12.0)
-                        .color(theme::dim_text(ui)),
+                    egui::RichText::new(tlf!(
+                        loc,
+                        "{free} free of {total}",
+                        "free" => bytes(free).as_str(),
+                        "total" => bytes(size).as_str()
+                    ))
+                    .size(12.0)
+                    .color(theme::dim_text(ui)),
                 );
                 if frac >= 0.95 {
-                    ui.label(egui::RichText::new("full").color(palette.accent));
+                    ui.label(egui::RichText::new(tl!(loc, "full")).color(palette.accent));
                 }
             });
         }
@@ -232,19 +248,25 @@ pub fn show(
     // Stage 2: media apps.
     theme::card(ui, palette, None, decor, |ui| {
         ui.horizontal(|ui| {
-            ui.label(egui::RichText::new("2. Media apps").size(16.0).strong());
+            ui.label(egui::RichText::new(tl!(loc, "2. Media apps")).size(16.0).strong());
             ui.label(
-                egui::RichText::new("what is there, what MagpieCraft can use, and how")
-                    .color(theme::dim_text(ui)),
+                egui::RichText::new(tl!(
+                    loc,
+                    "what is there, what MagpieCraft can use, and how"
+                ))
+                .color(theme::dim_text(ui)),
             );
         });
         let apps = state.apps();
         if apps.is_empty() {
             ui.label(
                 egui::RichText::new(if state.busy {
-                    "Probing Plex, Jellyfin, Calibre, Immich, Komga and Kavita..."
+                    tl!(
+                        loc,
+                        "Probing Plex, Jellyfin, Calibre, Immich, Komga and Kavita..."
+                    )
                 } else {
-                    "Nothing reported yet. Press Check again."
+                    tl!(loc, "Nothing reported yet. Press Check again.")
                 })
                 .color(theme::dim_text(ui)),
             );
@@ -257,14 +279,17 @@ pub fn show(
             ui.horizontal(|ui| {
                 ui.label(egui::RichText::new(label).strong());
                 ui.label(
-                    egui::RichText::new(format!("{app_state} {version}"))
-                        .color(state_color(palette, app_state)),
+                    egui::RichText::new(format!(
+                        "{} {version}",
+                        tl!(loc, app_state)
+                    ))
+                    .color(state_color(palette, app_state)),
                 );
             });
             if let Some(uses) = app.get("usable_for").and_then(Value::as_array) {
                 for u in uses.iter().filter_map(Value::as_str) {
                     ui.label(
-                        egui::RichText::new(format!("can use: {u}"))
+                        egui::RichText::new(tlf!(loc, "can use: {use}", "use" => u))
                             .size(12.0)
                             .color(theme::dim_text(ui)),
                     );
@@ -273,7 +298,7 @@ pub fn show(
             let needs = app.get("needs").and_then(Value::as_str).unwrap_or("");
             if !needs.is_empty() {
                 ui.label(
-                    egui::RichText::new(format!("how: {needs}"))
+                    egui::RichText::new(tlf!(loc, "how: {need}", "need" => needs))
                         .size(12.0)
                         .color(theme::dim_text(ui)),
                 );
@@ -285,30 +310,34 @@ pub fn show(
     // Stage 3: harvest readiness, derived from stage 2.
     theme::card(ui, palette, None, decor, |ui| {
         ui.label(
-            egui::RichText::new("3. Metadata harvest")
+            egui::RichText::new(tl!(loc, "3. Metadata harvest"))
                 .size(16.0)
                 .strong(),
         );
         ui.label(
             egui::RichText::new(
-                "Harvest copies posters and facts into MagpieCraft's own cover cache. \
-                 Your libraries and the app databases are never written to.",
+                tl!(loc, "Harvest copies posters and facts into MagpieCraft's own cover cache. Your libraries and the app databases are never written to."),
             )
             .color(theme::dim_text(ui)),
         );
         let apps = state.apps();
         if apps.is_empty() {
             ui.label(
-                egui::RichText::new("Waiting on the media-app probe above.")
+                egui::RichText::new(tl!(loc, "Waiting on the media-app probe above."))
                     .color(theme::dim_text(ui)),
             );
         }
         for app in &apps {
             let label = app.get("label").and_then(Value::as_str).unwrap_or("?");
-            let (line, ready) = harvest_line(app);
+            let (line, ready) = harvest_line(app, loc);
             ui.horizontal(|ui| {
                 ui.label(
-                    egui::RichText::new(if ready { "ready" } else { "blocked" }).color(
+                    egui::RichText::new(if ready {
+                        tl!(loc, "ready")
+                    } else {
+                        tl!(loc, "blocked")
+                    })
+                    .color(
                         state_color(
                             palette,
                             app.get("state").and_then(Value::as_str).unwrap_or(""),
@@ -323,20 +352,28 @@ pub fn show(
 
     // Stage 4: libraries.
     theme::card(ui, palette, None, decor, |ui| {
-        ui.label(egui::RichText::new("4. Libraries").size(16.0).strong());
+        ui.label(egui::RichText::new(tl!(loc, "4. Libraries")).size(16.0).strong());
         if libraries == 0 {
-            ui.label("No libraries yet. Add the first folder to start indexing.");
+            ui.label(tl!(
+                loc,
+                "No libraries yet. Add the first folder to start indexing."
+            ));
         } else {
-            ui.label(format!("{libraries} libraries, {items} items indexed."));
+            ui.label(tlf!(
+                loc,
+                "{n} libraries, {m} items indexed.",
+                "n" => libraries.to_string().as_str(),
+                "m" => items.to_string().as_str()
+            ));
         }
         ui.horizontal(|ui| {
-            if ui.button("Add library...").clicked() {
+            if ui.button(tl!(loc, "Add library...")).clicked() {
                 actions.push(Act::AddLibrary);
             }
-            if ui.button("Scan drives").clicked() {
+            if ui.button(tl!(loc, "Scan drives")).clicked() {
                 actions.push(Act::ScanDrives);
             }
-            if ui.button("Check drives").clicked() {
+            if ui.button(tl!(loc, "Check drives")).clicked() {
                 actions.push(Act::CheckDrives);
             }
         });
