@@ -1,0 +1,66 @@
+# MagpieCraft English source catalog. English is the key: the source column
+# is what the interface shows when no translation exists, so it must read
+# like finished UI copy. Columns: context, source, translation (tab
+# separated). `#` starts a comment. `\\`, `\n`, `\t` are the only escapes.
+# A translation must carry the source's {placeholders}; @plural rows carry
+# one|other source forms and one translation form per locale (2 for en).
+@id	language.name	English
+	MagpieCraft	MagpieCraft
+	Your libraries, indexed on your own disks	Your libraries, indexed on your own disks
+	A collector's workbench for comics, films, music, books and photos.	A collector's workbench for comics, films, music, books and photos.
+	Everything stays where it is: the catalogue only reads, and every rename, move or delete is a plan you confirm first.	Everything stays where it is: the catalogue only reads, and every rename, move or delete is a plan you confirm first.
+	Run Scan to refresh the catalogue. KPIs below are live from catalogue.db.	Run Scan to refresh the catalogue. KPIs below are live from catalogue.db.
+	Video	Video
+	Films, series, clips	Films, series, clips
+	Audio	Audio
+	Music and spoken word	Music and spoken word
+	Pictures	Pictures
+	Photos and art files	Photos and art files
+	Text	Text
+	Books, comics, manga, magazines	Books, comics, manga, magazines
+	Enrichment studio	Enrichment studio
+	Pictures and covers	Pictures and covers
+	Metadata records	Metadata records
+	Agent workflows	Agent workflows
+	Chat and MCP skills can search, inspect, plan renames, harvest metadata, and sweep posters. Multi-step autonomous agents are planned; tools you see today are the real surface.	Chat and MCP skills can search, inspect, plan renames, harvest metadata, and sweep posters. Multi-step autonomous agents are planned; tools you see today are the real surface.
+	Browse libraries	Browse libraries
+	Scan all libraries	Scan all libraries
+	Getting started	Getting started
+	LIBRARIES	LIBRARIES
+	ITEMS	ITEMS
+	PAGES	PAGES
+	MISSING	MISSING
+	Statistics	Statistics
+	Renames	Renames
+	Renames and review	Renames and review
+	Uncertain filenames the scanner flagged, rename plans you approve before apply, and a journal to undo. This is not a bulk fix-every-path tool: missing files are tracked separately on the dashboard.	Uncertain filenames the scanner flagged, rename plans you approve before apply, and a journal to undo. This is not a bulk fix-every-path tool: missing files are tracked separately on the dashboard.
+	Settings	Settings
+	Fullscreen (F11)	Fullscreen (F11)
+	Exit fullscreen (F11)	Exit fullscreen (F11)
+	Language	Language
+	Card edges	Card edges
+	Background pattern	Background pattern
+	Use skin default	Use skin default
+	Fit page: wheel turns pages (Ctrl + wheel zooms the window). Fit width: wheel pans vertically on the page; Ctrl + wheel zooms the page.	Fit page: wheel turns pages (Ctrl + wheel zooms the window). Fit width: wheel pans vertically on the page; Ctrl + wheel zooms the page.
+	in-app viewer (ffmpeg)	in-app viewer (ffmpeg)
+	in-app audio bar	in-app audio bar
+	image as its own cover	image as its own cover
+	reader or external	reader or external
+	Library	Library
+	Expand all	Expand all
+	Collapse all	Collapse all
+	Loading...	Loading...
+	empty	empty
+	filter...	filter...
+	Other drives	Other drives
+	offline	offline
+	folder	folder
+	cannot list: {err}	cannot list: {err}
+	cannot list {path}: {err}	cannot list {path}: {err}
+	no match for "{raw}"	no match for "{raw}"
+	{drive}  ({libs})	{drive}  ({libs})
+	{libs} on {drives}	{libs} on {drives}
+	{start}-{end} of {total}	{start}-{end} of {total}
+@plural	{n} item|{n} items	{n} item|{n} items
+@plural	{n} library|{n} libraries	{n} library|{n} libraries
+@plural	{n} drive|{n} drives	{n} drive|{n} drives

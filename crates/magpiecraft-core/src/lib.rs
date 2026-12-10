@@ -13,6 +13,7 @@ pub mod cover;
 pub mod drives;
 pub mod enrichment;
 pub mod error;
+pub mod i18n;
 pub mod images;
 pub mod lifeboat;
 pub mod llm;
@@ -31,6 +32,7 @@ pub use command::{dispatch, Command};
 pub use config::{load_settings, save_settings, Paths, Settings, SkinId};
 pub use enrichment::{is_enrichment_stale, ItemEnrichmentSummary, DEFAULT_ENRICHMENT_STALE_DAYS};
 pub use error::{MagpieError, MagpieResult};
+pub use i18n::{fmt as ifmt, system_lang, t, trn, Lang};
 pub use model::{
     BrowseView, Crumb, DriveView, DupGroupView, DuplicatesView, FolderView, HarvestReportView,
     HarvestRunView, HarvestStatusView, ItemKey, ItemView, Library, LibraryProblem,

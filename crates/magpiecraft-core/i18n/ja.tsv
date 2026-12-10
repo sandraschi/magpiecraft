@@ -1,0 +1,4 @@
+# Japanese catalog: not translated yet, and not offered in the picker until
+# the interface ships a CJK font (untranslated CJK would draw as tofu boxes).
+# English shows until rows land here; that fallback never errors.
+@id	language.name	日本語

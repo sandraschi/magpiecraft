@@ -1,0 +1,4 @@
+# French catalog: not translated yet. English shows until rows land here;
+# that fallback never errors and never blocks. Language name first so the
+# picker can name the locale before anything else exists.
+@id	language.name	Français

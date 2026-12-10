@@ -1,0 +1,63 @@
+# MagpieCraft German catalog. UI German stays ASCII on purpose (ae, oe, ue,
+# ss): the bundled interface font has no umlauts, and umlauts would draw as
+# tofu boxes. Same columns and rules as en.tsv.
+@id	language.name	Deutsch
+	MagpieCraft	MagpieCraft
+	Your libraries, indexed on your own disks	Deine Bibliotheken auf eigenen Datentraegern
+	A collector's workbench for comics, films, music, books and photos.	Eine Sammler-Werkbank fuer Comics, Filme, Musik, Buecher und Fotos.
+	Everything stays where it is: the catalogue only reads, and every rename, move or delete is a plan you confirm first.	Alles bleibt, wo es ist: Der Katalog liest nur, und jede Umbenennung braucht erst deine Bestaetigung.
+	Run Scan to refresh the catalogue. KPIs below are live from catalogue.db.	Scan aktualisiert den Katalog. Die KPI-Kacheln unten kommen live aus catalogue.db.
+	Video	Video
+	Films, series, clips	Filme, Serien, Clips
+	Audio	Audio
+	Music and spoken word	Musik und Sprache
+	Pictures	Bilder
+	Photos and art files	Fotos und Kunstdateien
+	Text	Text
+	Books, comics, manga, magazines	Buecher, Comics, Manga, Magazine
+	Enrichment studio	Anreicherungsstudio
+	Pictures and covers	Bilder und Cover
+	Metadata records	Metadaten-Eintraege
+	Agent workflows	Agenten-Workflows
+	Chat and MCP skills can search, inspect, plan renames, harvest metadata, and sweep posters. Multi-step autonomous agents are planned; tools you see today are the real surface.	Chat und MCP-Skills koennen suchen, pruefen, Umbenennungen planen, Metadaten ernten und Poster sweepen. Autonome Mehrschritt-Agenten sind geplant; sichtbare Werkzeuge sind die echte Oberflaeche.
+	Browse libraries	Bibliotheken oeffnen
+	Scan all libraries	Alle Bibliotheken scannen
+	Getting started	Erste Schritte
+	LIBRARIES	BIBLIOTHEKEN
+	ITEMS	EINTRAEGE
+	PAGES	SEITEN
+	MISSING	FEHLEND
+	Statistics	Statistik
+	Renames	Umbenennen
+	Renames and review	Umbenennen und pruefen
+	Uncertain filenames the scanner flagged, rename plans you approve before apply, and a journal to undo. This is not a bulk fix-every-path tool: missing files are tracked separately on the dashboard.	Unsichere Dateinamen vom Scanner, Umbenennungsplaene erst nach deiner Freigabe, mit Journal zum Zuruecknehmen. Kein Massen-Reparaturwerkzeug; fehlende Dateien stehen separat auf dem Dashboard.
+	Settings	Einstellungen
+	Fullscreen (F11)	Vollbild (F11)
+	Exit fullscreen (F11)	Vollbild beenden (F11)
+	Language	Sprache
+	Card edges	Kartenraender
+	Background pattern	Hintergrundmuster
+	Use skin default	Skin-Standard
+	Fit page: wheel turns pages (Ctrl + wheel zooms the window). Fit width: wheel pans vertically on the page; Ctrl + wheel zooms the page.	Ganze Seite: Rad blaettert (Strg + Rad zoomt das Fenster). Seitenbreite: Rad scrollt vertikal; Strg + Rad zoomt die Seite.
+	in-app viewer (ffmpeg)	In-App-Anzeige (ffmpeg)
+	in-app audio bar	In-App-Audioleiste
+	image as its own cover	Bild als eigenes Cover
+	reader or external	Reader oder extern
+	Library	Bibliothek
+	Expand all	Alle oeffnen
+	Collapse all	Alle schliessen
+	Loading...	Laedt ...
+	empty	leer
+	filter...	filtern ...
+	Other drives	Andere Laufwerke
+	offline	offline
+	folder	Ordner
+	cannot list: {err}	kann nicht auflisten: {err}
+	cannot list {path}: {err}	kann {path} nicht auflisten: {err}
+	no match for "{raw}"	nichts gefunden fuer "{raw}"
+	{drive}  ({libs})	{drive}  ({libs})
+	{libs} on {drives}	{libs} auf {drives}
+	{start}-{end} of {total}	{start}-{end} von {total}
+@plural	{n} item|{n} items	{n} Eintrag|{n} Eintraege
+@plural	{n} library|{n} libraries	{n} Bibliothek|{n} Bibliotheken
+@plural	{n} drive|{n} drives	{n} Laufwerk|{n} Laufwerke

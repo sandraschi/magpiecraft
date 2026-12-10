@@ -1,0 +1,3 @@
+# Spanish catalog: not translated yet. English shows until rows land here;
+# that fallback never errors and never blocks.
+@id	language.name	Español
