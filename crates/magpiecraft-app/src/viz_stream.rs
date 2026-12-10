@@ -63,6 +63,13 @@ const VIZ_APP_JS: &str = include_str!("../assets/viz/app.js");
 /// Default built-in shader scene id (Settings -> visualizer_scene).
 pub const BUILTIN_SCENE_DEFAULT: &str = "prism-waves";
 
+/// Gallery list for the Settings scene picker: `(id, display name, shader)`.
+/// The browser gallery is built from this same array, so the picker can
+/// never drift out of sync with the shaders that actually ship.
+pub fn builtin_scenes() -> &'static [(&'static str, &'static str, &'static str)] {
+    BUILTIN_SCENES
+}
+
 static VIZ_SCENES_JS: OnceLock<String> = OnceLock::new();
 
 fn viz_scenes_js() -> &'static str {
@@ -463,5 +470,34 @@ mod tests {
         let text = String::from_utf8_lossy(&out);
         assert!(text.contains("200 OK"));
         assert!(text.contains("RIFFfake"));
+    }
+
+    #[test]
+    fn gallery_lists_unique_ids_including_default() {
+        let scenes = super::builtin_scenes();
+        assert!(!scenes.is_empty(), "the picker needs at least one scene");
+        let mut ids: Vec<&str> = scenes.iter().map(|(id, _, _)| *id).collect();
+        let total = ids.len();
+        ids.sort_unstable();
+        ids.dedup();
+        assert_eq!(ids.len(), total, "scene ids must be unique");
+        assert!(
+            scenes
+                .iter()
+                .any(|(id, _, _)| *id == super::BUILTIN_SCENE_DEFAULT),
+            "the default scene must be in the gallery"
+        );
+        for (id, name, _) in scenes {
+            assert!(!name.is_empty(), "scene {id} needs a display name");
+            assert_eq!(super::normalize_builtin_scene(id), *id);
+        }
+        assert_eq!(
+            super::normalize_builtin_scene("not-a-scene"),
+            super::BUILTIN_SCENE_DEFAULT
+        );
+        assert_eq!(
+            super::normalize_builtin_scene("  prism-waves  "),
+            "prism-waves"
+        );
     }
 }

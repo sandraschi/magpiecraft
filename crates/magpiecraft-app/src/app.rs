@@ -3073,20 +3073,27 @@ impl MagpieApp {
                 }
             });
             if self.settings.visualizer_engine == "shader" {
-                if ui
-                    .add(
-                        egui::TextEdit::singleline(&mut self.settings.visualizer_scene)
-                            .desired_width(200.0)
-                            .hint_text("prism-waves"),
-                    )
-                    .lost_focus()
-                {
-                    self.save_settings();
-                }
+                let current = crate::viz_stream::normalize_builtin_scene(
+                    self.settings.visualizer_scene.trim(),
+                );
+                let scenes = crate::viz_stream::builtin_scenes();
+                ui.horizontal_wrapped(|ui| {
+                    for (id, name, _) in scenes {
+                        if ui
+                            .selectable_label(current == *id, *name)
+                            .on_hover_text(*id)
+                            .clicked()
+                        {
+                            self.settings.visualizer_scene = (*id).to_string();
+                            self.save_settings();
+                        }
+                    }
+                });
                 ui.label(
-                    egui::RichText::new(
-                        "Built-in: prism-waves, cosmic-bloom, voronoi-pulse, neon-grid, gyroid-pulse, aurora-curtain, neon-tunnel, plasma-flow. Keys 1-9 in the browser. butterchurn-mcp: more scenes in Toolbox.",
-                    )
+                    egui::RichText::new(format!(
+                        "Keys 1-{} switch scenes in the browser window. butterchurn-mcp: more scenes in Toolbox.",
+                        crate::viz_stream::builtin_scenes().len().min(9)
+                    ))
                     .small()
                     .color(theme::dim_text(ui)),
                 );
