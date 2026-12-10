@@ -54,6 +54,8 @@
 	filter...	filter...
 	Other drives	Other drives
 	offline	offline
+	clear	clear
+	media	media
 	folder	folder
 	cannot list: {err}	cannot list: {err}
 	cannot list {path}: {err}	cannot list {path}: {err}
@@ -64,3 +66,185 @@
 @plural	{n} item|{n} items	{n} item|{n} items
 @plural	{n} library|{n} libraries	{n} library|{n} libraries
 @plural	{n} drive|{n} drives	{n} drive|{n} drives
+	Filter	Filter
+	narrow this folder	narrow this folder
+	View	View
+	Cards	Cards
+	List	List
+	Sort	Sort
+	Title A-Z	Title A-Z
+	Title Z-A	Title Z-A
+	Size	Size
+	Modified	Modified
+	Export list	Export list
+	Exported {path}	Exported {path}
+	Export failed: {err}	Export failed: {err}
+	nothing visible to export	nothing visible to export
+	Slideshow	Slideshow
+	Back to browsing	Back to browsing
+	Pillar: {label}	Pillar: {label}
+	Clear pillar	Clear pillar
+	Enrichment	Enrichment
+	Year	Year
+	Series	Series
+	Tag / subject	Tag / subject
+	Clear filters	Clear filters
+	Continue reading	Continue reading
+	Folders ({n})	Folders ({n})
+	cover unavailable	cover unavailable
+	unavailable: {err}	unavailable: {err}
+	unknown pages	unknown pages
+	Volumes and issues	Volumes and issues
+	Tracks	Tracks
+	Videos	Videos
+	Books	Books
+	Photos	Photos
+	{noun} ({count})	{noun} ({count})
+	Filter "{raw}" hides everything in this folder. Clear the filter box above.	Filter "{raw}" hides everything in this folder. Clear the filter box above.
+	The drive may be unplugged or the folder moved. Plug it back and run File > Scan all libraries.	The drive may be unplugged or the folder moved. Plug it back and run File > Scan all libraries.
+	Nothing readable here.	Nothing readable here.
+	This folder holds no indexed items. If files are there, run File > Scan all libraries.	This folder holds no indexed items. If files are there, run File > Scan all libraries.
+	No matches. Try fewer words, or the substring mode.	No matches. Try fewer words, or the substring mode.
+	Welcome to MagpieCraft	Welcome to MagpieCraft
+	Checking...	Checking...
+	Check again	Check again
+	First run in four steps: see the disks, see which media apps are installed, see what their metadata stashes offer, then add the first library. Everything here only reads.	First run in four steps: see the disks, see which media apps are installed, see what their metadata stashes offer, then add the first library. Everything here only reads.
+	1. Disks	1. Disks
+	Probing volumes...	Probing volumes...
+	No volumes reported yet. Press Check again.	No volumes reported yet. Press Check again.
+	{free} free of {total}	{free} free of {total}
+	full	full
+	2. Media apps	2. Media apps
+	what is there, what MagpieCraft can use, and how	what is there, what MagpieCraft can use, and how
+	Probing Plex, Jellyfin, Calibre, Immich, Komga and Kavita...	Probing Plex, Jellyfin, Calibre, Immich, Komga and Kavita...
+	Nothing reported yet. Press Check again.	Nothing reported yet. Press Check again.
+	can use: {use}	can use: {use}
+	how: {need}	how: {need}
+	3. Metadata harvest	3. Metadata harvest
+	Harvest copies posters and facts into MagpieCraft's own cover cache. Your libraries and the app databases are never written to.	Harvest copies posters and facts into MagpieCraft's own cover cache. Your libraries and the app databases are never written to.
+	Waiting on the media-app probe above.	Waiting on the media-app probe above.
+	ready	ready
+	blocked	blocked
+	absent	absent
+	partial	partial
+	not available	not available
+	4. Libraries	4. Libraries
+	No libraries yet. Add the first folder to start indexing.	No libraries yet. Add the first folder to start indexing.
+	{n} libraries, {m} items indexed.	{n} libraries, {m} items indexed.
+	Scan drives	Scan drives
+	Check drives	Check drives
+	Posters plus episode thumbnails: ready to harvest (exact file match, verified here)	Posters plus episode thumbnails: ready to harvest (exact file match, verified here)
+	Video posters plus titles: ready to harvest (server API verified)	Video posters plus titles: ready to harvest (server API verified)
+	Ebook covers plus authors and series: ready to harvest (library found)	Ebook covers plus authors and series: ready to harvest (library found)
+	Photo thumbnails plus albums: ready to harvest (server API verified)	Photo thumbnails plus albums: ready to harvest (server API verified)
+	Add a library folder in File > Add library..., then run File > Scan all libraries.	Add a library folder in File > Add library..., then run File > Scan all libraries.
+@plural	{n} volume|{n} volumes	{n} volume|{n} volumes
+	{kind} (not readable yet)	{kind} (not readable yet)
+	Add library	Add library
+	Full rescan	Full rescan
+	type a command	type a command
+	Plan renames	Plan renames
+	Two pages	Two pages
+	Half page	Half page
+	Name	Name
+	Kind	Kind
+	absolute path, for example D:/Comics	absolute path, for example D:/Comics
+	Flag as mature (hidden by default)	Flag as mature (hidden by default)
+	Inventory, reader and curator for media you already own.	Inventory, reader and curator for media you already own.
+	MIT OR Apache-2.0. No telemetry, no cloud account.	MIT OR Apache-2.0. No telemetry, no cloud account.
+	Catalogue: {path}	Catalogue: {path}
+	Project files and docs	Project files and docs
+	Licenses and notices	Licenses and notices
+	Arrows, Space, Shift+Space: page	Arrows, Space, Shift+Space: page
+	H, T, R: half page, two pages, right to left	H, T, R: half page, two pages, right to left
+	Home, End: first and last page	Home, End: first and last page
+	Escape: back	Escape: back
+	/: search	/: search
+	F11: reader fullscreen	F11: reader fullscreen
+	Fit page: wheel pages; Ctrl+wheel window zoom	Fit page: wheel pages; Ctrl+wheel window zoom
+	Fit width: wheel pan; Ctrl+wheel page zoom	Fit width: wheel pan; Ctrl+wheel page zoom
+	File	File
+	Add library...	Add library...
+	Scan this library	Scan this library
+	Full rescan (re-read unchanged files)	Full rescan (re-read unchanged files)
+	Refresh view	Refresh view
+	Quit	Quit
+	Edit	Edit
+	Save settings now	Save settings now
+	Sidebar (Ctrl+B)	Sidebar (Ctrl+B)
+	Menu bar	Menu bar
+	Compact button bar	Compact button bar
+	Skin	Skin
+	Zoom in (Ctrl +)	Zoom in (Ctrl +)
+	Zoom out (Ctrl -)	Zoom out (Ctrl -)
+	Zoom 100%	Zoom 100%
+	Reading	Reading
+	Two pages (T)	Two pages (T)
+	Half page (H)	Half page (H)
+	Right to left (R)	Right to left (R)
+	Page offset -1	Page offset -1
+	Page offset +1	Page offset +1
+	Go	Go
+	Dashboard	Dashboard
+	Up one folder	Up one folder
+	Browse	Browse
+	Window	Window
+	Help	Help
+	Close chat	Close chat
+	Chat (Ctrl+J)	Chat (Ctrl+J)
+	Close metadata	Close metadata
+	Metadata (Ctrl+I)	Metadata (Ctrl+I)
+	Command Palette...	Command Palette...
+	Keyboard Shortcuts...	Keyboard Shortcuts...
+	Getting Started...	Getting Started...
+	Usage (GUI, CLI and MCP)...	Usage (GUI, CLI and MCP)...
+	Tips and Tricks...	Tips and Tricks...
+	Common Pitfalls and Safety...	Common Pitfalls and Safety...
+	Planned Extensions...	Planned Extensions...
+	Bundled Skills...	Bundled Skills...
+	Project Files and Docs...	Project Files and Docs...
+	Licenses and Notices...	Licenses and Notices...
+	About MagpieCraft	About MagpieCraft
+	Keyboard shortcuts	Keyboard shortcuts
+	Search	Search
+	Palette	Palette
+	Open	Open
+	Command palette	Command palette
+	Cancel	Cancel
+	Refresh	Refresh
+	Scan	Scan
+	Prompt	Prompt
+	Tools	Tools
+	Close	Close
+	Send	Send
+	Chat	Chat
+	Metadata	Metadata
+	Reader	Reader
+	Photo	Photo
+	Book	Book
+	{libs}  |  {items}	{libs}  |  {items}
+@plural	{n} result|{n} results	{n} result|{n} results
+	{base} (list capped)	{base} (list capped)
+	{base}+ via {mode}	{base}+ via {mode}
+	{base} via {mode}	{base} via {mode}
+	Contents	Contents
+	{folders}, {items}	{folders}, {items}
+	Path	Path
+	Location	Location
+	Composer	Composer
+	Work	Work
+	Opus	Opus
+	Movement	Movement
+	Performer	Performer
+	Conductor	Conductor
+	Soloist	Soloist
+	Orchestra	Orchestra
+	Container	Container
+	Playable	Playable
+	yes	yes
+	no (missing on disk)	no (missing on disk)
+	Readable pages	Readable pages
+	no (tool or container)	no (tool or container)
+	Lookup failed	Lookup failed
+	Single-click any card or tree node to inspect it here. Double-click or Enter opens it.	Single-click any card or tree node to inspect it here. Double-click or Enter opens it.
+@plural	{n} folder|{n} folders	{n} folder|{n} folders

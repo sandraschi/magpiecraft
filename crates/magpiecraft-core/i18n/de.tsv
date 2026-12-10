@@ -51,6 +51,8 @@
 	filter...	filtern ...
 	Other drives	Andere Laufwerke
 	offline	offline
+	clear	loeschen
+	media	Medien
 	folder	Ordner
 	cannot list: {err}	kann nicht auflisten: {err}
 	cannot list {path}: {err}	kann {path} nicht auflisten: {err}
@@ -61,3 +63,185 @@
 @plural	{n} item|{n} items	{n} Eintrag|{n} Eintraege
 @plural	{n} library|{n} libraries	{n} Bibliothek|{n} Bibliotheken
 @plural	{n} drive|{n} drives	{n} Laufwerk|{n} Laufwerke
+	Filter	Filter
+	narrow this folder	Diesen Ordner eingrenzen
+	View	Ansicht
+	Cards	Karten
+	List	Liste
+	Sort	Sortierung
+	Title A-Z	Titel A-Z
+	Title Z-A	Titel Z-A
+	Size	Groesse
+	Modified	Geaendert
+	Export list	Liste exportieren
+	Exported {path}	Exportiert: {path}
+	Export failed: {err}	Export fehlgeschlagen: {err}
+	nothing visible to export	nichts Sichtbares zu exportieren
+	Slideshow	Slideshow
+	Back to browsing	Zurueck zum Stoebern
+	Pillar: {label}	Saeule: {label}
+	Clear pillar	Saeule loeschen
+	Enrichment	Anreicherung
+	Year	Jahr
+	Series	Serie
+	Tag / subject	Tag / Thema
+	Clear filters	Filter loeschen
+	Continue reading	Weiterlesen
+	Folders ({n})	Ordner ({n})
+	cover unavailable	Cover nicht verfuegbar
+	unavailable: {err}	nicht verfuegbar: {err}
+	unknown pages	unbekannte Seitenzahl
+	Volumes and issues	Baende und Hefte
+	Tracks	Titel
+	Videos	Videos
+	Books	Buecher
+	Photos	Fotos
+	{noun} ({count})	{noun} ({count})
+	Filter "{raw}" hides everything in this folder. Clear the filter box above.	Filter "{raw}" blendet alles in diesem Ordner aus. Filterfeld oben leeren.
+	The drive may be unplugged or the folder moved. Plug it back and run File > Scan all libraries.	Das Laufwerk ist vielleicht getrennt oder der Ordner verschoben. Wieder anstecken und Datei > Alle Bibliotheken scannen ausfuehren.
+	Nothing readable here.	Hier ist nichts lesbar.
+	This folder holds no indexed items. If files are there, run File > Scan all libraries.	Dieser Ordner enthaelt keine erfassten Eintraege. Wenn Dateien da sind, Datei > Alle Bibliotheken scannen ausfuehren.
+	No matches. Try fewer words, or the substring mode.	Nichts gefunden. Weniger Woerter versuchen, oder den Teilstring-Modus.
+	Welcome to MagpieCraft	Willkommen bei MagpieCraft
+	Checking...	Wird geprueft ...
+	Check again	Erneut pruefen
+	First run in four steps: see the disks, see which media apps are installed, see what their metadata stashes offer, then add the first library. Everything here only reads.	Beim ersten Start in vier Schritten: Laufwerke ansehen, schauen welche Medien-Apps installiert sind, was ihre Metadaten-Speicher bieten, dann die erste Bibliothek hinzufuegen. Alles hier liest nur.
+	1. Disks	1. Laufwerke
+	Probing volumes...	Suche Laufwerke ...
+	No volumes reported yet. Press Check again.	Noch keine Laufwerke gemeldet. Erneut pruefen druecken.
+	{free} free of {total}	{free} frei von {total}
+	full	voll
+	2. Media apps	2. Medien-Apps
+	what is there, what MagpieCraft can use, and how	was da ist, was MagpieCraft nutzen kann, und wie
+	Probing Plex, Jellyfin, Calibre, Immich, Komga and Kavita...	Pruefe Plex, Jellyfin, Calibre, Immich, Komga und Kavita ...
+	Nothing reported yet. Press Check again.	Noch nichts gemeldet. Erneut pruefen druecken.
+	can use: {use}	kann nutzen: {use}
+	how: {need}	wie: {need}
+	3. Metadata harvest	3. Metadaten-Ernte
+	Harvest copies posters and facts into MagpieCraft's own cover cache. Your libraries and the app databases are never written to.	Die Ernte kopiert Poster und Fakten in MagpieCrafts eigenen Cover-Cache. Deine Bibliotheken und die App-Datenbanken werden nie beschrieben.
+	Waiting on the media-app probe above.	Warte auf die Medien-App-Pruefung oben.
+	ready	bereit
+	blocked	blockiert
+	absent	nicht vorhanden
+	partial	teilweise
+	not available	nicht verfuegbar
+	4. Libraries	4. Bibliotheken
+	No libraries yet. Add the first folder to start indexing.	Noch keine Bibliotheken. Ersten Ordner hinzufuegen, um zu erfassen.
+	{n} libraries, {m} items indexed.	{n} Bibliotheken, {m} Eintraege erfasst.
+	Scan drives	Laufwerke scannen
+	Check drives	Laufwerke pruefen
+	Posters plus episode thumbnails: ready to harvest (exact file match, verified here)	Poster plus Episodenbilder: erntereif (exakter Dateiabgleich, hier geprueft)
+	Video posters plus titles: ready to harvest (server API verified)	Videoposter plus Titel: erntereif (Server-API geprueft)
+	Ebook covers plus authors and series: ready to harvest (library found)	Ebook-Cover plus Autoren und Serien: erntereif (Bibliothek gefunden)
+	Photo thumbnails plus albums: ready to harvest (server API verified)	Fotominiaturen plus Alben: erntereif (Server-API geprueft)
+	Add a library folder in File > Add library..., then run File > Scan all libraries.	Einen Bibliotheksordner unter Datei > Bibliothek hinzufuegen ... anlegen, dann Datei > Alle Bibliotheken scannen ausfuehren.
+@plural	{n} volume|{n} volumes	{n} Band|{n} Baende
+	{kind} (not readable yet)	{kind} (noch nicht lesbar)
+	Add library	Bibliothek hinzufuegen
+	Full rescan	Komplett-Scan
+	type a command	Befehl eingeben
+	Plan renames	Umbenennungen planen
+	Two pages	Zwei Seiten
+	Half page	Halbe Seite
+	Name	Name
+	Kind	Art
+	absolute path, for example D:/Comics	absoluter Pfad, zum Beispiel D:/Comics
+	Flag as mature (hidden by default)	Als mature markieren (standardmaessig versteckt)
+	Inventory, reader and curator for media you already own.	Inventar, Reader und Kurator fuer Medien, die du schon hast.
+	MIT OR Apache-2.0. No telemetry, no cloud account.	MIT oder Apache-2.0. Keine Telemetrie, kein Cloud-Konto.
+	Catalogue: {path}	Katalog: {path}
+	Project files and docs	Projektdateien und Doku
+	Licenses and notices	Lizenzen und Hinweise
+	Arrows, Space, Shift+Space: page	Pfeile, Leertaste, Shift+Leertaste: Seite
+	H, T, R: half page, two pages, right to left	H, T, R: halbe Seite, zwei Seiten, rechts nach links
+	Home, End: first and last page	Pos1, Ende: erste und letzte Seite
+	Escape: back	Escape: zurueck
+	/: search	/: Suche
+	F11: reader fullscreen	F11: Reader-Vollbild
+	Fit page: wheel pages; Ctrl+wheel window zoom	Ganze Seite: Rad blaettert; Strg+Rad zoomt Fenster
+	Fit width: wheel pan; Ctrl+wheel page zoom	Seitenbreite: Rad scrollt; Strg+Rad zoomt Seite
+	File	Datei
+	Add library...	Bibliothek hinzufuegen ...
+	Scan this library	Diese Bibliothek scannen
+	Full rescan (re-read unchanged files)	Komplett-Scan (unveraenderte Dateien neu lesen)
+	Refresh view	Ansicht aktualisieren
+	Quit	Beenden
+	Edit	Bearbeiten
+	Save settings now	Einstellungen jetzt speichern
+	Sidebar (Ctrl+B)	Seitenleiste (Strg+B)
+	Menu bar	Menuezeile
+	Compact button bar	Kompakte Knopfleiste
+	Skin	Skin
+	Zoom in (Ctrl +)	Vergroessern (Strg +)
+	Zoom out (Ctrl -)	Verkleinern (Strg -)
+	Zoom 100%	Zoom 100%
+	Reading	Lesen
+	Two pages (T)	Zwei Seiten (T)
+	Half page (H)	Halbe Seite (H)
+	Right to left (R)	Rechts nach links (R)
+	Page offset -1	Seitennummer -1
+	Page offset +1	Seitennummer +1
+	Go	Los
+	Dashboard	Uebersicht
+	Up one folder	Eine Ebene hoch
+	Browse	Stoebern
+	Window	Fenster
+	Help	Hilfe
+	Close chat	Chat schliessen
+	Chat (Ctrl+J)	Chat (Strg+J)
+	Close metadata	Metadaten schliessen
+	Metadata (Ctrl+I)	Metadaten (Strg+I)
+	Command Palette...	Befehlspalette ...
+	Keyboard Shortcuts...	Tastaturkuerzel ...
+	Getting Started...	Erste Schritte ...
+	Usage (GUI, CLI and MCP)...	Benutzung (GUI, CLI und MCP) ...
+	Tips and Tricks...	Tipps und Tricks ...
+	Common Pitfalls and Safety...	Typische Fallen und Sicherheit ...
+	Planned Extensions...	Geplante Erweiterungen ...
+	Bundled Skills...	Mitgelieferte Skills ...
+	Project Files and Docs...	Projektdateien und Doku ...
+	Licenses and Notices...	Lizenzen und Hinweise ...
+	About MagpieCraft	Ueber MagpieCraft
+	Keyboard shortcuts	Tastaturkuerzel
+	Search	Suchen
+	Palette	Palette
+	Open	Oeffnen
+	Command palette	Befehlspalette
+	Cancel	Abbrechen
+	Refresh	Aktualisieren
+	Scan	Scannen
+	Prompt	Anfrage
+	Tools	Werkzeuge
+	Close	Schliessen
+	Send	Senden
+	Chat	Chat
+	Metadata	Metadaten
+	Reader	Reader
+	Photo	Foto
+	Book	Buch
+	{libs}  |  {items}	{libs}  |  {items}
+@plural	{n} result|{n} results	{n} Ergebnis|{n} Ergebnisse
+	{base} (list capped)	{base} (Liste gekappt)
+	{base}+ via {mode}	{base}+ ueber {mode}
+	{base} via {mode}	{base} ueber {mode}
+	Contents	Inhalt
+	{folders}, {items}	{folders}, {items}
+	Path	Pfad
+	Location	Speicherort
+	Composer	Komponist
+	Work	Werk
+	Opus	Opus
+	Movement	Satz
+	Performer	Interpret
+	Conductor	Dirigent
+	Soloist	Solist
+	Orchestra	Orchester
+	Container	Container
+	Playable	Abspielbar
+	yes	ja
+	no (missing on disk)	nein (fehlt auf Platte)
+	Readable pages	Lesbare Seiten
+	no (tool or container)	nein (Werkzeug oder Container)
+	Lookup failed	Suche fehlgeschlagen
+	Single-click any card or tree node to inspect it here. Double-click or Enter opens it.	Eine Karte oder einen Baumknoten einfach anklicken, um ihn hier zu pruefen. Doppelklick oder Enter oeffnet ihn.
+@plural	{n} folder|{n} folders	{n} Ordner|{n} Ordner
