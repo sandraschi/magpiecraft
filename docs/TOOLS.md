@@ -57,6 +57,8 @@ stdio server. Every CLI command accepts `--json` (global flag, before or after t
 | `llm use <provider> <model> [--for chat\|classify]` | Persist the pair; `classify` writes the classifier override (default: chat) |
 | `llm set-key <provider> --key ... [--clear]` | Store or forget one cloud key; never echoed |
 | `review [library] [--limit N]` | Items whose filename parse was uncertain, with the confidence |
+| `parse-classical <name> [--parent path]` | Analyse one classical file name: opus/catalogue number, movement, performer, conductor, soloist, orchestras. Pure string work, no disk or network |
+| `cd-identify <key>` | Identify the CD for one track through the read-only MusicBrainz API (one request per second); the pick is stored as `musicbrainz` enrichment |
 | `plan-rename [library] [--preset auto\|comics\|manga\|video] [--limit N]` | Build a rename plan. `auto` picks the preset per item kind; nothing changes on disk |
 | `plan-quarantine <key>` | Build a plan that moves one item into quarantine (never deletes) |
 | `plans` | Saved plans with their diff |
@@ -112,7 +114,10 @@ go to stderr. Five compound tools, all read-first except the explicitly confirme
 | Operation | Arguments | Returns |
 |---|---|---|
 | `search` | `query`, `limit`, `mode` | Hits with key, title, library, folder |
-| `item` | `key` | Full item record |
+| `item` | `key` | Full item record; audio items carry a classical breakdown (opus, movement, performer, conductor, soloist, orchestras) |
+| `enrichment` | `key` | Harvested Plex/Jellyfin/Calibre/MusicBrainz rows for the inspector |
+| `parse_classical` | `name`, `parent` | Classical filename analysis without touching the disk |
+| `cd_identify` | `key` | CD candidates plus the pick for one track, stored as `musicbrainz` enrichment |
 
 ### `media_read`
 
@@ -194,7 +199,7 @@ queried read-only only; writes land in MagpieCraft's catalogue.
 | `apps` | - | Installed media apps (Plex, Jellyfin, Calibre, Immich, Komga, Kavita): what is there, what each stash offers, how to connect what is missing |
 | `disks` | - | Fast volume list for triage: letter, label, size, free |
 | `harvest` | `source` (`plex`, `jellyfin`, `calibre`, `immich`, `audible`) | Matched, stored, missed, failed counts for one read-only metadata pass into `item_enrichment` |
-| `harvest_status` | - | Stored row counts per source and the last `harvest_runs` audit rows |
+| `harvest_status` | - | Stored row counts per source (`musicbrainz` rows come from per-track `cd_identify`) and the last `harvest_runs` audit rows |
 
 Metadata harvest does **not** copy poster images. Use `media_posters` for cover JPEGs.
 

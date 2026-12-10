@@ -11,7 +11,7 @@ No provider is called in Tier 1. The facts below are recorded now so Tier 2 cann
 
 | Provider | Terms and limits | Key | Where it is used |
 |---|---|---|---|
-| MusicBrainz | CC0 data. **At most one request per second** with a real `User-Agent` containing a contact URL. | No | Music releases, artists (Tier 2) |
+| MusicBrainz | CC0 data. **At most one request per second** with a real `User-Agent` containing a contact URL. | No | Music releases, artists; `cd-identify` looks up the CD for one classical track and stores the pick as `musicbrainz` enrichment |
 | AcoustID | Fingerprint matching to MusicBrainz recordings. Per-user key. | Yes | Audio identification via `fpcalc` (Tier 2) |
 | TMDB | Attribution required: "This product uses the TMDB API but is not endorsed or certified by TMDB." Per-user key, never shipped. | Yes | Film and TV (Tier 2) |
 | TVDB / AniDB | Own terms; used only for series and anime where TMDB is weak. | Yes | Series and anime (Tier 2) |

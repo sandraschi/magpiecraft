@@ -51,12 +51,13 @@ Binding product tiers and decisions: [PRD.md](PRD.md) and fleet `mcp-central-doc
 |---|---|---|
 | Rename plan with diff | Implemented | Pure naming rules, golden tested; collisions are reported and refused, never overwritten |
 | Kind-aware presets: comics, manga, films, TV episodes | Implemented | `auto` picks by item kind; a rename never moves an item out of its folder |
-| Books and music naming | Planned | Left to Calibre, BookCraft and your tagger on purpose; the plan says so instead of guessing |
+| Books and music naming | Partial | Files are never renamed by guesswork (Calibre, BookCraft and your tagger own that); classical file names are read-only analysed (opus, movement, conductor, soloist, orchestra) and shown in the item and inspector |
 | Apply on confirm | Implemented | `apply --confirm`; refuses without it |
 | Undo journal | Implemented | Every applied plan is journalled; `undo --confirm` restores paths and reading progress; a journal undoes once |
 | Quarantine instead of delete | Implemented | Moves into `quarantine/<timestamp>/<library>/`; undo returns the file |
 | Reading progress follows a rename | Implemented | The progress key is rewritten with the item path |
-| Identify from metadata | Planned | Local dumps first (GCD, MangaBaka), then APIs with per-provider limits |
+| Identify from metadata | Partial | MusicBrainz CD lookup per track (`cd-identify`: work, conductor and year become a recording search, releases come back as CD candidates, the pick is stored as `musicbrainz` enrichment); local dumps first (GCD, MangaBaka), other APIs still planned |
+| Classical filename analysis: catalogue numbers, movements, conductor, soloist, orchestras | Implemented | Pure string parse (`parse-classical`); opus/KV/BWV/D./Hob/WoO/RV/HWV and Sandra's ensemble abbreviations; tree leaves strip the parent prefix and truncate with an ellipsis |
 | NFO and artwork in Jellyfin/Kodi layout | Planned | Tier 2 remainder |
 | Tag writing | Planned | Tier 2 remainder |
 
@@ -89,6 +90,7 @@ Binding product tiers and decisions: [PRD.md](PRD.md) and fleet `mcp-central-doc
 | Open with player (CLI/MCP): resume, VLC/mpv/OS discovery, continue row | Implemented |
 | Video/audio/photo/ebook posters: Plex bundles, Calibre `cover.jpg`, sidecars, preview thumbs, ffmpeg frames; photos use their own image | Implemented | `poster.sweep` / dashboard **Sweep all**; sources tracked in `poster.stats` |
 | Metadata enrichment: Plex, Jellyfin, Calibre, Immich into inspector fields | Implemented | See [PLEX.md](PLEX.md), [JELLYFIN.md](JELLYFIN.md), [CALIBRE.md](CALIBRE.md), [IMMICH.md](IMMICH.md), [AUDIBLE.md](AUDIBLE.md) (sidecar contract; no DRM tools); inspector shows harvest timestamps, stale badge (>30d), per-source re-harvest; dashboard shows `harvest_runs` |
+| Metadata enrichment: MusicBrainz CD lookup for classical tracks | Implemented | `cd-identify` per track (one request per second, fleet user agent); releases come back as CD candidates, the pick is stored as `musicbrainz` enrichment and shown in the inspector |
 | Browse: cards vs list, sort, filter, enrichment filters (year/series/tags), export TSV | Implemented | Preferences in settings; enrichment filter bar appears in enriched libraries |
 | Linked libav / libmpv, styled ASS layout / burn-in, in-viewer transcoding, streaming server | Not built | Video decode stays subprocess ffmpeg; soft plain-text subs only |
 | Ctrl + wheel zoom; seven curated skins, Baroque Velvet trade dress by default | Implemented |
