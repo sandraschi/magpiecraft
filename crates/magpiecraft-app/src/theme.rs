@@ -235,11 +235,14 @@ pub fn card(
     let painter = ui.painter();
     if let Some(colour) = accent {
         let inner = rect.shrink(CARD_INNER_MARGIN);
-        painter.rect_filled(
-            egui::Rect::from_min_size(inner.min, egui::vec2(3.0, inner.height())),
-            0.0,
-            colour,
+        // The stripe lives in the left margin, never over the text: painting
+        // it at the content origin covered the first glyphs of every accented
+        // card ("LIBRARIES" lost its L).
+        let stripe = egui::Rect::from_min_size(
+            egui::pos2(inner.min.x - 6.0, inner.min.y),
+            egui::vec2(3.0, inner.height()),
         );
+        painter.rect_filled(stripe, 0.0, colour);
     }
     match palette.decor {
         CardDecorStyle::DoubleFrame if rect.width() >= 168.0 && rect.height() >= 72.0 => {
@@ -875,25 +878,38 @@ pub fn kpi_grid(
     picked
 }
 
-/// Compact dashboard title strip (KPI tiles below hold the numbers).
+/// Width below which the hero stacks: title block on top, action buttons in
+/// a wrapping row underneath, instead of buttons squeezed at the right.
+pub fn hero_stacks_buttons(width: f32) -> bool {
+    width.is_finite() && width < 760.0
+}
+
+/// Dashboard title strip (KPI tiles below hold the numbers). Taller than a
+/// toolbar on purpose: title, two explainer lines, live hint. The action
+/// buttons sit at the right on wide windows and wrap into a second row under
+/// the title when the window is squeezed.
 pub fn dashboard_header(
     ui: &mut egui::Ui,
     palette: &SkinPalette,
     title: &str,
     tagline: &str,
+    about: &[&str],
     hint: &str,
     actions: impl FnOnce(&mut egui::Ui),
 ) {
+    let narrow = hero_stacks_buttons(ui.available_width());
     let resp = egui::Frame::new()
         .fill(palette.card)
         .stroke(Stroke::new(1.0, shell_divider_color(palette)))
         .corner_radius(CornerRadius::same(8))
-        .inner_margin(egui::Margin::symmetric(14, 10))
+        .inner_margin(egui::Margin::symmetric(16, 14))
         .show(ui, |ui| {
-            ui.horizontal(|ui| {
+            // Title block: logo mark plus title and tagline, shared by both
+            // layouts so the text never changes shape between them.
+            let title_block = |ui: &mut egui::Ui| {
                 ui.spacing_mut().item_spacing.x = 12.0;
                 let (mark_rect, _) =
-                    ui.allocate_exact_size(egui::vec2(40.0, 40.0), egui::Sense::hover());
+                    ui.allocate_exact_size(egui::vec2(44.0, 44.0), egui::Sense::hover());
                 ui.painter()
                     .rect_filled(mark_rect, CornerRadius::same(8), palette.accent);
                 let on_mark = if palette.is_light {
@@ -905,14 +921,14 @@ pub fn dashboard_header(
                     mark_rect.center(),
                     egui::Align2::CENTER_CENTER,
                     "M",
-                    egui::FontId::new(22.0, egui::FontFamily::Proportional),
+                    egui::FontId::new(24.0, egui::FontFamily::Proportional),
                     on_mark,
                 );
                 ui.vertical(|ui| {
                     ui.spacing_mut().item_spacing.y = 2.0;
                     ui.label(
                         egui::RichText::new(title)
-                            .size(20.0)
+                            .size(22.0)
                             .strong()
                             .color(palette.text),
                     );
@@ -922,10 +938,33 @@ pub fn dashboard_header(
                             .color(palette.accent_dim),
                     );
                 });
-                ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+            };
+            if narrow {
+                ui.horizontal(|ui| {
+                    title_block(ui);
+                });
+                ui.add_space(8.0);
+                ui.horizontal_wrapped(|ui| {
                     actions(ui);
                 });
-            });
+            } else {
+                ui.horizontal(|ui| {
+                    title_block(ui);
+                    ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                        actions(ui);
+                    });
+                });
+            }
+            for (idx, line) in about.iter().enumerate() {
+                let line = line.trim();
+                if line.is_empty() {
+                    continue;
+                }
+                if idx == 0 {
+                    ui.add_space(6.0);
+                }
+                ui.label(egui::RichText::new(line).size(12.0).color(palette.text));
+            }
             if !hint.is_empty() {
                 ui.add_space(4.0);
                 ui.label(egui::RichText::new(hint).size(11.5).color(dim_text(ui)));
@@ -1052,6 +1091,15 @@ pub fn handle_ctrl_wheel(ctx: &egui::Context, current: f32) -> Option<f32> {
 mod tests {
     use super::*;
     use crate::skins::SkinId;
+
+    #[test]
+    fn hero_stacks_buttons_only_when_squeezed() {
+        assert!(!hero_stacks_buttons(1200.0));
+        assert!(!hero_stacks_buttons(760.0));
+        assert!(hero_stacks_buttons(759.0));
+        assert!(hero_stacks_buttons(400.0));
+        assert!(!hero_stacks_buttons(f32::INFINITY));
+    }
 
     #[test]
     fn visuals_follow_the_palette() {

@@ -19,6 +19,7 @@ param(
     [string]$Name = "browse",
     [string]$Keys = "",
     [int]$WaitSeconds = 12,
+    [int]$Width = 0,
     [switch]$HideRail,
     [switch]$ExpandTree
 )
@@ -100,6 +101,7 @@ if ($hwnd -eq [IntPtr]::Zero) {
 Start-Sleep -Seconds $WaitSeconds
 $screen = [System.Windows.Forms.Screen]::PrimaryScreen.WorkingArea
 $winW = [Math]::Min(1240, $screen.Width - 40)
+if ($Width -gt 200) { $winW = [Math]::Min($Width, $screen.Width - 40) }
 $winH = [Math]::Min(760, $screen.Height - 60)
 [void][Win32]::ShowWindow($hwnd, 9)   # SW_RESTORE
 [void][Win32]::SetWindowPos($hwnd, [IntPtr](-1), 20, 20, $winW, $winH, 0x0040)

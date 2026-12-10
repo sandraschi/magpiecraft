@@ -36,6 +36,8 @@ impl AppLocale {
 pub enum Str {
     DashboardHeroTitle,
     DashboardHeroTagline,
+    DashboardHeroAbout1,
+    DashboardHeroAbout2,
     DashboardHeroSub,
     DashPillarVideo,
     DashPillarVideoSub,
@@ -82,6 +84,8 @@ fn en(key: Str) -> &'static str {
     match key {
         Str::DashboardHeroTitle => "MagpieCraft",
         Str::DashboardHeroTagline => "Your libraries, indexed on your own disks",
+        Str::DashboardHeroAbout1 => "A collector's workbench for comics, films, music, books and photos.",
+        Str::DashboardHeroAbout2 => "Everything stays where it is: the catalogue only reads, and every rename, move or delete is a plan you confirm first.",
         Str::DashboardHeroSub => "Run Scan to refresh the catalogue. KPIs below are live from catalogue.db.",
         Str::DashPillarVideo => "Video",
         Str::DashPillarVideoSub => "Films, series, clips",
@@ -122,6 +126,8 @@ fn de(key: Str) -> &'static str {
     match key {
         Str::DashboardHeroTitle => "MagpieCraft",
         Str::DashboardHeroTagline => "Deine Bibliotheken auf eigenen Datenträgern",
+        Str::DashboardHeroAbout1 => "Eine Sammler-Werkbank für Comics, Filme, Musik, Bücher und Fotos.",
+        Str::DashboardHeroAbout2 => "Alles bleibt, wo es ist: Der Katalog liest nur, und jede Umbenennung braucht erst deine Bestätigung.",
         Str::DashboardHeroSub => "Scan aktualisiert den Katalog. Die KPI-Kacheln unten kommen live aus catalogue.db.",
         Str::DashPillarVideo => "Video",
         Str::DashPillarVideoSub => "Filme, Serien, Clips",

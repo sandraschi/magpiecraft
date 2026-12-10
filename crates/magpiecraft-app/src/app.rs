@@ -4367,6 +4367,10 @@ impl MagpieApp {
             palette,
             t(Str::DashboardHeroTitle, loc),
             t(Str::DashboardHeroTagline, loc),
+            &[
+                t(Str::DashboardHeroAbout1, loc),
+                t(Str::DashboardHeroAbout2, loc),
+            ],
             t(Str::DashboardHeroSub, loc),
             |ui| {
                 ui.spacing_mut().item_spacing.x = 6.0;
