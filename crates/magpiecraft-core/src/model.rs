@@ -237,6 +237,10 @@ pub struct ItemView {
     pub series: Option<String>,
     pub series_id: Option<i64>,
     pub volume: Option<String>,
+    /// Classical filename analysis (opus, movement, performer). Present only
+    /// for audio items where the name carries catalogue markers.
+    #[serde(default)]
+    pub classical: Option<crate::classical::ClassicalInfo>,
     /// Effective reading direction after library, series and item rules.
     pub rtl: bool,
     /// Scan page minus printed page, remembered per item.

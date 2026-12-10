@@ -77,13 +77,18 @@ pub fn tools() -> Value {
         tool(
             "media_search",
             "Search the whole catalogue. Operation search: every word must match; mode auto tries FTS5 prefix \
-             matching first and falls back to substring matching. Operation item: full record for one key. \
-             Operation enrichment: harvested Plex/Jellyfin/Calibre rows for the inspector.",
+             matching first and falls back to substring matching. Operation item: full record for one key \
+             (audio items carry a classical breakdown: opus/catalogue number, movement, performer). \
+             Operation enrichment: harvested Plex/Jellyfin/Calibre rows for the inspector. \
+             Operation parse_classical: analyse one classical file name (opus, movement, performer) \
+             without touching the disk; needs name plus optional parent path.",
             json!({
-                "operation": ops(&["search", "item", "enrichment"]),
+                "operation": ops(&["search", "item", "enrichment", "parse_classical"]),
                 "query": { "type": "string", "description": "search: words to find" },
                 "limit": { "type": "integer", "description": "search: result cap (default from settings, 300)" },
                 "mode": { "type": "string", "description": "search: auto, fts or substring" },
+                "name": { "type": "string", "description": "parse_classical: file name with or without extension" },
+                "parent": { "type": "string", "description": "parse_classical: parent path inside the library, for composer context" },
                 "key": key
             }),
             &["operation"]
@@ -440,6 +445,10 @@ pub fn to_command(name: &str, args: &Value) -> Result<Command, String> {
             },
             "enrichment" => Command::ItemEnrichment {
                 key: req_str(args, "key")?,
+            },
+            "parse_classical" | "parse.classical" => Command::ParseClassical {
+                name: req_str(args, "name")?,
+                parent: opt_str(args, "parent"),
             },
             other => return Err(format!("unknown media_search operation: {other}")),
         },

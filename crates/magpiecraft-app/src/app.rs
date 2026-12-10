@@ -3565,6 +3565,35 @@ impl MagpieApp {
                                     .push(("Series".to_string(), series.clone()));
                             }
                         }
+                        if let Some(info) = &item.classical {
+                            if let Some(composer) = &info.composer {
+                                self.inspect_rows
+                                    .push(("Composer".to_string(), composer.clone()));
+                            }
+                            if let Some(work) = &info.work {
+                                if !work.is_empty() {
+                                    self.inspect_rows.push(("Work".to_string(), work.clone()));
+                                }
+                            }
+                            if let Some(cat) = &info.catalogue {
+                                self.inspect_rows.push(("Opus".to_string(), cat.clone()));
+                            }
+                            if let Some(n) = info.movement_no {
+                                let label = match &info.movement_title {
+                                    Some(t) if !t.is_empty() => format!("{n}. {t}"),
+                                    _ => n.to_string(),
+                                };
+                                self.inspect_rows.push(("Movement".to_string(), label));
+                            }
+                            if let Some(perf) = &info.performer {
+                                self.inspect_rows
+                                    .push(("Performer".to_string(), perf.clone()));
+                            }
+                            if let Some(year) = info.year {
+                                self.inspect_rows
+                                    .push(("Year".to_string(), year.to_string()));
+                            }
+                        }
                         self.inspect_rows
                             .push(("Container".to_string(), item.container.as_str().to_string()));
                         if item.kind.is_handed_off() {

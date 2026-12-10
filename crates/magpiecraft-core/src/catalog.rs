@@ -920,6 +920,16 @@ impl Catalog {
             series: row.series_title.clone(),
             series_id: row.series_id,
             volume: row.volume.clone(),
+            classical: if kind == MediaKind::Audio {
+                let info = crate::classical::parse_classical_filename(&row.name, &row.parent);
+                if info.is_empty() {
+                    None
+                } else {
+                    Some(info)
+                }
+            } else {
+                None
+            },
             rtl: effective_rtl(lib, row),
             page_offset: row.page_offset,
             confidence: row.confidence,

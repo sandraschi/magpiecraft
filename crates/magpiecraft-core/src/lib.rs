@@ -6,6 +6,7 @@
 
 pub mod backup;
 pub mod catalog;
+pub mod classical;
 pub mod command;
 pub mod config;
 pub mod cover;
@@ -24,6 +25,7 @@ pub mod subs;
 pub mod verify;
 
 pub use catalog::{Catalog, SearchMode};
+pub use classical::{parse_classical_filename, ClassicalInfo};
 pub use command::{dispatch, Command};
 pub use config::{load_settings, save_settings, Paths, Settings, SkinId};
 pub use enrichment::{is_enrichment_stale, ItemEnrichmentSummary, DEFAULT_ENRICHMENT_STALE_DAYS};

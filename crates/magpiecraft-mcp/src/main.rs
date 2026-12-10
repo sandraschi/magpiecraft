@@ -355,6 +355,15 @@ enum Cmd {
         #[arg(long, default_value_t = 200)]
         limit: usize,
     },
+    /// Analyse one classical file name: opus/catalogue number, movement,
+    /// performer and track number. Pure string work, no disk or network.
+    ParseClassical {
+        /// File name with or without extension.
+        name: String,
+        /// Parent path inside the library, for composer context.
+        #[arg(long)]
+        parent: Option<String>,
+    },
     /// Build a rename plan. Nothing changes until the plan is applied.
     PlanRename {
         library: Option<String>,
@@ -870,6 +879,13 @@ fn build(cmd: &Cmd, json_mode: bool) -> Result<(&'static str, Command), String> 
                 limit: *limit,
             },
         ),
+        Cmd::ParseClassical { name, parent } => {
+            let c = Command::ParseClassical {
+                name: name.clone(),
+                parent: parent.clone(),
+            };
+            (c.id(), c)
+        }
         Cmd::Onboard { only }
             if only
                 .as_deref()

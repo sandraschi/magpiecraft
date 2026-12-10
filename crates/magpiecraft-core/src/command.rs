@@ -286,6 +286,12 @@ pub enum Command {
         roots: Option<Vec<String>>,
         media_folder: Option<String>,
     },
+    /// Analyse one classical file name: opus/catalogue number, movement,
+    /// performer and track number. Pure string work, no disk or network.
+    ParseClassical {
+        name: String,
+        parent: Option<String>,
+    },
 }
 
 impl Command {
@@ -361,6 +367,7 @@ impl Command {
             Command::PosterImport { .. } => "poster.import",
             Command::PosterSweep { .. } => "poster.sweep",
             Command::ProposeLibraries { .. } => "propose.libraries",
+            Command::ParseClassical { .. } => "parse.classical",
         }
     }
 }
@@ -770,6 +777,11 @@ fn run(catalog: &mut Catalog, cmd: Command) -> MagpieResult<Value> {
         }
         Command::PosterSweep { library, limit } => {
             to_value(catalog.poster_sweep(library.as_deref(), limit)?)
+        }
+        Command::ParseClassical { name, parent } => {
+            let info =
+                crate::classical::parse_classical_filename(&name, parent.as_deref().unwrap_or(""));
+            to_value(info)
         }
         Command::ProposeLibraries {
             roots,
