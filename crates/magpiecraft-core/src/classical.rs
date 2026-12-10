@@ -37,6 +37,11 @@ pub struct ClassicalInfo {
     /// Trailing paren credit, e.g. `Karajan; BePh 84`. A pure year is not a
     /// performer and stays `None`.
     pub performer: Option<String>,
+    /// Expanded orchestra and ensemble names found in the performer credit,
+    /// e.g. `BePh` becomes `Berlin Philharmonic`. The raw credit stays in
+    /// `performer`; this is the lookup, not a rewrite.
+    #[serde(default)]
+    pub orchestras: Vec<String>,
     /// Four-digit recording or release year found in the name.
     pub year: Option<i32>,
     /// Leading disc-style track number, e.g. the `22` in `22-Beethoven - ...`.
@@ -79,12 +84,14 @@ impl ClassicalInfo {
         }
     }
 
-    /// True when at least a catalogue number or a movement was found.
+    /// True when nothing catalogue-like was found: no work, number, movement
+    /// or recognised ensemble.
     pub fn is_empty(&self) -> bool {
         self.catalogue.is_none()
             && self.movement_no.is_none()
             && self.movement_title.is_none()
             && self.work.is_none()
+            && self.orchestras.is_empty()
     }
 }
 
@@ -118,6 +125,7 @@ pub fn parse_classical_filename(name: &str, parent: &str) -> ClassicalInfo {
     // The work display drops the catalogue token so `op 55` does not repeat.
     let work = work.map(|w| strip_catalogue_token(&w, &catalogue));
     let work = work.filter(|w| !w.is_empty());
+    let orchestras = find_orchestras(&performer_groups);
     ClassicalInfo {
         composer,
         work,
@@ -126,6 +134,7 @@ pub fn parse_classical_filename(name: &str, parent: &str) -> ClassicalInfo {
         movement_no,
         movement_title,
         performer,
+        orchestras,
         year,
         track_no,
     }
@@ -572,6 +581,77 @@ fn stem_contains_name(stem: &str, name: &str) -> bool {
 
 fn is_single_name(t: &str) -> bool {
     !t.contains(' ') && !t.contains(" - ") && t.len() >= 3 && t.len() <= 24
+}
+
+/// Sandra's orchestra and ensemble abbreviations, as written in the trailing
+/// performer credits. Lowercase key, full display name. Only the unambiguous
+/// ones live here: a token must be a standalone word in the credit, so `Bach`
+/// never matches and `opera` never matches `op`.
+const ORCHESTRAS: &[(&str, &str)] = &[
+    ("acsmf", "Academy of St Martin in the Fields"),
+    ("beph", "Berlin Philharmonic"),
+    ("bostonso", "Boston Symphony Orchestra"),
+    ("bostso", "Boston Symphony Orchestra"),
+    ("camac", "Camerata Academica"),
+    ("chiso", "Chicago Symphony Orchestra"),
+    ("chisym", "Chicago Symphony Orchestra"),
+    ("chso", "Chicago Symphony Orchestra"),
+    ("concgebo", "Royal Concertgebouw Orchestra"),
+    ("engchao", "English Chamber Orchestra"),
+    ("engconc", "The English Concert"),
+    ("ensorganum", "Ensemble Organum"),
+    ("hesperion", "Hesperion XX"),
+    ("lcrdc", "La Capella Reial de Catalunya"),
+    ("lonphil", "London Philharmonic Orchestra"),
+    ("lonpho", "London Philharmonic Orchestra"),
+    ("lonsinf", "London Sinfonietta"),
+    ("lso", "London Symphony Orchestra"),
+    ("newphilo", "New Philharmonia Orchestra"),
+    ("nyph", "New York Philharmonic"),
+    ("philo", "Philharmonia Orchestra"),
+    ("quaita", "Quartetto Italiano"),
+    ("runao", "Russian National Orchestra"),
+    ("vieph", "Vienna Philharmonic"),
+    ("wieph", "Vienna Philharmonic"),
+    ("wph", "Vienna Philharmonic"),
+];
+
+fn orchestra_full_name(token: &str) -> Option<&'static str> {
+    let lower = token.to_ascii_lowercase();
+    ORCHESTRAS
+        .iter()
+        .find(|(abbr, _)| *abbr == lower.as_str())
+        .map(|(_, full)| *full)
+}
+
+/// Expanded orchestra names from the trailing performer credits. Scans every
+/// group (performer and year alike: a year has no letters to match), splits
+/// on anything that is not a letter or digit, and looks each standalone
+/// token up in the table. Order of first appearance, no duplicates.
+fn find_orchestras(groups: &[String]) -> Vec<String> {
+    let mut out: Vec<String> = Vec::new();
+    for group in groups {
+        let mut token = String::new();
+        let flush = |token: &mut String, out: &mut Vec<String>| {
+            if token.len() >= 2 {
+                if let Some(full) = orchestra_full_name(token) {
+                    if !out.iter().any(|s| s == full) {
+                        out.push(full.to_string());
+                    }
+                }
+            }
+            token.clear();
+        };
+        for ch in group.chars() {
+            if ch.is_ascii_alphanumeric() {
+                token.push(ch);
+            } else {
+                flush(&mut token, &mut out);
+            }
+        }
+        flush(&mut token, &mut out);
+    }
+    out
 }
 
 /// True when any parent component mentions `head` (either direction), so a
@@ -1099,6 +1179,57 @@ mod tests {
         let p = parse_classical_filename("10 Symphony (SalaAM ReMi LP Mix)", "Marvin Gaye");
         assert!(p.catalogue.is_none());
         assert!(p.is_empty() || p.work.is_some());
+    }
+
+    #[test]
+    fn orchestra_abbreviations_expand() {
+        let p = parse_classical_filename(
+            "Beethoven - Symphony #3 in E flat op 55 'Eroica' - 1 Allegro con brio (Karajan; BePh 84)",
+            "Beethoven/Symphonies",
+        );
+        assert_eq!(p.orchestras, vec!["Berlin Philharmonic".to_string()]);
+        // The raw credit is kept verbatim alongside the expansion.
+        assert_eq!(p.performer.as_deref(), Some("Karajan; BePh 84"));
+    }
+
+    #[test]
+    fn academy_and_english_concert_expand() {
+        let p = parse_classical_filename(
+            "Mozart - Eine kleine Nachtmusik KV 525 - 1 Allegro (Marriner; AcSMF 77)",
+            "Mozart",
+        );
+        assert_eq!(
+            p.orchestras,
+            vec!["Academy of St Martin in the Fields".to_string()]
+        );
+        let q = parse_classical_filename(
+            "Handel - Water Music - 1 Ouverture (Trevor Pinnock; EngConc; 1988)",
+            "Handel",
+        );
+        assert_eq!(q.orchestras, vec!["The English Concert".to_string()]);
+    }
+
+    #[test]
+    fn quartetto_italiano_and_vienna_variants_expand() {
+        let p = parse_classical_filename(
+            "Beethoven - Quartet op 59 - 1 Allegro (QuaIta 70)",
+            "Beethoven/Quartets",
+        );
+        assert_eq!(p.orchestras, vec!["Quartetto Italiano".to_string()]);
+        for credit in ["Levine; ViePh 91", "Dohnanyi; WiePh 76", "Boskovsky, WPh"] {
+            let q = parse_classical_filename(&format!("Strauss - Waltz ({credit})"), "Strauss");
+            assert_eq!(
+                q.orchestras,
+                vec!["Vienna Philharmonic".to_string()],
+                "{credit}"
+            );
+        }
+    }
+
+    #[test]
+    fn pop_credits_match_no_orchestra() {
+        let p = parse_classical_filename("10 Symphony (SalaAM ReMi LP Mix)", "Marvin Gaye");
+        assert!(p.orchestras.is_empty());
     }
 
     #[test]

@@ -3589,6 +3589,10 @@ impl MagpieApp {
                                 self.inspect_rows
                                     .push(("Performer".to_string(), perf.clone()));
                             }
+                            for orch in &info.orchestras {
+                                self.inspect_rows
+                                    .push(("Orchestra".to_string(), orch.clone()));
+                            }
                             if let Some(year) = info.year {
                                 self.inspect_rows
                                     .push(("Year".to_string(), year.to_string()));
