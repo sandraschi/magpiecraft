@@ -303,6 +303,13 @@ pub enum Command {
         name: String,
         parent: Option<String>,
     },
+    /// Identify the CD for one track through MusicBrainz (read-only API):
+    /// work, conductor and year become a recording search, releases come
+    /// back as CD candidates and the pick is stored as `musicbrainz`
+    /// enrichment for the inspector.
+    CdIdentify {
+        key: String,
+    },
 }
 
 impl Command {
@@ -380,6 +387,7 @@ impl Command {
             Command::PosterSweep { .. } => "poster.sweep",
             Command::ProposeLibraries { .. } => "propose.libraries",
             Command::ParseClassical { .. } => "parse.classical",
+            Command::CdIdentify { .. } => "cd.identify",
         }
     }
 }
@@ -808,6 +816,7 @@ fn run(catalog: &mut Catalog, cmd: Command) -> MagpieResult<Value> {
                 crate::classical::parse_classical_filename(&name, parent.as_deref().unwrap_or(""));
             to_value(info)
         }
+        Command::CdIdentify { key } => catalog.identify_cd(&key),
         Command::ProposeLibraries {
             roots,
             media_folder,
@@ -957,6 +966,21 @@ mod tests {
             }
             .id(),
             "search"
+        );
+        assert_eq!(
+            Command::ParseClassical {
+                name: "x".into(),
+                parent: None
+            }
+            .id(),
+            "parse.classical"
+        );
+        assert_eq!(
+            Command::CdIdentify {
+                key: "lib:1|x.mp3".into()
+            }
+            .id(),
+            "cd.identify"
         );
         assert_eq!(
             Command::SeriesRtl {

@@ -12,6 +12,7 @@ pub mod apps;
 pub mod calibre;
 pub mod immich;
 pub mod jellyfin;
+pub mod musicbrainz;
 pub mod plex;
 
 use serde::{Deserialize, Serialize};

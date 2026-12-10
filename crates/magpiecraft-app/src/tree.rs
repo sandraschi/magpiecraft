@@ -68,6 +68,20 @@ fn drive_of(root: &str) -> String {
     }
 }
 
+/// Shorten a tree label with an ellipsis so long file names cannot paint
+/// past the sidebar into the browser area. Width is approximated at 7 px
+/// per glyph; CJK-heavy names truncate earlier rather than spilling.
+pub fn truncate_leaf_label(text: &str, width: f32) -> String {
+    let max_chars = ((width / 7.0) as usize).max(8);
+    let count = text.chars().count();
+    if count <= max_chars {
+        return text.to_string();
+    }
+    let keep = max_chars.saturating_sub(1);
+    let head: String = text.chars().take(keep).collect();
+    format!("{head}…")
+}
+
 /// Strip a redundant parent prefix from a child label (`Rachmaninov - Concerto` -> `Concerto`).
 pub fn scrub_child_label(parent_name: &str, raw: &str) -> String {
     let parent = parent_name.trim();
@@ -421,7 +435,9 @@ fn show_kids(
         let fkey = folder.key.clone();
         let fexpanded = *tree.expanded.get(&fkey).unwrap_or(&false);
         let is_current = browse_key.as_deref() == Some(fkey.as_str());
-        let folder_label = scrub_child_label(scrub_parent, &folder.name);
+        let row_w = (ui.max_rect().width() - 28.0).max(48.0);
+        let folder_label =
+            truncate_leaf_label(&scrub_child_label(scrub_parent, &folder.name), row_w);
         ui.horizontal(|ui| {
             let glyph = if fexpanded { "v" } else { ">" };
             if ui.small_button(glyph).clicked() {

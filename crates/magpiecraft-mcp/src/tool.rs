@@ -81,9 +81,11 @@ pub fn tools() -> Value {
              (audio items carry a classical breakdown: opus/catalogue number, movement, performer). \
              Operation enrichment: harvested Plex/Jellyfin/Calibre rows for the inspector. \
              Operation parse_classical: analyse one classical file name (opus, movement, performer) \
-             without touching the disk; needs name plus optional parent path.",
+             without touching the disk; needs name plus optional parent path. \
+             Operation cd_identify: identify the CD for one track through the read-only MusicBrainz \
+             API (one request per second); the pick is stored as musicbrainz enrichment.",
             json!({
-                "operation": ops(&["search", "item", "enrichment", "parse_classical"]),
+                "operation": ops(&["search", "item", "enrichment", "parse_classical", "cd_identify"]),
                 "query": { "type": "string", "description": "search: words to find" },
                 "limit": { "type": "integer", "description": "search: result cap (default from settings, 300)" },
                 "mode": { "type": "string", "description": "search: auto, fts or substring" },
@@ -456,6 +458,9 @@ pub fn to_command(name: &str, args: &Value) -> Result<Command, String> {
                 name: req_str(args, "name")?,
                 parent: opt_str(args, "parent"),
             },
+            "cd_identify" | "cd.identify" => Command::CdIdentify {
+                key: req_str(args, "key")?,
+            },
             other => return Err(format!("unknown media_search operation: {other}")),
         },
         "media_read" => match op.as_str() {
@@ -777,6 +782,18 @@ mod tests {
         )
         .unwrap();
         assert_eq!(enrich.id(), "item.enrichment");
+        let cd = to_command(
+            "media_search",
+            &json!({"operation":"cd_identify","key":"lib:27|Beethoven/x.mp3"}),
+        )
+        .unwrap();
+        assert_eq!(cd.id(), "cd.identify");
+        let parse = to_command(
+            "media_search",
+            &json!({"operation":"parse_classical","name":"Beethoven - Symphony op 67 - 1"}),
+        )
+        .unwrap();
+        assert_eq!(parse.id(), "parse.classical");
         assert!(to_command("media_posters", &json!({"operation":"nope"})).is_err());
     }
 

@@ -385,6 +385,12 @@ enum Cmd {
         #[arg(long)]
         parent: Option<String>,
     },
+    /// Identify the CD for one track through MusicBrainz (read-only API).
+    /// Throttled to one request per second with the fleet user agent.
+    CdIdentify {
+        /// Item key, for example lib:27|Beethoven/Symphony No. 5/...
+        key: String,
+    },
     /// Build a rename plan. Nothing changes until the plan is applied.
     PlanRename {
         library: Option<String>,
@@ -905,6 +911,10 @@ fn build(cmd: &Cmd, json_mode: bool) -> Result<(&'static str, Command), String> 
                 name: name.clone(),
                 parent: parent.clone(),
             };
+            (c.id(), c)
+        }
+        Cmd::CdIdentify { key } => {
+            let c = Command::CdIdentify { key: key.clone() };
             (c.id(), c)
         }
         Cmd::Onboard { only }

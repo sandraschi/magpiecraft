@@ -9,6 +9,7 @@ use crate::model::{HarvestReportView, HarvestRunView, HarvestStatusView, ItemKey
 use chrono::{DateTime, Duration, Utc};
 use magpiecraft_store::EnrichmentRow;
 use serde::{Deserialize, Serialize};
+use serde_json::Value;
 use std::collections::HashMap;
 use std::path::PathBuf;
 use std::time::Instant;
@@ -116,7 +117,14 @@ impl Catalog {
     }
 
     pub fn harvest_status(&self) -> MagpieResult<HarvestStatusView> {
-        let sources = ["plex", "jellyfin", "calibre", "immich", "audible"];
+        let sources = [
+            "plex",
+            "jellyfin",
+            "calibre",
+            "immich",
+            "audible",
+            "musicbrainz",
+        ];
         let mut last_runs = Vec::new();
         let mut stored_counts = Vec::new();
         for source in sources {
@@ -436,6 +444,157 @@ impl Catalog {
         })
     }
 
+    /// Identify the CD for one track through MusicBrainz: work, conductor
+    /// (or composer) and year from the filename parse become a `recording`
+    /// search, and the releases the recording appears on come back as CD
+    /// candidates. The pick is persisted as `musicbrainz` enrichment, so the
+    /// inspector shows it next to the Plex rows. Classical needs this
+    /// work-first shape: a pop-style "song plus artist" query misses, because
+    /// MusicBrainz files classical under works and recordings with the
+    /// conductor, orchestra and soloists as linked artists.
+    pub fn identify_cd(&mut self, key: &str) -> MagpieResult<Value> {
+        use crate::classical::parse_classical_filename;
+        use serde_json::json;
+        let started = Utc::now().to_rfc3339_opts(chrono::SecondsFormat::Secs, true);
+        let t0 = Instant::now();
+        let finish = |matched: usize,
+                      stored: usize,
+                      missed: usize,
+                      failed: usize,
+                      detail: Option<&str>|
+         -> MagpieResult<()> {
+            let finished = Utc::now().to_rfc3339_opts(chrono::SecondsFormat::Secs, true);
+            self.store().record_harvest_run(
+                "musicbrainz",
+                &started,
+                &finished,
+                matched,
+                stored,
+                missed,
+                failed,
+                usize::try_from(t0.elapsed().as_millis()).unwrap_or(usize::MAX),
+                detail,
+            )?;
+            Ok(())
+        };
+        let parsed = ItemKey::parse(key)
+            .ok_or_else(|| MagpieError::invalid(format!("bad item key: {key}")))?;
+        let lib = self
+            .store()
+            .libraries()?
+            .into_iter()
+            .find(|l| l.id == parsed.library_id)
+            .ok_or_else(|| MagpieError::not_found(format!("no library {}", parsed.library_id)))?;
+        let row = self
+            .store()
+            .item_by_rel(lib.id, &parsed.rel)?
+            .ok_or_else(|| MagpieError::not_found(format!("no item at {key}")))?;
+        if row.missing {
+            return Err(MagpieError::not_found(format!("{key} is not on disk")));
+        }
+        let info = parse_classical_filename(&row.name, &row.parent);
+        let work = info.work.clone().filter(|w| !w.is_empty()).or_else(|| {
+            // A bare catalogue number is still a work handle (`D 795` finds
+            // Die schöne Müllerin where the file name carries no title).
+            info.catalogue.clone()
+        });
+        let Some(work) = work.filter(|w| !w.trim().is_empty()) else {
+            finish(0, 0, 1, 0, Some("no work title in the file name"))?;
+            return Err(MagpieError::invalid(format!(
+                "no classical work in {key}: nothing to look up"
+            )));
+        };
+        let artist = info
+            .conductor
+            .clone()
+            .or_else(|| info.composer.clone())
+            .map(|a| a.trim().to_string())
+            .filter(|a| !a.is_empty());
+        let (candidates, pick) = magpiecraft_tools::musicbrainz::identify_cd(
+            &work,
+            info.conductor.as_deref(),
+            info.composer.as_deref(),
+            info.year,
+        )
+        .map_err(|e| match e {
+            magpiecraft_tools::ToolError::Missing(msg) => MagpieError::not_configured(msg),
+            other => MagpieError::Tool(other),
+        })?;
+        if candidates.is_empty() {
+            finish(0, 0, 1, 0, Some(&format!("no release for {work}")))?;
+            return Ok(json!({
+                "work": work,
+                "artist": artist,
+                "year": info.year,
+                "candidates": [],
+                "note": "musicbrainz knows no release for this work and artist",
+            }));
+        }
+        let harvested_at = started.clone();
+        let mut stored = 0usize;
+        if let Some(best) = &pick {
+            let payload = EnrichmentPayload {
+                title: Some(best.release.clone()),
+                authors: if best.artist.is_empty() {
+                    Vec::new()
+                } else {
+                    vec![best.artist.clone()]
+                },
+                year: best.year,
+                summary: Some(best.recording.clone()),
+                match_note: Some(format!(
+                    "musicbrainz release {} (score {}, read-only API)",
+                    if best.release_id.is_empty() {
+                        "unknown-id"
+                    } else {
+                        &best.release_id
+                    },
+                    best.score,
+                )),
+                ..EnrichmentPayload::default()
+            };
+            if self.persist_enrichment(
+                row.library_id,
+                &row.rel,
+                "musicbrainz",
+                &harvested_at,
+                &payload,
+            ) {
+                stored = 1;
+            }
+        }
+        finish(1, stored, 0, 0, None)?;
+        let top: Vec<Value> = candidates
+            .iter()
+            .take(5)
+            .map(|c| {
+                json!({
+                    "release": c.release,
+                    "release_id": c.release_id,
+                    "recording": c.recording,
+                    "artist": c.artist,
+                    "date": c.date,
+                    "score": c.score,
+                })
+            })
+            .collect();
+        Ok(json!({
+            "work": work,
+            "artist": artist,
+            "year": info.year,
+            "pick": pick.as_ref().map(|b| json!({
+                "release": b.release,
+                "release_id": b.release_id,
+                "recording": b.recording,
+                "artist": b.artist,
+                "date": b.date,
+                "score": b.score,
+            })),
+            "candidates": top,
+            "stored": stored,
+        }))
+    }
+
     fn harvest_calibre(&mut self) -> MagpieResult<HarvestReportView> {
         let started = Utc::now().to_rfc3339_opts(chrono::SecondsFormat::Secs, true);
         let t0 = Instant::now();
@@ -621,6 +780,7 @@ pub fn rows_to_inspector(rows: &[EnrichmentRow]) -> Vec<(String, String)> {
             "calibre" => "Calibre",
             "immich" => "Immich",
             "audible" => "Audible",
+            "musicbrainz" => "MusicBrainz",
             other => other,
         };
         out.push((
