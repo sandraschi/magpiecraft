@@ -4,13 +4,43 @@
 //! between the window and the catalogue. `--smoke` runs the same code headless so
 //! CI can prove the app opens a catalogue and browses it without a GPU.
 
+/// English-as-key lookup into the embedded catalogs (`magpiecraft-core`).
+/// Missing rows show English, never an error; feature work adds English
+/// only, translations arrive as TSV data.
+macro_rules! tl {
+    ($loc:expr, $s:expr) => {
+        magpiecraft_core::i18n::t($loc, $s)
+    };
+}
+
+/// Plural lookup with English one|other forms.
+macro_rules! tln {
+    ($loc:expr, $one:expr, $other:expr, $n:expr) => {
+        magpiecraft_core::i18n::trn($loc, $one, $other, $n)
+    };
+}
+
+/// `{name}` template fill into the embedded catalogs (bidi-safe). Values are
+/// copied because the lookup table only borrows them for the call.
+macro_rules! tlf {
+    ($loc:expr, $template:expr, $($name:expr => $value:expr),* $(,)?) => {{
+        let template: String = magpiecraft_core::i18n::t($loc, $template);
+        let pairs: Vec<(String, String)> =
+            vec![$(($name.to_string(), $value.to_string())),*];
+        let args: Vec<(&str, &str)> = pairs
+            .iter()
+            .map(|(k, v)| (k.as_str(), v.as_str()))
+            .collect();
+        magpiecraft_core::i18n::fmt(&template, &args)
+    }};
+}
+
 mod app;
 mod audio;
 mod chat;
 mod covers;
 mod epub_view;
 mod ffmpeg_setup;
-mod i18n;
 mod library;
 mod onboard;
 mod photo;

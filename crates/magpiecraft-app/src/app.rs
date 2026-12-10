@@ -10,7 +10,6 @@ use crate::audio::{fmt_time, AudioPlayer};
 use crate::chat::{ChatDock, ChatLine};
 use crate::covers::CoverCache;
 use crate::epub_view::EbookView;
-use crate::i18n::{t, AppLocale, Str};
 use crate::library::{self, BrowseState, Nav, Selection};
 use crate::onboard::OnboardState;
 use crate::photo::PhotoView;
@@ -20,6 +19,7 @@ use crate::scrobble::{self, ActiveScrobble};
 use crate::skins::{BackdropStyle, CardDecorStyle, SkinId, SkinPalette};
 use crate::theme::{self, DashKpi, DashMediaPillar};
 use crate::video::VideoView;
+use magpiecraft_core::i18n::Lang;
 use magpiecraft_core::llm::{DiscoveredModel, LlmConfig, LlmProvider};
 use magpiecraft_core::{
     Catalog, HarvestStatusView, LibraryProblemsView, MediaKind, MediaPillar, Paths,
@@ -556,8 +556,13 @@ impl MagpieApp {
         p
     }
 
-    fn locale(&self) -> AppLocale {
-        AppLocale::parse(&self.settings.locale)
+    fn locale(&self) -> Lang {
+        // `auto` follows the OS preferred language; anything unready falls
+        // back to English, never to a guess.
+        match self.settings.locale.trim().to_ascii_lowercase().as_str() {
+            "auto" | "" => magpiecraft_core::i18n::system_lang(),
+            other => Lang::from_code(other),
+        }
     }
 
     fn toggle_reader_fullscreen(&mut self, ctx: &egui::Context) {
@@ -2138,10 +2143,10 @@ impl MagpieApp {
                 {
                     actions.push(Act::Dialog(Dialog::Palette));
                 }
-                if ui.small_button(t(Str::BrowseLibraries, loc)).clicked() {
+                if ui.small_button(tl!(loc, "Browse libraries")).clicked() {
                     actions.push(Act::GoLibraries);
                 }
-                if ui.small_button(t(Str::OpenSettings, loc)).clicked() {
+                if ui.small_button(tl!(loc, "Settings")).clicked() {
                     actions.push(Act::GoSettings);
                 }
             },
@@ -2280,9 +2285,9 @@ impl MagpieApp {
             ) {
                 ui.separator();
                 let fs = if self.reader_fullscreen {
-                    t(Str::ExitFullscreen, self.locale())
+                    tl!(self.locale(), "Exit fullscreen (F11)")
                 } else {
-                    t(Str::Fullscreen, self.locale())
+                    tl!(self.locale(), "Fullscreen (F11)")
                 };
                 if ui.button(fs).clicked() {
                     actions.push(Act::ToggleFullscreen);
@@ -2658,7 +2663,7 @@ impl MagpieApp {
         actions: &mut Vec<Act>,
         library_filter: Option<&str>,
         missing_only: bool,
-        loc: AppLocale,
+        loc: Lang,
     ) {
         let rows: Vec<_> = self
             .library_problems
@@ -2684,7 +2689,7 @@ impl MagpieApp {
                     if ui.small_button("Show all libraries").clicked() {
                         actions.push(Act::ClearProblemsFilter);
                     }
-                } else if ui.small_button(t(Str::OpenOrganise, loc)).clicked() {
+                } else if ui.small_button(tl!(loc, "Renames")).clicked() {
                     actions.push(Act::GoOrganise);
                 }
             });
@@ -2753,11 +2758,11 @@ impl MagpieApp {
         let view = self.organise.clone().unwrap_or_default();
         theme::card(ui, &palette, Some(palette.accent), &self.decor(), |ui| {
             ui.label(
-                egui::RichText::new(t(Str::OrganisePageTitle, loc))
+                egui::RichText::new(tl!(loc, "Renames and review"))
                     .size(19.0)
                     .strong(),
             );
-            ui.label(egui::RichText::new(t(Str::OrganisePageLead, loc)).color(theme::dim_text(ui)));
+            ui.label(egui::RichText::new(tl!(loc, "Uncertain filenames the scanner flagged, rename plans you approve before apply, and a journal to undo. This is not a bulk fix-every-path tool: missing files are tracked separately on the dashboard.")).color(theme::dim_text(ui)));
             ui.add_space(4.0);
             ui.label(
                 "Apply renames only after reading the diff. Deletes go to quarantine; applied plans are journalled and undoable.",
@@ -3165,34 +3170,40 @@ impl MagpieApp {
             ui.add_space(6.0);
             let loc = self.locale();
             ui.label(
-                egui::RichText::new(t(Str::Language, loc))
+                egui::RichText::new(tl!(loc, "Language"))
                     .size(16.0)
                     .strong(),
             );
             ui.horizontal(|ui| {
-                for item in AppLocale::ALL {
-                    let on = self.locale() == item;
-                    if ui.selectable_label(on, item.label()).clicked() && !on {
-                        self.settings.locale = item.id().to_string();
+                let current = self.settings.locale.trim().to_ascii_lowercase();
+                let options = [
+                    ("auto", "Auto (system)"),
+                    ("en", "English"),
+                    ("de", "Deutsch"),
+                ];
+                for (code, label) in options {
+                    let on = current == code;
+                    if ui.selectable_label(on, label).clicked() && !on {
+                        self.settings.locale = code.to_string();
                         self.save_settings();
                     }
                 }
             });
             ui.label(
-                egui::RichText::new(t(Str::WheelReaderHint, loc))
+                egui::RichText::new(tl!(loc, "Fit page: wheel turns pages (Ctrl + wheel zooms the window). Fit width: wheel pans vertically on the page; Ctrl + wheel zooms the page."))
                     .size(12.0)
                     .color(theme::dim_text(ui)),
             );
             ui.add_space(6.0);
             ui.label(
-                egui::RichText::new(t(Str::CardDecor, loc))
+                egui::RichText::new(tl!(loc, "Card edges"))
                     .size(16.0)
                     .strong(),
             );
             ui.horizontal_wrapped(|ui| {
                 let use_skin = self.settings.card_decor.is_empty();
                 if ui
-                    .selectable_label(use_skin, t(Str::SkinDefault, loc))
+                    .selectable_label(use_skin, tl!(loc, "Use skin default"))
                     .clicked()
                 {
                     self.settings.card_decor.clear();
@@ -3208,14 +3219,14 @@ impl MagpieApp {
             });
             ui.add_space(4.0);
             ui.label(
-                egui::RichText::new(t(Str::Backdrop, loc))
+                egui::RichText::new(tl!(loc, "Background pattern"))
                     .size(16.0)
                     .strong(),
             );
             ui.horizontal_wrapped(|ui| {
                 let use_skin = self.settings.backdrop.is_empty();
                 if ui
-                    .selectable_label(use_skin, t(Str::SkinDefault, loc))
+                    .selectable_label(use_skin, tl!(loc, "Use skin default"))
                     .clicked()
                 {
                     self.settings.backdrop.clear();
@@ -4365,31 +4376,31 @@ impl MagpieApp {
         theme::dashboard_header(
             ui,
             palette,
-            t(Str::DashboardHeroTitle, loc),
-            t(Str::DashboardHeroTagline, loc),
+            &tl!(loc, "MagpieCraft"),
+            &tl!(loc, "Your libraries, indexed on your own disks"),
             &[
-                t(Str::DashboardHeroAbout1, loc),
-                t(Str::DashboardHeroAbout2, loc),
+                tl!(loc, "A collector's workbench for comics, films, music, books and photos."),
+                tl!(loc, "Everything stays where it is: the catalogue only reads, and every rename, move or delete is a plan you confirm first."),
             ],
-            t(Str::DashboardHeroSub, loc),
+            &tl!(loc, "Run Scan to refresh the catalogue. KPIs below are live from catalogue.db."),
             |ui| {
                 ui.spacing_mut().item_spacing.x = 6.0;
                 if ui.small_button("Chat").clicked() {
                     actions.push(Act::ShowChat);
                 }
-                if ui.small_button(t(Str::OpenStats, loc)).clicked() {
+                if ui.small_button(tl!(loc, "Statistics")).clicked() {
                     actions.push(Act::GoStats);
                 }
-                if ui.small_button(t(Str::OpenSettings, loc)).clicked() {
+                if ui.small_button(tl!(loc, "Settings")).clicked() {
                     actions.push(Act::GoSettings);
                 }
-                if ui.button(t(Str::GettingStarted, loc)).clicked() {
+                if ui.button(tl!(loc, "Getting started")).clicked() {
                     actions.push(Act::GoOnboarding);
                 }
-                if ui.button(t(Str::ScanAll, loc)).clicked() {
+                if ui.button(tl!(loc, "Scan all libraries")).clicked() {
                     actions.push(Act::ScanAll);
                 }
-                if ui.button(t(Str::BrowseLibraries, loc)).clicked() {
+                if ui.button(tl!(loc, "Browse libraries")).clicked() {
                     actions.push(Act::GoLibraries);
                 }
             },
@@ -4402,25 +4413,25 @@ impl MagpieApp {
         };
         let kpis = [
             DashKpi {
-                label: t(Str::KpiLibraries, loc),
+                label: tl!(loc, "LIBRARIES"),
                 value: stats.libraries.to_string(),
                 sub: "click to browse".to_string(),
                 accent: palette.accent,
             },
             DashKpi {
-                label: t(Str::KpiItems, loc),
+                label: tl!(loc, "ITEMS"),
                 value: stats.items.to_string(),
                 sub: "open the grid".to_string(),
                 accent: palette.kind_comics,
             },
             DashKpi {
-                label: t(Str::KpiPages, loc),
+                label: tl!(loc, "PAGES"),
                 value: stats.pages.to_string(),
-                sub: t(Str::OpenStats, loc).to_string(),
+                sub: tl!(loc, "Statistics").to_string(),
                 accent: palette.kind_manga,
             },
             DashKpi {
-                label: t(Str::KpiMissing, loc),
+                label: tl!(loc, "MISSING"),
                 value: stats.missing.to_string(),
                 sub: missing_sub,
                 accent: if stats.missing > 0 {
@@ -4440,31 +4451,31 @@ impl MagpieApp {
         ui.add_space(10.0);
         let pillars = [
             DashMediaPillar {
-                title: t(Str::DashPillarVideo, loc),
-                subtitle: t(Str::DashPillarVideoSub, loc),
+                title: tl!(loc, "Video"),
+                subtitle: tl!(loc, "Films, series, clips"),
                 count: Self::stats_kind_count(&stats, &["video"]),
-                detail: "in-app viewer (ffmpeg)",
+                detail: tl!(loc, "in-app viewer (ffmpeg)"),
                 accent: palette.kind_video,
             },
             DashMediaPillar {
-                title: t(Str::DashPillarAudio, loc),
-                subtitle: t(Str::DashPillarAudioSub, loc),
+                title: tl!(loc, "Audio"),
+                subtitle: tl!(loc, "Music and spoken word"),
                 count: Self::stats_kind_count(&stats, &["audio"]),
-                detail: "in-app audio bar",
+                detail: tl!(loc, "in-app audio bar"),
                 accent: palette.kind_audio,
             },
             DashMediaPillar {
-                title: t(Str::DashPillarPicture, loc),
-                subtitle: t(Str::DashPillarPictureSub, loc),
+                title: tl!(loc, "Pictures"),
+                subtitle: tl!(loc, "Photos and art files"),
                 count: Self::stats_kind_count(&stats, &["photo"]),
-                detail: "image as its own cover",
+                detail: tl!(loc, "image as its own cover"),
                 accent: palette.kind_photo,
             },
             DashMediaPillar {
-                title: t(Str::DashPillarText, loc),
-                subtitle: t(Str::DashPillarTextSub, loc),
+                title: tl!(loc, "Text"),
+                subtitle: tl!(loc, "Books, comics, manga, magazines"),
                 count: Self::stats_kind_count(&stats, &["ebook", "comics", "manga", "magazines"]),
-                detail: "reader or external",
+                detail: tl!(loc, "reader or external"),
                 accent: palette.kind_comics,
             },
         ];
@@ -4481,7 +4492,7 @@ impl MagpieApp {
 
         theme::card(ui, palette, Some(palette.accent_dim), &decor, |ui| {
             ui.label(
-                egui::RichText::new(t(Str::DashSectionEnrichment, loc))
+                egui::RichText::new(tl!(loc, "Enrichment studio"))
                     .size(17.0)
                     .strong(),
             );
@@ -4509,7 +4520,7 @@ impl MagpieApp {
                 egui::Layout::top_down(egui::Align::Min),
                 |ui| {
                     theme::card(ui, palette, Some(palette.kind_photo), &decor, |ui| {
-                        ui.label(egui::RichText::new(t(Str::DashMetaVisual, loc)).strong());
+                        ui.label(egui::RichText::new(tl!(loc, "Pictures and covers")).strong());
                         if posters.eligible > 0 {
                             ui.label(
                                 egui::RichText::new(format!(
@@ -4568,7 +4579,7 @@ impl MagpieApp {
                 egui::Layout::top_down(egui::Align::Min),
                 |ui| {
                     theme::card(ui, palette, Some(palette.kind_ebook), &decor, |ui| {
-                        ui.label(egui::RichText::new(t(Str::DashMetaFacts, loc)).strong());
+                        ui.label(egui::RichText::new(tl!(loc, "Metadata records")).strong());
                         ui.label(
                             egui::RichText::new(format!("{meta_rows} enrichment rows"))
                                 .size(20.0)
@@ -4633,12 +4644,12 @@ impl MagpieApp {
 
         theme::card(ui, palette, None, &decor, |ui| {
             ui.label(
-                egui::RichText::new(t(Str::DashAgentTitle, loc))
+                egui::RichText::new(tl!(loc, "Agent workflows"))
                     .size(16.0)
                     .strong(),
             );
             ui.label(
-                egui::RichText::new(t(Str::DashAgentSub, loc))
+                egui::RichText::new(tl!(loc, "Chat and MCP skills can search, inspect, plan renames, harvest metadata, and sweep posters. Multi-step autonomous agents are planned; tools you see today are the real surface."))
                     .size(12.0)
                     .color(theme::dim_text(ui)),
             );
@@ -4729,7 +4740,7 @@ impl MagpieApp {
         theme::card(ui, palette, None, &self.decor(), |ui| {
             ui.horizontal(|ui| {
                 ui.label(egui::RichText::new("Curation pipeline").size(16.0).strong());
-                if ui.small_button(t(Str::OpenOrganise, loc)).clicked() {
+                if ui.small_button(tl!(loc, "Renames")).clicked() {
                     actions.push(Act::GoOrganise);
                 }
             });
@@ -5944,6 +5955,7 @@ impl eframe::App for MagpieApp {
                     egui::pos2(content.left() + left_w, content.bottom()),
                 );
                 let sel_key = self.selection.as_ref().map(|s| s.key.as_str());
+                let loc = self.locale();
                 let tree_out = ui.scope_builder(egui::UiBuilder::new().max_rect(left_rect), |ui| {
                     ui.set_min_width(left_rect.width());
                     ui.set_max_width(left_rect.width());
@@ -5959,6 +5971,7 @@ impl eframe::App for MagpieApp {
                                 &mut self.tree_ui,
                                 &self.browse_key,
                                 sel_key,
+                                loc,
                             )
                         })
                         .inner

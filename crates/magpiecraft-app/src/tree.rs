@@ -8,6 +8,7 @@
 
 use crate::library::{SelOpen, Selection};
 use egui::Ui;
+use magpiecraft_core::i18n::Lang;
 use magpiecraft_core::{BrowseView, Catalog, FolderView, ItemView, Library};
 use std::collections::{HashMap, HashSet};
 
@@ -118,6 +119,7 @@ fn request_browse(
     parent_key: &str,
     ui: &mut Ui,
     palette: &crate::skins::SkinPalette,
+    loc: Lang,
 ) {
     if !tree.browse_pending.contains(parent_key) {
         tree.browse_pending.insert(parent_key.to_string());
@@ -126,7 +128,7 @@ fn request_browse(
     ui.horizontal(|ui| {
         ui.spinner();
         ui.label(
-            egui::RichText::new("Loading...")
+            egui::RichText::new(tl!(loc, "Loading..."))
                 .small()
                 .color(palette.text_dim),
         );
@@ -158,6 +160,7 @@ fn tree_selectable_label(
 /// refresh. Whole browse views are cached so a node shows both subfolders
 /// and leaf items (volumes are items, and a comics library is almost all
 /// volumes). Long nodes page (100 rows), filter by name and sort A-Z/Z-A.
+#[allow(clippy::too_many_arguments)] // one node view: ui, skin, engine, state, keys, locale
 pub fn show_tree(
     ui: &mut Ui,
     palette: &crate::skins::SkinPalette,
@@ -166,6 +169,7 @@ pub fn show_tree(
     tree: &mut TreeUi,
     browse_key: &Option<String>,
     selected_key: Option<&str>,
+    loc: Lang,
 ) -> TreeOut {
     let mut out = TreeOut::None;
 
@@ -184,16 +188,16 @@ pub fn show_tree(
     }
 
     ui.horizontal(|ui| {
-        ui.label(egui::RichText::new("Library").strong());
+        ui.label(egui::RichText::new(tl!(loc, "Library")).strong());
         ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-            if ui.small_button("Collapse all").clicked() {
+            if ui.small_button(tl!(loc, "Collapse all")).clicked() {
                 tree.expanded.clear();
                 for drive in &drives {
                     tree.expanded.insert(format!("drive:{drive}"), false);
                 }
                 tree.kids.clear();
             }
-            if ui.small_button("Expand all").clicked() {
+            if ui.small_button(tl!(loc, "Expand all")).clicked() {
                 for drive in &drives {
                     tree.expanded.insert(format!("drive:{drive}"), true);
                     if let Some(libs) = groups.get(drive) {
@@ -205,14 +209,10 @@ pub fn show_tree(
             }
         });
     });
+    let libs_word = tln!(loc, "{n} library", "{n} libraries", libraries.len() as i64);
+    let drives_word = tln!(loc, "{n} drive", "{n} drives", drives.len() as i64);
     ui.label(
-        egui::RichText::new(format!(
-            "{} librar{} on {} drive{}",
-            libraries.len(),
-            if libraries.len() == 1 { "y" } else { "ies" },
-            drives.len(),
-            if drives.len() == 1 { "" } else { "s" },
-        ))
+        egui::RichText::new(tlf!(loc, "{libs} on {drives}", "libs" => libs_word.as_str(), "drives" => drives_word.as_str()))
         .small()
         .color(palette.text_dim),
     );
@@ -234,10 +234,11 @@ pub fn show_tree(
                         tree.expanded.insert(dkey.clone(), !dexpanded);
                     }
                     ui.label(
-                        egui::RichText::new(format!(
-                            "{drive}  ({} librar{})",
-                            libs.len(),
-                            if libs.len() == 1 { "y" } else { "ies" }
+                        egui::RichText::new(tlf!(
+                            loc,
+                            "{drive}  ({libs})",
+                            "drive" => drive.as_str(),
+                            "libs" => tln!(loc, "{n} library", "{n} libraries", libs.len() as i64).as_str()
                         ))
                         .small()
                         .color(palette.text_dim),
@@ -279,7 +280,7 @@ pub fn show_tree(
                             }
                             if !online {
                                 ui.label(
-                                    egui::RichText::new("offline")
+                                    egui::RichText::new(tl!(loc, "offline"))
                                         .size(11.0)
                                         .color(palette.accent),
                                 );
@@ -289,9 +290,11 @@ pub fn show_tree(
                             ui.indent(format!("indent-{}", lib.key), |ui| {
                                 if let Some(err) = tree.errors.get(&lib.key).cloned() {
                                     ui.label(
-                                        egui::RichText::new(format!(
-                                            "cannot list {}: {err}",
-                                            lib.root
+                                        egui::RichText::new(tlf!(
+                                            loc,
+                                            "cannot list {path}: {err}",
+                                            "path" => lib.root.as_str(),
+                                            "err" => err.as_str()
                                         ))
                                         .size(12.0)
                                         .color(palette.accent),
@@ -306,6 +309,7 @@ pub fn show_tree(
                                     Some(&lib.name),
                                     browse_key,
                                     selected_key,
+                                    loc,
                                 ) {
                                     TreeOut::None => {}
                                     other => out = other,
@@ -329,15 +333,16 @@ fn show_kids(
     parent_display: Option<&str>,
     browse_key: &Option<String>,
     selected_key: Option<&str>,
+    loc: Lang,
 ) -> TreeOut {
     let mut out = TreeOut::None;
     if !tree.kids.contains_key(parent_key) {
-        request_browse(tree, parent_key, ui, palette);
+        request_browse(tree, parent_key, ui, palette, loc);
         return out;
     }
     if let Some(err) = tree.errors.get(parent_key).cloned() {
         ui.label(
-            egui::RichText::new(format!("cannot list: {err}"))
+            egui::RichText::new(tlf!(loc, "cannot list: {err}", "err" => err.as_str()))
                 .size(12.0)
                 .color(palette.accent),
         );
@@ -349,7 +354,11 @@ fn show_kids(
         .unwrap_or_else(empty_view);
     if view.folders.is_empty() && view.items.is_empty() {
         if !tree.errors.contains_key(parent_key) {
-            ui.label(egui::RichText::new("empty").small().color(palette.text_dim));
+            ui.label(
+                egui::RichText::new(tl!(loc, "empty"))
+                    .small()
+                    .color(palette.text_dim),
+            );
         }
         return out;
     }
@@ -363,7 +372,7 @@ fn show_kids(
             .add(
                 egui::TextEdit::singleline(field)
                     .desired_width(filter_w)
-                    .hint_text("filter...")
+                    .hint_text(tl!(loc, "filter..."))
                     .id_source(format!("tree-filter-{parent_key}")),
             )
             .changed()
@@ -412,7 +421,7 @@ fn show_kids(
     let total = folders.len() + items.len();
     if total == 0 {
         ui.label(
-            egui::RichText::new(format!("no match for \"{raw}\""))
+            egui::RichText::new(tlf!(loc, "no match for \"{raw}\"", "raw" => raw.as_str()))
                 .small()
                 .color(palette.text_dim),
         );
@@ -459,9 +468,9 @@ fn show_kids(
                         key: fkey.clone(),
                         title: folder.name.clone(),
                         subtitle: if folder.items > 0 {
-                            format!("{} items", folder.items)
+                            tln!(loc, "{n} item", "{n} items", folder.items as i64)
                         } else {
-                            "folder".to_string()
+                            tl!(loc, "folder").to_string()
                         },
                         library: None,
                     },
@@ -479,6 +488,7 @@ fn show_kids(
                     Some(&folder.name),
                     browse_key,
                     selected_key,
+                    loc,
                 ) {
                     TreeOut::None => {}
                     other => out = other,
@@ -525,9 +535,15 @@ fn show_kids(
                 next = next.saturating_sub(1);
             }
             ui.label(
-                egui::RichText::new(format!("{}-{} of {total}", start + 1, end))
-                    .small()
-                    .color(palette.text_dim),
+                egui::RichText::new(tlf!(
+                    loc,
+                    "{start}-{end} of {total}",
+                    "start" => (start + 1).to_string().as_str(),
+                    "end" => end.to_string().as_str(),
+                    "total" => total.to_string().as_str()
+                ))
+                .small()
+                .color(palette.text_dim),
             );
             if ui.small_button(">").clicked() {
                 next = (next + 1).min(pages - 1);

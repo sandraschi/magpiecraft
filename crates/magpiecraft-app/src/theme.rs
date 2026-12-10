@@ -799,8 +799,8 @@ fn pattern_line(palette: &SkinPalette, amount: f32) -> Color32 {
 }
 
 /// One dashboard KPI tile with accent stripe and optional click-through.
-pub struct DashKpi<'a> {
-    pub label: &'a str,
+pub struct DashKpi {
+    pub label: String,
     pub value: String,
     pub sub: String,
     pub accent: Color32,
@@ -840,7 +840,7 @@ pub fn kpi_grid(
                         ui.set_min_width(ui.available_width());
                         ui.horizontal(|ui| {
                             ui.label(
-                                egui::RichText::new(item.label)
+                                egui::RichText::new(item.label.as_str())
                                     .size(11.5)
                                     .color(palette.text_dim),
                             );
@@ -893,7 +893,7 @@ pub fn dashboard_header(
     palette: &SkinPalette,
     title: &str,
     tagline: &str,
-    about: &[&str],
+    about: &[String],
     hint: &str,
     actions: impl FnOnce(&mut egui::Ui),
 ) {
@@ -984,11 +984,11 @@ pub fn dashboard_header(
 }
 
 /// One pillar tile on the dashboard (video, audio, pictures, text).
-pub struct DashMediaPillar<'a> {
-    pub title: &'a str,
-    pub subtitle: &'a str,
+pub struct DashMediaPillar {
+    pub title: String,
+    pub subtitle: String,
     pub count: usize,
-    pub detail: &'a str,
+    pub detail: String,
     pub accent: Color32,
 }
 
@@ -1018,13 +1018,13 @@ pub fn media_pillar_row(
                     let response = card(ui, palette, Some(pillar.accent), decor, |ui| {
                         ui.set_min_width(ui.available_width());
                         ui.label(
-                            egui::RichText::new(pillar.title)
+                            egui::RichText::new(pillar.title.as_str())
                                 .size(13.0)
                                 .strong()
                                 .color(pillar.accent),
                         );
                         ui.label(
-                            egui::RichText::new(pillar.subtitle)
+                            egui::RichText::new(pillar.subtitle.as_str())
                                 .size(11.0)
                                 .color(palette.text_dim),
                         );
@@ -1037,7 +1037,7 @@ pub fn media_pillar_row(
                         );
                         if !pillar.detail.is_empty() {
                             ui.label(
-                                egui::RichText::new(pillar.detail)
+                                egui::RichText::new(pillar.detail.as_str())
                                     .size(11.0)
                                     .color(palette.text_dim),
                             );
