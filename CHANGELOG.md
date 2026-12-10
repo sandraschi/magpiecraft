@@ -2,6 +2,10 @@
 
 All notable changes to MagpieCraft. Newest first. Dates are the day the work landed.
 
+## 0.13.1 - 2026-12-10
+
+- Classical filename analysis (opus, movement, conductor, soloist, orchestras) and MusicBrainz per-track CD lookup; tree leaf bullet and spill fixes; docs sync.
+
 ## 0.13.0 - 2026-12-08
 
 Changes since v0.12.1 (commit subjects, newest first):

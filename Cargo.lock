@@ -1876,7 +1876,7 @@ checksum = "dae608c151f68243f2b000364e1f7b186d9c29845f7d2d85bd31b9ad77ad552b"
 
 [[package]]
 name = "magpie-adapters"
-version = "0.13.0"
+version = "0.13.1"
 dependencies = [
  "serde",
  "serde_json",
@@ -1885,7 +1885,7 @@ dependencies = [
 
 [[package]]
 name = "magpiecraft-app"
-version = "0.13.0"
+version = "0.13.1"
 dependencies = [
  "chrono",
  "clap",
@@ -1909,7 +1909,7 @@ dependencies = [
 
 [[package]]
 name = "magpiecraft-comics"
-version = "0.13.0"
+version = "0.13.1"
 dependencies = [
  "magpiecraft-scan",
  "serde",
@@ -1920,7 +1920,7 @@ dependencies = [
 
 [[package]]
 name = "magpiecraft-core"
-version = "0.13.0"
+version = "0.13.1"
 dependencies = [
  "chrono",
  "image",
@@ -1939,7 +1939,7 @@ dependencies = [
 
 [[package]]
 name = "magpiecraft-health"
-version = "0.13.0"
+version = "0.13.1"
 dependencies = [
  "blake3",
  "magpiecraft-scan",
@@ -1951,7 +1951,7 @@ dependencies = [
 
 [[package]]
 name = "magpiecraft-mcp"
-version = "0.13.0"
+version = "0.13.1"
 dependencies = [
  "chrono",
  "clap",
@@ -1962,14 +1962,14 @@ dependencies = [
 
 [[package]]
 name = "magpiecraft-meta"
-version = "0.13.0"
+version = "0.13.1"
 dependencies = [
  "serde",
 ]
 
 [[package]]
 name = "magpiecraft-scan"
-version = "0.13.0"
+version = "0.13.1"
 dependencies = [
  "serde",
  "thiserror 2.0.21",
@@ -1977,7 +1977,7 @@ dependencies = [
 
 [[package]]
 name = "magpiecraft-sources"
-version = "0.13.0"
+version = "0.13.1"
 dependencies = [
  "serde",
  "thiserror 2.0.21",
@@ -1985,7 +1985,7 @@ dependencies = [
 
 [[package]]
 name = "magpiecraft-store"
-version = "0.13.0"
+version = "0.13.1"
 dependencies = [
  "chrono",
  "rusqlite",
@@ -1995,7 +1995,7 @@ dependencies = [
 
 [[package]]
 name = "magpiecraft-tools"
-version = "0.13.0"
+version = "0.13.1"
 dependencies = [
  "flate2",
  "rusqlite",
