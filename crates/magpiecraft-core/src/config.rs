@@ -383,9 +383,13 @@ impl Settings {
             "buttonbar" | "buttons" | "compact" => self.chrome_menu = "buttonbar".to_string(),
             _ => self.chrome_menu = "menubar".to_string(),
         }
-        if self.locale != "de" {
-            self.locale = "en".to_string();
-        }
+        // The picker offers Auto plus the ready locales; anything else in an
+        // old config file falls back to English, never to a guess.
+        self.locale = match self.locale.trim().to_ascii_lowercase().as_str() {
+            "auto" => "auto".to_string(),
+            "de" => "de".to_string(),
+            _ => "en".to_string(),
+        };
         self.card_decor = self.card_decor.trim().to_ascii_lowercase();
         self.backdrop = self.backdrop.trim().to_ascii_lowercase();
         match self.browse_layout.trim().to_ascii_lowercase().as_str() {
