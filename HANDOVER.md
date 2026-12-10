@@ -10,6 +10,7 @@ Pure-Rust inventory + reader shell for media you already own. One command bus, t
 
 - 0.12: dashboard pillars, enrichment harvest (Plex / Jellyfin / Calibre), poster stats/sweep, browse list/export, shader-first visualizer handoff via butterchurn-mcp, CLI/MCP parity for new commands.
 - butterchurn-mcp: four new GLSL scenes; shader engine accepts MagpieCraft loopback audio URL.
+- 2026-12-10 (Tier 5 chunk 22, lifeboat side): `backup.lifeboat321` command (plan-only 3-2-1 via LifeboatCraft MCP contract), CLI + MCP + 4 unit tests. No execution path by design; musespark's M3 work untouched.
 
 ## Next step (immediate)
 

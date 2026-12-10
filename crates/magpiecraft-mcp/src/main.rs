@@ -343,6 +343,27 @@ enum Cmd {
         #[arg(long, default_value_t = 0)]
         limit: usize,
     },
+    /// Build a 3-2-1 backup plan executed via LifeboatCraft (plan only, nothing runs).
+    BackupLifeboat321 {
+        /// Library folder to back up (must exist).
+        #[arg(long)]
+        library: String,
+        /// Copy-1 local lifeboat repo path.
+        #[arg(long)]
+        local: String,
+        /// Copy-2 NAS/UNC lifeboat repo path.
+        #[arg(long)]
+        nas: String,
+        /// Copy-3 backend URL (opendal:|rclone:|rest:).
+        #[arg(long)]
+        cloud: String,
+        /// Backend option KEY=value (repeatable).
+        #[arg(long)]
+        cloud_opt: Vec<String>,
+        /// Env var holding the lifeboat repo password.
+        #[arg(long, default_value_t = String::new())]
+        password_env: String,
+    },
     /// Set (or clear) the backup roots.
     BackupRoots {
         roots: Vec<String>,
@@ -905,6 +926,24 @@ fn build(cmd: &Cmd, json_mode: bool) -> Result<(&'static str, Command), String> 
                 to: to.clone(),
                 verify: !*fast,
                 limit: *limit,
+            };
+            (c.id(), c)
+        }
+        Cmd::BackupLifeboat321 {
+            library,
+            local,
+            nas,
+            cloud,
+            cloud_opt,
+            password_env,
+        } => {
+            let c = Command::Lifeboat321 {
+                library: library.clone(),
+                local: local.clone(),
+                nas: nas.clone(),
+                cloud: cloud.clone(),
+                cloud_opts: cloud_opt.clone(),
+                password_env: password_env.clone(),
             };
             (c.id(), c)
         }

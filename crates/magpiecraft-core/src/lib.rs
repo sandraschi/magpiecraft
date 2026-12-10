@@ -14,6 +14,7 @@ pub mod drives;
 pub mod enrichment;
 pub mod error;
 pub mod images;
+pub mod lifeboat;
 pub mod llm;
 pub mod model;
 pub mod neardupe;

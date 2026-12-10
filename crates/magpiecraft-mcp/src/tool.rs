@@ -142,10 +142,11 @@ pub fn tools() -> Value {
              and manifest_verify: checksum manifests for bitrot detection. verify_status: which libraries are \
              due for a re-check and what the last run found. verify_run: write the baseline on the first run, \
              compare afterwards, and record every run. inspect: ffprobe technical details for one file. \
+             backup_lifeboat321: 3-2-1 backup plan executed via LifeboatCraft (plan only, nothing runs). \
              drive_health: physical disks behind the libraries with warnings. Files \
              are only ever read.",
             json!({
-                "operation": ops(&["duplicates", "hash", "manifest_write", "manifest_verify", "inspect", "verify_status", "verify_run", "backup_status", "backup_plan", "near_duplicates", "drive_health"]),
+                "operation": ops(&["duplicates", "hash", "manifest_write", "manifest_verify", "inspect", "verify_status", "verify_run", "backup_status", "backup_plan", "backup_lifeboat321", "near_duplicates", "drive_health"]),
                 "library": library,
                 "limit": { "type": "integer", "description": "duplicates: group cap (default 200)" },
                 "key": key,
@@ -155,7 +156,12 @@ pub fn tools() -> Value {
                 "every_days": { "type": "integer", "description": "verify: re-check interval in days (default 30)" },
                 "force": { "type": "boolean", "description": "verify_run: verify even when not due" },
                 "to": { "type": "string", "description": "backup_plan: the backup root, e.g. E:/Media" },
-                "verify": { "type": "boolean", "description": "backup_plan: checksum every copy (default true)" }
+                "verify": { "type": "boolean", "description": "backup_plan: checksum every copy (default true)" },
+                "local": { "type": "string", "description": "backup_lifeboat321: copy-1 local lifeboat repo path" },
+                "nas": { "type": "string", "description": "backup_lifeboat321: copy-2 NAS/UNC lifeboat repo path" },
+                "cloud": { "type": "string", "description": "backup_lifeboat321: copy-3 backend URL (opendal:|rclone:|rest:)" },
+                "cloud_opt": { "type": "array", "description": "backup_lifeboat321: backend options as KEY=value strings" },
+                "password_env": { "type": "string", "description": "backup_lifeboat321: env var holding the lifeboat repo password" }
             }),
             &["operation"]
         ),
@@ -516,6 +522,23 @@ pub fn to_command(name: &str, args: &Value) -> Result<Command, String> {
                 to: req_str(args, "to")?,
                 verify: opt_bool(args, "verify").unwrap_or(true),
                 limit: opt_usize(args, "limit").unwrap_or(0),
+            },
+            "backup_lifeboat321" | "backup.lifeboat321" => Command::Lifeboat321 {
+                library: req_str(args, "library")?,
+                local: req_str(args, "local")?,
+                nas: req_str(args, "nas")?,
+                cloud: req_str(args, "cloud")?,
+                cloud_opts: args
+                    .get("cloud_opt")
+                    .and_then(|v| v.as_array())
+                    .map(|a| {
+                        a.iter()
+                            .filter_map(|v| v.as_str())
+                            .map(str::to_string)
+                            .collect()
+                    })
+                    .unwrap_or_default(),
+                password_env: opt_str(args, "password_env").unwrap_or_default(),
             },
             "near_duplicates" | "near.duplicates" | "near_dupes" => Command::NearDuplicates {
                 limit: opt_usize(args, "limit").unwrap_or(200),

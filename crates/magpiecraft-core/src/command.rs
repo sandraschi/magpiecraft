@@ -240,6 +240,17 @@ pub enum Command {
         verify: bool,
         limit: usize,
     },
+    /// Build a 3-2-1 backup plan executed via LifeboatCraft (Tier 5 chunk 22
+    /// glue). Pure plan data: the ordered LifeboatCraft MCP calls. Nothing is
+    /// copied, no network, no writes.
+    Lifeboat321 {
+        library: String,
+        local: String,
+        nas: String,
+        cloud: String,
+        cloud_opts: Vec<String>,
+        password_env: String,
+    },
     /// Build (but do not apply) a rename plan.
     PlanRename {
         library: Option<String>,
@@ -345,6 +356,7 @@ impl Command {
             Command::VerifyRun { .. } => "verify.run",
             Command::BackupStatus => "backup.status",
             Command::BackupRoots { .. } => "backup.roots",
+            Command::Lifeboat321 { .. } => "backup.lifeboat321",
             Command::NearDuplicates { .. } => "dupes.near",
             Command::PlanBackup { .. } => "backup.plan",
             Command::Subs { .. } => "subs",
@@ -724,6 +736,19 @@ fn run(catalog: &mut Catalog, cmd: Command) -> MagpieResult<Value> {
         } => catalog.verify_run(library.as_deref(), every_days, force),
         Command::BackupStatus => catalog.backup_status(),
         Command::BackupRoots { roots, clear } => catalog.set_backup_roots(&roots, clear),
+        Command::Lifeboat321 {
+            library,
+            local,
+            nas,
+            cloud,
+            cloud_opts,
+            password_env,
+        } => {
+            let opts = crate::lifeboat::parse_opts(&cloud_opts)
+                .map_err(crate::error::MagpieError::Invalid)?;
+            crate::lifeboat::plan_321(&library, &local, &nas, &cloud, &opts, &password_env)
+                .map_err(crate::error::MagpieError::Invalid)
+        }
         Command::NearDuplicates { limit } => catalog.near_duplicates(limit),
         Command::PlanBackup {
             library,
