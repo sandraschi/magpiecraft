@@ -16,7 +16,7 @@ magpiecraft-comics = { path = "../magpiecraft-comics" }
 magpiecraft-health = { path = "../magpiecraft-health" }
 magpiecraft-tools = { path = "../magpiecraft-tools" }
 magpiecraft-sources = { path = "../magpiecraft-sources" }
-craft-i18n-tsv = { path = "../../../craft-biz/crates/craft-i18n-tsv" }
+craft-i18n = { git = "https://github.com/storytold/craft-libs", rev = "249a41bd9306a1b34330ac94e596a1a8b881378a" }
 serde.workspace = true
 serde_json.workspace = true
 thiserror.workspace = true
