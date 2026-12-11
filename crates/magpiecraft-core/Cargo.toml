@@ -16,7 +16,7 @@ magpiecraft-comics = { path = "../magpiecraft-comics" }
 magpiecraft-health = { path = "../magpiecraft-health" }
 magpiecraft-tools = { path = "../magpiecraft-tools" }
 magpiecraft-sources = { path = "../magpiecraft-sources" }
-sys-locale = "0.3"
+craft-i18n-tsv = { path = "../../../craft-biz/crates/craft-i18n-tsv" }
 serde.workspace = true
 serde_json.workspace = true
 thiserror.workspace = true

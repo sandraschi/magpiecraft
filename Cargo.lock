@@ -678,6 +678,13 @@ dependencies = [
 ]
 
 [[package]]
+name = "craft-i18n-tsv"
+version = "0.1.0"
+dependencies = [
+ "sys-locale",
+]
+
+[[package]]
 name = "crc32fast"
 version = "1.5.6"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -1923,6 +1930,7 @@ name = "magpiecraft-core"
 version = "0.13.1"
 dependencies = [
  "chrono",
+ "craft-i18n-tsv",
  "image",
  "magpiecraft-comics",
  "magpiecraft-health",
@@ -1933,7 +1941,6 @@ dependencies = [
  "rusqlite",
  "serde",
  "serde_json",
- "sys-locale",
  "thiserror 2.0.21",
  "zip 2.6.1",
 ]

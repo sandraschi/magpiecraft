@@ -86,6 +86,8 @@ struct Cli {
 
 fn main() -> std::process::ExitCode {
     let cli = Cli::parse();
+    // Install the translation catalogs before anything draws.
+    magpiecraft_core::i18n::init();
     let paths = match cli.home.as_deref() {
         Some(home) => Paths::at(home),
         None => Paths::discover(),
