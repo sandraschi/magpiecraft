@@ -66,6 +66,18 @@
 @plural	{n} item|{n} items	{n} item|{n} items
 @plural	{n} library|{n} libraries	{n} library|{n} libraries
 @plural	{n} drive|{n} drives	{n} drive|{n} drives
+	image zoom {pct}%	image zoom {pct}%
+	Selected: {title}	Selected: {title}
+	Keep chat transcripts (per-day files, no keys)	Keep chat transcripts (per-day files, no keys)
+	optional extra instructions for the chat	optional extra instructions for the chat
+	Search whole collection (/)	Search whole collection (/)
+	Skin: Baroque Velvet	Skin: Baroque Velvet
+	Skin: Magpie Ink	Skin: Magpie Ink
+	Skin: Paper Library	Skin: Paper Library
+	Skin: Neon Shelf	Skin: Neon Shelf
+	Skin: Forest Stacks	Skin: Forest Stacks
+	Skin: Sepia Desk	Skin: Sepia Desk
+	Skin: Midnight Archive	Skin: Midnight Archive
 	Filter	Filter
 	narrow this folder	narrow this folder
 	View	View
@@ -105,6 +117,29 @@
 	Nothing readable here.	Nothing readable here.
 	This folder holds no indexed items. If files are there, run File > Scan all libraries.	This folder holds no indexed items. If files are there, run File > Scan all libraries.
 	No matches. Try fewer words, or the substring mode.	No matches. Try fewer words, or the substring mode.
+	No libraries yet. Add the first folder below.	No libraries yet. Add the first folder below.
+	Chat may call read-only tools	Chat may call read-only tools
+	Chat instructions	Chat instructions
+	Prompt sent to the model	Prompt sent to the model
+	Ask about your collection. Grounded in this catalogue, never the internet. Reads run read-only tools; writes live in the app, the CLI and MCP.	Ask about your collection. Grounded in this catalogue, never the internet. Reads run read-only tools; writes live in the app, the CLI and MCP.
+	Ask about your collection (Enter sends, Shift+Enter newline)	Ask about your collection (Enter sends, Shift+Enter newline)
+	ui zoom {pct}%	ui zoom {pct}%
+	click to browse	click to browse
+	open the grid	open the grid
+	Open Chat	Open Chat
+	Ask: posters	Ask: posters
+	Ask: harvest	Ask: harvest
+	Ask: hygiene	Ask: hygiene
+	Tools (MCP)	Tools (MCP)
+	Open in browse	Open in browse
+	Open Renames page	Open Renames page
+	Dashboard: the landing page. Global totals, drives with free-space bars, the curation pipeline, warnings.	Dashboard: the landing page. Global totals, drives with free-space bars, the curation pipeline, warnings.
+	Metadata providers keep their own terms; see docs/ATTRIBUTION.md.	Metadata providers keep their own terms; see docs/ATTRIBUTION.md.
+	Open Butterchurn (MilkDrop) in the browser, synced to this track	Open Butterchurn (MilkDrop) in the browser, synced to this track
+	opened in {player}	opened in {player}
+	opened in {player} at {position}	opened in {player} at {position}
+	cancelling scan...	cancelling scan...
+	cannot open: {err}	cannot open: {err}
 	Welcome to MagpieCraft	Welcome to MagpieCraft
 	Checking...	Checking...
 	Check again	Check again
@@ -248,3 +283,201 @@
 	Lookup failed	Lookup failed
 	Single-click any card or tree node to inspect it here. Double-click or Enter opens it.	Single-click any card or tree node to inspect it here. Double-click or Enter opens it.
 @plural	{n} folder|{n} folders	{n} folder|{n} folders
+	< Library	< Library
+	Fullscreen	Fullscreen
+	Exit fullscreen	Exit fullscreen
+	Prev	Prev
+	Next	Next
+	Two-page spread, cover alone (T)	Two-page spread, cover alone (T)
+	Top and bottom halves enlarged, 12 percent overlap (H)	Top and bottom halves enlarged, 12 percent overlap (H)
+	RTL	RTL
+	Right to left reading (R)	Right to left reading (R)
+	Fit: page	Fit: page
+	Fit: width	Fit: width
+	Fit page: wheel turns pages. Fit width: wheel pans vertically; Ctrl + wheel zooms the page.	Fit page: wheel turns pages. Fit width: wheel pans vertically; Ctrl + wheel zooms the page.
+	Offset	Offset
+	Printed page	Printed page
+	no.	no.
+	reading direction not saved: {err}	reading direction not saved: {err}
+	offset not saved: {err}	offset not saved: {err}
+	sec	sec
+	Loading photo...	Loading photo...
+	No photo is open.	No photo is open.
+	No book is open.	No book is open.
+	Left/Right page - Esc back - F11 fullscreen	Left/Right page - Esc back - F11 fullscreen
+	(empty page)	(empty page)
+	Chapter	Chapter
+	Page	Page
+	Wheel zoom / Space play / Left-Right / F11 fullscreen / Esc back	Wheel zoom / Space play / Left-Right / F11 fullscreen / Esc back
+	Back to library	Back to library
+	Space play/pause - Left/Right 6 s - F11 fullscreen - Esc exit	Space play/pause - Left/Right 6 s - F11 fullscreen - Esc exit
+	Loading video...	Loading video...
+	Paused	Paused
+	(none)	(none)
+	Subtitles	Subtitles
+	Off	Off
+	F11 fullscreen	F11 fullscreen
+	No video is open.	No video is open.
+	cannot open video: {err}	cannot open video: {err}
+	{kind} is not a video item	{kind} is not a video item
+
+	⏸ Pause	⏸ Pause
+	▶ Play	▶ Play
+	◀ Prev	◀ Prev
+	Next ▶	Next ▶
+	cancelled	cancelled
+	cannot open the catalogue: {err}	cannot open the catalogue: {err}
+	Tools are off, so I answered from the catalogue snapshot above. Turn tools on to let me look things up.	Tools are off, so I answered from the catalogue snapshot above. Turn tools on to let me look things up.
+	stopped after 6 tool rounds without an answer; ask something smaller	stopped after 6 tool rounds without an answer; ask something smaller
+	{name} is not available in this chat; use the app, the CLI or MCP	{name} is not available in this chat; use the app, the CLI or MCP
+	chat worker stopped unexpectedly	chat worker stopped unexpectedly
+	What this app is	What this app is
+	What this app is not	What this app is not
+	Get started in five steps	Get started in five steps
+	Renames page (was Organise)	Renames page (was Organise)
+	In this window	In this window
+	Command line (same engine, --json for scripts)	Command line (same engine, --json for scripts)
+	Keyboard	Keyboard
+	Search and scan	Search and scan
+	Skins (DevCraft parity)	Skins (DevCraft parity)
+	Bundled skills	Bundled skills
+	Common pitfalls and safety	Common pitfalls and safety
+	Planned extensions	Planned extensions
+	Functions	Functions
+	MCP server (agents and other apps)	MCP server (agents and other apps)
+	Remove this library from the index?	Remove this library from the index?
+	Confirm remove	Confirm remove
+	Keep	Keep
+	Remove...	Remove...
+	Show mature-flagged libraries	Show mature-flagged libraries
+	Mature libraries are hidden from the grid, from search and from exports while this is off.	Mature libraries are hidden from the grid, from search and from exports while this is off.
+	images needed for a page folder	images needed for a page folder
+	Last.fm scrobbling	Last.fm scrobbling
+	Set LASTFM_API_KEY and LASTFM_API_SECRET in the environment, then paste your username and session key from https://www.last.fm/api/auth . Uses harvested Plex/Jellyfin artist and title when available.	Set LASTFM_API_KEY and LASTFM_API_SECRET in the environment, then paste your username and session key from https://www.last.fm/api/auth . Uses harvested Plex/Jellyfin artist and title when available.
+	Scrobble in-app audio plays	Scrobble in-app audio plays
+	Last.fm username	Last.fm username
+	session key	session key
+	API credentials: found in environment	API credentials: found in environment
+	API credentials: missing (set LASTFM_API_KEY and LASTFM_API_SECRET)	API credentials: missing (set LASTFM_API_KEY and LASTFM_API_SECRET)
+	zoom %	zoom %
+	card border	card border
+	backdrop pattern %	backdrop pattern %
+	Audio visualizer	Audio visualizer
+	leave empty for built-in only	leave empty for built-in only
+	Engine:	Engine:
+	GLSL shader	GLSL shader
+	MilkDrop / butterchurn	MilkDrop / butterchurn
+	Keys 1-{max} switch scenes in the browser window. butterchurn-mcp: more scenes in Toolbox.	Keys 1-{max} switch scenes in the browser window. butterchurn-mcp: more scenes in Toolbox.
+	Seven curated palettes. Everything repaints at once.	Seven curated palettes. Everything repaints at once.
+	Auto (system)	Auto (system)
+	English	English
+	Deutsch	Deutsch
+	Library settings	Library settings
+	Show missing items around	Show missing items around
+	Export TSV manifest	Export TSV manifest
+	Harvest metadata	Harvest metadata
+	{label}...	{label}...
+	Copy root path	Copy root path
+	Show missing items only	Show missing items only
+	mature	mature
+
+	/: jump to the search box	/: jump to the search box
+	1. Settings: add a library (name, folder path, kind). Kinds decide how files are interpreted in that tree.	1. Settings: add a library (name, folder path, kind). Kinds decide how files are interpreted in that tree.
+	2. Scan: File menu, Scan all libraries, or Scan on the library row. Incremental scan skips unchanged paths.	2. Scan: File menu, Scan all libraries, or Scan on the library row. Incremental scan skips unchanged paths.
+	3. Browse: Libraries page or left tree; / or the search row searches the whole catalogue.	3. Browse: Libraries page or left tree; / or the search row searches the whole catalogue.
+	4. Read or launch: Enter opens comics, photos and video in-app (ffmpeg required for video). Music plays in the audio bar. EPUB opens in-app; other ebooks use the system handler.	4. Read or launch: Enter opens comics, photos and video in-app (ffmpeg required for video). Music plays in the audio bar. EPUB opens in-app; other ebooks use the system handler.
+	5. Renames: review uncertain scanner names, build rename plans, read the diff, apply on confirm; journal supports undo.	5. Renames: review uncertain scanner names, build rename plans, read the diff, apply on confirm; journal supports undo.
+	A chat answer is grounded in this catalogue, not the internet. With a cloud provider selected, the app says so before anything is sent.	A chat answer is grounded in this catalogue, not the internet. With a cloud provider selected, the app says so before anything is sent.
+	Agents read them over MCP (resources/list, resources/read, magpie_skill_read) or from the command line: magpiecraft skills list, magpiecraft skills show <name>, magpiecraft skills export --to <dir>	Agents read them over MCP (resources/list, resources/read, magpie_skill_read) or from the command line: magpiecraft skills list, magpiecraft skills show <name>, magpiecraft skills export --to <dir>
+	Arrows / Space / Shift+Space: page forward and back	Arrows / Space / Shift+Space: page forward and back
+	Browse cover thumbnails and help cards share the same skinned borders as the dashboard.	Browse cover thumbnails and help cards share the same skinned borders as the dashboard.
+	Built-in WebGL visualizer needs no extra install. Optional: butterchurn-mcp at http://127.0.0.1:10879 (just web) for MilkDrop and more shaders.	Built-in WebGL visualizer needs no extra install. Optional: butterchurn-mcp at http://127.0.0.1:10879 (just web) for MilkDrop and more shaders.
+	CBR needs 7-Zip and PDF needs PdfCraft on PATH; video identity needs ffprobe. The status command reports what was found.	CBR needs 7-Zip and PDF needs PdfCraft on PATH; video identity needs ffprobe. The status command reports what was found.
+	Catalogue: libraries, incremental scan, whole-collection search, series and reading progress.	Catalogue: libraries, incremental scan, whole-collection search, series and reading progress.
+	Clear	Clear
+	Click a card to open that library in browse. Use ... for scan, path copy and settings.	Click a card to open that library in browse. Use ... for scan, path copy and settings.
+	Convert plans: FFmpeg presets turned into reviewable plans, applied through the same journal as renames.	Convert plans: FFmpeg presets turned into reviewable plans, applied through the same journal as renames.
+	Ctrl+B: toggle the library sidebar	Ctrl+B: toggle the library sidebar
+	Ctrl+I: metadata tab of the right rail	Ctrl+I: metadata tab of the right rail
+	Ctrl+J: chat tab of the right rail	Ctrl+J: chat tab of the right rail
+	Drive scan: one proposed library per level-2 folder (Settings).	Drive scan: one proposed library per level-2 folder (Settings).
+	Drives: dashboard auto-checks disks, free space, and growth; Stats shows the same report.	Drives: dashboard auto-checks disks, free space, and growth; Stats shows the same report.
+	Eleven palettes: Magpie stacks plus Battle Console, Daylight Studio, Synthwave Outrun and Star Trek LCARS.	Eleven palettes: Magpie stacks plus Battle Console, Daylight Studio, Synthwave Outrun and Star Trek LCARS.
+	Enter: open the selected card or folder	Enter: open the selected card or folder
+	Escape: back to the library	Escape: back to the library
+	External tools are invoked, never linked:	External tools are invoked, never linked:
+	Folder	Folder
+	Get started	Get started
+	H: half-page mode, top then bottom with 12 percent overlap	H: half-page mode, top then bottom with 12 percent overlap
+	HANDOVER.md: what the next agent must know	HANDOVER.md: what the next agent must know
+	HANDOVER.md: what the next agent must know.	HANDOVER.md: what the next agent must know.
+	HELP.md: this Help Center as a file.	HELP.md: this Help Center as a file.
+	Home / End: first and last page	Home / End: first and last page
+	It indexes folders you choose into catalogue.db under its own data home, shows covers and metadata, opens comics, photos and video in built-in viewers (video via ffmpeg-sidecar), plays music in the audio bar, opens EPUB and text-based PDF in the text reader, and hands MOBI and similar formats to the OS reader. Plex, Jellyfin, Calibre and Immich supply read-only enrichment.	It indexes folders you choose into catalogue.db under its own data home, shows covers and metadata, opens comics, photos and video in built-in viewers (video via ffmpeg-sidecar), plays music in the audio bar, opens EPUB and text-based PDF in the text reader, and hands MOBI and similar formats to the OS reader. Plex, Jellyfin, Calibre and Immich supply read-only enrichment.
+	It never writes into your library folders. Scans, caches, manifests and enrichment rows live in MagpieCraft's home only.	It never writes into your library folders. Scans, caches, manifests and enrichment rows live in MagpieCraft's home only.
+	Items	Items
+	Journals: what was applied; undo reverses journalled renames. Deletes go to quarantine, not the recycle bin.	Journals: what was applied; undo reverses journalled renames. Deletes go to quarantine, not the recycle bin.
+	LCARS uses amber borders, bracket frames and an animated warp grid; Battle Console defaults to robot circuit gears.	LCARS uses amber borders, bracket frames and an animated warp grid; Battle Console defaults to robot circuit gears.
+	Left sidebar (Ctrl+B): your drives and folder tree. Single click opens a folder and selects it.	Left sidebar (Ctrl+B): your drives and folder tree. Single click opens a folder and selects it.
+	Libraries	Libraries
+	Libraries page: folders, volumes, Continue reading, search with / or the search row. Single click selects, double-click or Enter opens.	Libraries page: folders, volumes, Continue reading, search with / or the search row. Single click selects, double-click or Enter opens.
+	Local subtitle generation with a Rust engine, no cloud service.	Local subtitle generation with a Rust engine, no cloud service.
+	MagpieCraft is MIT OR Apache-2.0.	MagpieCraft is MIT OR Apache-2.0.
+	MagpieCraft is a desktop catalogue and reader for comics, manga, magazines, film, music, books and photos you already store on your disks.	MagpieCraft is a desktop catalogue and reader for comics, manga, magazines, film, music, books and photos you already store on your disks.
+	Mature-flagged libraries are hidden from the grid, search and exports until Settings shows them. That is a filter, not a lock.	Mature-flagged libraries are hidden from the grid, search and exports until Settings shows them. That is a filter, not a lock.
+	Not a bulk fix-every-path database scrubber: missing files are tracked on the dashboard; the Renames page is for uncertain names and planned renames you approve.	Not a bulk fix-every-path database scrubber: missing files are tracked on the dashboard; the Renames page is for uncertain names and planned renames you approve.
+	Not a downloader, torrenter, stream ripper, or DRM stripper.	Not a downloader, torrenter, stream ripper, or DRM stripper.
+	Not a streaming server or a full styled-subtitle engine (in-app video shows plain-text soft subs only). Video decode is ffmpeg via ffmpeg-sidecar (subprocess).	Not a streaming server or a full styled-subtitle engine (in-app video shows plain-text soft subs only). Video decode is ffmpeg via ffmpeg-sidecar (subprocess).
+	Optional harvest copies facts and poster JPEGs read-only from Plex, Jellyfin and Calibre. Chat and MCP can search and inspect that catalogue. Nothing here downloads from the internet.	Optional harvest copies facts and poster JPEGs read-only from Plex, Jellyfin and Calibre. Chat and MCP can search and inspect that catalogue. Nothing here downloads from the internet.
+	Pages	Pages
+	Pitfalls and safety	Pitfalls and safety
+	Planned	Planned
+	Plans: batch renames waiting for you to read the diff and press Apply.	Plans: batch renames waiting for you to read the diff and press Apply.
+	Playback: photos and films open in-app (ffmpeg on PATH; timeline, track picks, soft subs). Tracks use the audio bar. EPUB and text PDF in-app; other ebooks use the system handler. Resume positions live in catalogue.db.	Playback: photos and films open in-app (ffmpeg on PATH; timeline, track picks, soft subs). Tracks use the audio bar. EPUB and text PDF in-app; other ebooks use the system handler. Resume positions live in catalogue.db.
+	Portmanteau tools: media_catalog, media_search, media_read, media_transform, media_health, media_curate, plus magpie_skill_read.	Portmanteau tools: media_catalog, media_search, media_read, media_transform, media_health, media_curate, plus magpie_skill_read.
+	Project files	Project files
+	R: right-to-left reading for this item	R: right-to-left reading for this item
+	Reader canvas, Fit: page: wheel turns pages; Ctrl + wheel zooms the window	Reader canvas, Fit: page: wheel turns pages; Ctrl + wheel zooms the window
+	Reader canvas, Fit: width: wheel pans vertically; Ctrl + wheel zooms the page (0.5x-3x)	Reader canvas, Fit: width: wheel pans vertically; Ctrl + wheel zooms the page (0.5x-3x)
+	Reader: CBZ and ZIP pages, CBR through 7-Zip, PDF through PdfCraft, ComicInfo metadata, spreads, half-page and right-to-left.	Reader: CBZ and ZIP pages, CBR through 7-Zip, PDF through PdfCraft, ComicInfo metadata, spreads, half-page and right-to-left.
+	Reader: arrows, Space and Shift+Space turn pages. H half page, T two pages, R right to left, Home and End jump.	Reader: arrows, Space and Shift+Space turn pages. H half page, T two pages, R right to left, Home and End jump.
+	Removed or unplugged files are kept as missing, so progress is never lost. Plug the drive back and scan again.	Removed or unplugged files are kept as missing, so progress is never lost. Plug the drive back and scan again.
+	Removing a library drops its index rows. The files stay on disk, but rescan the folder to get them back.	Removing a library drops its index rows. The files stay on disk, but rescan the folder to get them back.
+	Rename, move and convert plans show a diff first and write a journal. Deletes go to quarantine, and Undo reverses the journal.	Rename, move and convert plans show a diff first and write a journal. Deletes go to quarantine, and Undo reverses the journal.
+	Renames: Review lists uncertain names, Plans holds diffs to apply, Journals records what was applied.	Renames: Review lists uncertain names, Plans holds diffs to apply, Journals records what was applied.
+	Renames: film and TV naming presets, rename plans with diff, journal and undo, quarantine instead of delete, review queue.	Renames: film and TV naming presets, rename plans with diff, journal and undo, quarantine instead of delete, review queue.
+	Right rail: Chat and Metadata tabs (Ctrl+J, Ctrl+I). Metadata shows whatever is selected.	Right rail: Chat and Metadata tabs (Ctrl+J, Ctrl+I). Metadata shows whatever is selected.
+	SMART drive health: dashboard auto-checks disks, free space, and growth since the last snapshot.	SMART drive health: dashboard auto-checks disks, free space, and growth since the last snapshot.
+	Scan is incremental: unchanged files are skipped by path, size and time. Full rescan re-reads everything and takes longer.	Scan is incremental: unchanged files are skipped by path, size and time. Full rescan re-reads everything and takes longer.
+	Settings: card frame (clean flat, drop shadow, neon, Baroque double, LCARS bracket) and backdrop (metal, carbon, sparkle club, starfield warp, robot circuit, damask).	Settings: card frame (clean flat, drop shadow, neon, Baroque double, LCARS bracket) and backdrop (metal, carbon, sparkle club, starfield warp, robot circuit, damask).
+	Settings: libraries, media drives with AI-assisted proposals, reading preferences, skins, zoom, LLM provider and chat (plus a separate classifier pair that defaults to chat).	Settings: libraries, media drives with AI-assisted proposals, reading preferences, skins, zoom, LLM provider and chat (plus a separate classifier pair that defaults to chat).
+	Single click: select (metadata panel shows it); double-click: open	Single click: select (metadata panel shows it); double-click: open
+	Skill texts are MCP resources too: resources/list shows every skill:// URI, resources/read returns the body.	Skill texts are MCP resources too: resources/list shows every skill:// URI, resources/read returns the body.
+	Skills	Skills
+	Statistics: totals plus per-library items, pages and bytes.	Statistics: totals plus per-library items, pages and bytes.
+	Subtitles: list, shift, convert, extract and locally generate (whisperx/whisper) sidecar files next to your films.	Subtitles: list, shift, convert, extract and locally generate (whisperx/whisper) sidecar files next to your films.
+	T: two-page spread, the cover alone	T: two-page spread, the cover alone
+	The search row searches the whole collection. The filter above the grid narrows the folder you are in.	The search row searches the whole collection. The filter above the grid narrows the folder you are in.
+	Tips and tricks	Tips and tricks
+	To review: filenames the parser flagged as low confidence. Fix the file or add ComicInfo.xml, then rescan.	To review: filenames the parser flagged as low confidence. Fix the file or add ComicInfo.xml, then rescan.
+	Undecided: an OPDS listener for e-readers. It would be the only network port in the product, so it stays undecided until the rest is solid.	Undecided: an OPDS listener for e-readers. It would be the only network port in the product, so it stays undecided until the rest is solid.
+	Usage	Usage
+	Verify: BLAKE3 manifests, duplicate and near-duplicate grouping, verification schedule, backup status and verified copies.	Verify: BLAKE3 manifests, duplicate and near-duplicate grouping, verification schedule, backup status and verified copies.
+	Video uses the in-app viewer (ffmpeg-sidecar). Music uses the in-app audio bar. Resume positions for film and tracks live in catalogue.db.	Video uses the in-app viewer (ffmpeg-sidecar). Music uses the in-app audio bar. Resume positions for film and tracks live in catalogue.db.
+	docs/ARCHITECTURE.md: crates and the command bus	docs/ARCHITECTURE.md: crates and the command bus
+	docs/ARCHITECTURE.md: crates, command bus, schema, scanning contract.	docs/ARCHITECTURE.md: crates, command bus, schema, scanning contract.
+	docs/CONFIGURATION.md: settings and environment.	docs/CONFIGURATION.md: settings and environment.
+	docs/FEATURE_MATRIX.md: implemented, partial, and planned	docs/FEATURE_MATRIX.md: implemented, partial, and planned
+	docs/FEATURE_MATRIX.md: what is implemented, partial, and planned.	docs/FEATURE_MATRIX.md: what is implemented, partial, and planned.
+	docs/READER_PARITY.md: how the reader matches the prototype	docs/READER_PARITY.md: how the reader matches the prototype
+	docs/READER_PARITY.md: reader behaviour and deliberate differences.	docs/READER_PARITY.md: reader behaviour and deliberate differences.
+	docs/TOOLS.md: CLI and MCP reference.	docs/TOOLS.md: CLI and MCP reference.
+	docs/TOOLS.md: CLI and MCP tool reference	docs/TOOLS.md: CLI and MCP tool reference
+	ffprobe (FFmpeg project), 7-Zip (Igor Pavlov), PdfCraft.	ffprobe (FFmpeg project), 7-Zip (Igor Pavlov), PdfCraft.
+	library_remove needs confirm=true and drops index rows only. The files are untouched.	library_remove needs confirm=true and drops index rows only. The files are untouched.
+	magpiecraft duplicates / manifest-write / manifest-verify / verify-status / verify-run / backup-status: the verify verbs.	magpiecraft duplicates / manifest-write / manifest-verify / verify-status / verify-run / backup-status: the verify verbs.
+	magpiecraft libraries / scan / browse / search / stats: the catalogue verbs.	magpiecraft libraries / scan / browse / search / stats: the catalogue verbs.
+	magpiecraft mcp speaks MCP over stdio: tools/list, then tools/call.	magpiecraft mcp speaks MCP over stdio: tools/list, then tools/call.
+	magpiecraft review / plan-rename / apply-plan / journals / undo: the organise verbs.	magpiecraft review / plan-rename / apply-plan / journals / undo: the organise verbs.
+	magpiecraft status --json: version, home, counts, external tools.	magpiecraft status --json: version, home, counts, external tools.
+	{n} skills ship inside the app and double as the chat preprompt: one source for agents, the chat model and you.	{n} skills ship inside the app and double as the chat preprompt: one source for agents, the chat model and you.
