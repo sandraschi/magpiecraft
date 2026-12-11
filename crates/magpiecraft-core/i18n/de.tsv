@@ -63,6 +63,18 @@
 @plural	{n} item|{n} items	{n} Eintrag|{n} Eintraege
 @plural	{n} library|{n} libraries	{n} Bibliothek|{n} Bibliotheken
 @plural	{n} drive|{n} drives	{n} Laufwerk|{n} Laufwerke
+	image zoom {pct}%	Bild-Zoom {pct} %
+	Selected: {title}	Ausgewaehlt: {title}
+	Keep chat transcripts (per-day files, no keys)	Chat-Verlaeufe behalten (Tagesdateien, keine Schluessel)
+	optional extra instructions for the chat	optionale Zusatzanweisungen fuer den Chat
+	Search whole collection (/)	Gesamte Sammlung durchsuchen (/)
+	Skin: Baroque Velvet	Skin: Baroque Velvet
+	Skin: Magpie Ink	Skin: Magpie Ink
+	Skin: Paper Library	Skin: Paper Library
+	Skin: Neon Shelf	Skin: Neon Shelf
+	Skin: Forest Stacks	Skin: Forest Stacks
+	Skin: Sepia Desk	Skin: Sepia Desk
+	Skin: Midnight Archive	Skin: Midnight Archive
 	Filter	Filter
 	narrow this folder	Diesen Ordner eingrenzen
 	View	Ansicht
@@ -102,6 +114,29 @@
 	Nothing readable here.	Hier ist nichts lesbar.
 	This folder holds no indexed items. If files are there, run File > Scan all libraries.	Dieser Ordner enthaelt keine erfassten Eintraege. Wenn Dateien da sind, Datei > Alle Bibliotheken scannen ausfuehren.
 	No matches. Try fewer words, or the substring mode.	Nichts gefunden. Weniger Woerter versuchen, oder den Teilstring-Modus.
+	No libraries yet. Add the first folder below.	Noch keine Bibliotheken. Unten ersten Ordner hinzufuegen.
+	Chat may call read-only tools	Chat darf nur lesende Werkzeuge aufrufen
+	Chat instructions	Chat-Anweisungen
+	Prompt sent to the model	Prompt ans Modell gesendet
+	Ask about your collection. Grounded in this catalogue, never the internet. Reads run read-only tools; writes live in the app, the CLI and MCP.	Frag deine Sammlung. Fundiert in diesem Katalog, nie im Internet. Lesezugriffe laufen ueber Nur-Lese-Werkzeuge; Schreibzugriffe leben in der App, der CLI und MCP.
+	Ask about your collection (Enter sends, Shift+Enter newline)	Frag deine Sammlung (Enter sendet, Shift+Enter neue Zeile)
+	ui zoom {pct}%	UI-Zoom {pct} %
+	click to browse	zum Oeffnen klicken
+	open the grid	Raster oeffnen
+	Open Chat	Chat oeffnen
+	Ask: posters	Fragen: Poster
+	Ask: harvest	Fragen: Ernte
+	Ask: hygiene	Fragen: Hygiene
+	Tools (MCP)	Werkzeuge (MCP)
+	Open in browse	In Bibliothek oeffnen
+	Open Renames page	Umbenennungsseite oeffnen
+	Dashboard: the landing page. Global totals, drives with free-space bars, the curation pipeline, warnings.	Dashboard: die Startseite. Globale Summen, Laufwerke mit Freiplatz-Balken, die Kurations-Pipeline, Warnungen.
+	Metadata providers keep their own terms; see docs/ATTRIBUTION.md.	Metadaten-Anbieter haben eigene Bedingungen, siehe docs/ATTRIBUTION.md.
+	Open Butterchurn (MilkDrop) in the browser, synced to this track	Butterchurn (MilkDrop) im Browser oeffnen, synchron zum Titel
+	opened in {player}	geoeffnet in {player}
+	opened in {player} at {position}	geoeffnet in {player} bei {position}
+	cancelling scan...	Scan wird abgebrochen ...
+	cannot open: {err}	kann nicht oeffnen: {err}
 	Welcome to MagpieCraft	Willkommen bei MagpieCraft
 	Checking...	Wird geprueft ...
 	Check again	Erneut pruefen
@@ -245,3 +280,87 @@
 	Lookup failed	Suche fehlgeschlagen
 	Single-click any card or tree node to inspect it here. Double-click or Enter opens it.	Eine Karte oder einen Baumknoten einfach anklicken, um ihn hier zu pruefen. Doppelklick oder Enter oeffnet ihn.
 @plural	{n} folder|{n} folders	{n} Ordner|{n} Ordner
+	< Library	< Bibliothek
+	Fullscreen	Vollbild
+	Exit fullscreen	Vollbild beenden
+	Prev	Zurueck
+	Next	Weiter
+	Two-page spread, cover alone (T)	Doppelseiten-Ansicht, Cover allein (T)
+	Top and bottom halves enlarged, 12 percent overlap (H)	Obere und untere Haelfte vergroessert, 12 Prozent Ueberlappung (H)
+	RTL	RTL
+	Right to left reading (R)	Rechts-nach-links-Lesen (R)
+	Fit: page	Seite einpassen
+	Fit: width	Breite einpassen
+	Fit page: wheel turns pages. Fit width: wheel pans vertically; Ctrl + wheel zooms the page.	Seite einpassen: Rad blaettert. Breite einpassen: Rad scrollt vertikal; Strg + Rad zoomt die Seite.
+	Offset	Versatz
+	Printed page	Gedruckte Seite
+	no.	Nr.
+	reading direction not saved: {err}	Leserichtung nicht gespeichert: {err}
+	offset not saved: {err}	Versatz nicht gespeichert: {err}
+	sec	s
+	Loading photo...	Foto wird geladen ...
+	No photo is open.	Kein Foto geoeffnet
+	No book is open.	Kein Buch geoeffnet
+	Chapter	Kapitel
+	Page	Seite
+	(empty page)	(leere Seite)
+	Wheel zoom / Space play / Left-Right / F11 fullscreen / Esc zurueck	Zoomen mit Rad / Leertaste Play / Links-Rechts / F11 Vollbild / Esc zurueck
+	Wheel zoom / Space play / Left-Right / F11 fullscreen / Esc back	Zoomen mit Rad / Leertaste Play / Links-Rechts / F11 Vollbild / Esc zurueck
+	Back to library	Zurueck zur Bibliothek
+	Space play/pause - Left/Right 6 s - F11 fullscreen - Esc exit	Leertaste Play/Pause - Links/Rechts 6 s - F11 Vollbild - Esc zurueck
+	Loading video...	Video wird geladen ...
+	Paused	Pausiert
+	(none)	(keine)
+	Subtitles	Untertitel
+	Off	Aus
+	F11 fullscreen	F11-Vollbild
+	No video is open.	Kein Video geoeffnet.
+	cannot open video: {err}	Video kann nicht geoeffnet werden: {err}
+	{kind} is not a video item	{kind} ist kein Video-Eintrag
+	cancelled	abgebrochen
+	cannot open the catalogue: {err}	Katalog kann nicht geoeffnet werden: {err}
+	Tools are off, so I answered from the catalogue snapshot above. Turn tools on to let me look things up.	Werkzeuge sind aus, also habe ich aus dem Katalog-Schnappschuss oben geantwortet. Schalte Werkzeuge ein, damit ich nachschlagen kann.
+	stopped after 6 tool rounds without an answer; ask something smaller	stopped after 6 Werkzeug-Runden ohne Antwort; frag etwas Kleineres
+	{name} is not available in this chat; use the app, the CLI or MCP	{name} ist in diesem Chat nicht verfuegbar; nutze die App, die CLI oder MCP
+	chat worker stopped unexpectedly	Chat-Arbeiter unerwartet beendet
+	What this app is	Was diese App ist
+	What this app is not	Was diese App nicht ist
+	Get started in five steps	Erste Schritte in fuenf Schritten
+	Renames page (was Organise)	Umbenennen-Seite (frueher Organise)
+	In this window	In diesem Fenster
+	Command line (same engine, --json for scripts)	Kommandozeile (gleiche Engine, --json fuer Skripte)
+	Keyboard	Tastatur
+	Search and scan	Suchen und Scannen
+	Skins (DevCraft parity)	Skins (DevCraft-Paritaet)
+	Bundled skills	Mitgelieferte Skills
+	Common pitfalls and safety	Typische Fallen und Sicherheit
+	Planned extensions	Geplante Erweiterungen
+	Functions	Funktionen
+	MCP server (agents and other apps)	MCP-Server (Agenten und andere Apps)
+	Remove this library from the index?	Diese Bibliothek aus dem Index entfernen?
+	Confirm remove	Entfernen bestaetigen
+	Keep	Behalten
+	Remove...	Entfernen ...
+	Show mature-flagged libraries	Markierte Bibliotheken anzeigen
+	Mature libraries are hidden from the grid, from search and from exports while this is off.	Markierte Bibliotheken sind ausgeblendet, solange das aus ist.
+	images needed for a page folder	Bilder, die ein Seitenordner braucht
+	Last.fm scrobbling	Last.fm-Scrobbling
+	Set LASTFM_API_KEY and LASTFM_API_SECRET in the environment, then paste your username and session key from https://www.last.fm/api/auth . Uses harvested Plex/Jellyfin artist and title when available.	Lege LASTFM_API_KEY und LASTFM_API_SECRET in der Umgebung an und fuege Benutzernamen und Session-Key von https://www.last.fm/api/auth ein. Verwendet ggf. geerntete Plex/Jellyfin-Kuenstler und Titel.
+	Scrobble in-app audio plays	Scrobble In-App-Audio
+	Last.fm username	Last.fm-Benutzername
+	session key	Session-Key
+	API credentials: found in environment	API-Daten gefunden: in Umgebung vorhanden
+	API credentials: missing (set LASTFM_API_KEY and LASTFM_API_SECRET)	API-Daten fehlen: LASTFM_API_KEY und LASTFM_API_SECRET setzen
+	zoom %	Zoom %
+	card border	Kartenrand
+	backdrop pattern %	Hintergrundmuster %
+	Audio visualizer	Audio-Visualisierer
+	leave empty for built-in only	leer lassen fuer nur eingebaut
+	Engine	Engine
+	GLSL shader	GLSL-Shader
+	MilkDrop / butterchurn	MilkDrop / butterchurn
+	Keys 1-{max} switch scenes in the browser window. butterchurn-mcp: more scenes in Toolbox.	Tasten 1-{max} wechseln Szenen im Browserfenster. butterchurn-mcp: mehr Szenen in der Toolbox.
+	Seven curated palettes. Everything repaints at once.	Sieben kuratierte Paletten. Alles wird auf einmal neu gezeichnet.
+Auto (system)`tAutomatisch (System)
+English`tEnglisch
+Deutsch`tDeutsch

@@ -368,6 +368,7 @@ impl PhotoView {
         ctx.request_repaint_after(Duration::from_secs_f32(wait));
     }
 
+    #[allow(clippy::too_many_arguments)] // one photo view: ui, viewport, skin, engine, state, locale
     fn paint_slideshow_bar(
         &mut self,
         ui: &mut egui::Ui,
@@ -376,6 +377,7 @@ impl PhotoView {
         catalog: &Catalog,
         viewer_fullscreen: bool,
         action: &mut Action,
+        loc: magpiecraft_core::i18n::Lang,
     ) {
         let bar_h = 52.0;
         let bar = egui::Rect::from_min_size(
@@ -387,19 +389,19 @@ impl PhotoView {
         ui.scope_builder(egui::UiBuilder::new().max_rect(bar), |ui| {
             ui.horizontal_centered(|ui| {
                 ui.spacing_mut().item_spacing.x = 10.0;
-                if ui.button("◀ Prev").clicked() {
+                if ui.button(tl!(loc, "◀ Prev")).clicked() {
                     self.step_slide(catalog, -1);
                 }
                 let play_label = if self.slideshow.playing {
-                    "⏸ Pause"
+                    tl!(loc, "⏸ Pause")
                 } else {
-                    "▶ Play"
+                    tl!(loc, "▶ Play")
                 };
                 if ui.button(play_label).clicked() {
                     self.slideshow.playing = !self.slideshow.playing;
                     self.slideshow.slide_started = Instant::now();
                 }
-                if ui.button("Next ▶").clicked() {
+                if ui.button(tl!(loc, "Next ▶")).clicked() {
                     self.step_slide(catalog, 1);
                 }
                 if self.slideshow.len() > 1 {
@@ -416,7 +418,7 @@ impl PhotoView {
                     ui.add(
                         egui::Slider::new(&mut secs, SLIDE_SEC_MIN..=SLIDE_SEC_MAX)
                             .logarithmic(true)
-                            .text("sec"),
+                            .text(tl!(loc, "sec")),
                     );
                     self.slideshow.seconds_per_slide = secs;
                     let progress = self.slideshow.progress();
@@ -432,9 +434,9 @@ impl PhotoView {
                 }
                 ui.separator();
                 let fs_label = if viewer_fullscreen {
-                    "Exit fullscreen"
+                    tl!(loc, "Exit fullscreen")
                 } else {
-                    "Fullscreen"
+                    tl!(loc, "Fullscreen")
                 };
                 if ui.button(fs_label).on_hover_text("F11").clicked() {
                     *action = Action::ToggleFullscreen;
@@ -450,6 +452,7 @@ impl PhotoView {
         palette: &SkinPalette,
         catalog: &Catalog,
         viewer_fullscreen: bool,
+        loc: magpiecraft_core::i18n::Lang,
     ) -> Action {
         self.poll_texture(ui.ctx());
         self.tick_slideshow(ui.ctx(), catalog);
@@ -499,9 +502,10 @@ impl PhotoView {
                     );
                     ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                         ui.label(
-                            egui::RichText::new(
-                                "Wheel zoom · Space play · ←/→ · F11 fullscreen · Esc back",
-                            )
+                            egui::RichText::new(tl!(
+                                loc,
+                                "Wheel zoom / Space play / Left-Right / F11 fullscreen / Esc back"
+                            ))
                             .small()
                             .color(palette.text_dim),
                         );
@@ -571,7 +575,7 @@ impl PhotoView {
                     ui.scope_builder(egui::UiBuilder::new().max_rect(inner), |ui| {
                         ui.centered_and_justified(|ui| {
                             ui.spinner();
-                            ui.label("Loading photo…");
+                            ui.label(tl!(loc, "Loading photo..."));
                         });
                     });
                 }
@@ -585,6 +589,7 @@ impl PhotoView {
                     catalog,
                     viewer_fullscreen,
                     &mut action,
+                    loc,
                 );
             }
         });

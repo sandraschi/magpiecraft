@@ -392,7 +392,11 @@ pub fn show(
         }
         if ui.small_button(tl!(loc, "Export list")).clicked() {
             match export_filtered_tsv(catalog, state, None) {
-                Ok(path) => *toast = Some(tlf!(loc, "Exported {path}", "path" => path.display().to_string().as_str())),
+                Ok(path) => {
+                    *toast = Some(
+                        tlf!(loc, "Exported {path}", "path" => path.display().to_string().as_str()),
+                    )
+                }
                 Err(e) => {
                     let detail = if e == "nothing visible to export" {
                         tl!(loc, "nothing visible to export")
@@ -418,7 +422,10 @@ pub fn show(
         }
         if let Some(pillar) = state.pillar_filter {
             ui.separator();
-            ui.label(egui::RichText::new(tlf!(loc, "Pillar: {label}", "label" => pillar.label())).strong());
+            ui.label(
+                egui::RichText::new(tlf!(loc, "Pillar: {label}", "label" => pillar.label()))
+                    .strong(),
+            );
             if ui.small_button(tl!(loc, "Clear pillar")).clicked() {
                 state.search = None;
                 state.pillar_filter = None;
@@ -447,7 +454,9 @@ pub fn show(
                     .desired_width(130.0)
                     .hint_text(tl!(loc, "Tag / subject")),
             );
-            if state.has_enrichment_filters() && ui.small_button(tl!(loc, "Clear filters")).clicked() {
+            if state.has_enrichment_filters()
+                && ui.small_button(tl!(loc, "Clear filters")).clicked()
+            {
                 state.year_filter.clear();
                 state.series_filter.clear();
                 state.tag_filter.clear();
@@ -531,7 +540,11 @@ pub fn show(
             .cloned()
             .collect();
         sort_folders(&mut visible, &sort);
-        section(ui, palette, &tlf!(loc, "Folders ({n})", "n" => visible.len().to_string().as_str()));
+        section(
+            ui,
+            palette,
+            &tlf!(loc, "Folders ({n})", "n" => visible.len().to_string().as_str()),
+        );
         if list_mode {
             for folder in &visible {
                 let sub = if folder.items == 1 {
@@ -734,7 +747,9 @@ pub fn show(
                 .color(palette.text_dim),
             );
         } else {
-            ui.label(egui::RichText::new(tl!(loc, "Nothing readable here.")).color(palette.text_dim));
+            ui.label(
+                egui::RichText::new(tl!(loc, "Nothing readable here.")).color(palette.text_dim),
+            );
             if state.browse.crumbs.len() <= 1 {
                 ui.label(
                     egui::RichText::new(
@@ -771,7 +786,9 @@ fn item_subtitle(item: &magpiecraft_core::ItemView, loc: Lang) -> String {
                 }
             }
             if !item.readable {
-                parts.push(tlf!(loc, "{} (not readable yet)", "kind" => item.container.as_str()));
+                parts.push(
+                    tlf!(loc, "{kind} (not readable yet)", "kind" => item.container.as_str()),
+                );
             }
         }
         other => {
@@ -1002,7 +1019,9 @@ fn cover(
         if !posters.failed(key) {
             posters.request(key);
         }
-        let label = label.map(str::to_string).unwrap_or_else(|| tl!(loc, "media"));
+        let label = label
+            .map(str::to_string)
+            .unwrap_or_else(|| tl!(loc, "media"));
         ui.painter().text(
             rect.center(),
             egui::Align2::CENTER_CENTER,
@@ -1233,8 +1252,11 @@ fn search_results(
     );
     if search.count == 0 {
         ui.label(
-            egui::RichText::new(tl!(loc, "No matches. Try fewer words, or the substring mode."))
-                .color(palette.text_dim),
+            egui::RichText::new(tl!(
+                loc,
+                "No matches. Try fewer words, or the substring mode."
+            ))
+            .color(palette.text_dim),
         );
     }
 }

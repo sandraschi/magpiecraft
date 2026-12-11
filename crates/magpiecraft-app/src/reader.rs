@@ -315,12 +315,13 @@ impl ReaderView {
         viewport: egui::Rect,
         palette: &SkinPalette,
         reader_fullscreen: bool,
+        loc: magpiecraft_core::i18n::Lang,
     ) -> Action {
         let mut action = Action::None;
         if let Some(loader) = self.loader.as_mut() {
             loader.poll(ui.ctx());
         }
-        self.toolbar(ui, catalog, palette, &mut action, reader_fullscreen);
+        self.toolbar(ui, catalog, palette, &mut action, reader_fullscreen, loc);
         self.progress_bar(ui, palette);
 
         if let Some(error) = self.error.clone() {
@@ -529,19 +530,20 @@ impl ReaderView {
         palette: &SkinPalette,
         action: &mut Action,
         reader_fullscreen: bool,
+        loc: magpiecraft_core::i18n::Lang,
     ) {
         let mut s = self.settings_snapshot();
         let mut changed = false;
         let mut rtl_changed = false;
         let mut offset_changed = false;
         ui.horizontal_wrapped(|ui| {
-            if ui.button("< Library").clicked() {
+            if ui.button(tl!(loc, "< Library")).clicked() {
                 *action = Action::Back;
             }
             let fs_label = if reader_fullscreen {
-                "Exit fullscreen"
+                tl!(loc, "Exit fullscreen")
             } else {
-                "Fullscreen"
+                tl!(loc, "Fullscreen")
             };
             if ui
                 .button(fs_label)
@@ -560,7 +562,7 @@ impl ReaderView {
             );
             ui.separator();
             let rtl = s.rtl;
-            if ui.button("Prev").clicked() {
+            if ui.button(tl!(loc, "Prev")).clicked() {
                 self.reader.step(if rtl {
                     magpiecraft_core::Step::Forward
                 } else {
@@ -568,7 +570,7 @@ impl ReaderView {
                 });
             }
             ui.label(self.reader.position_label());
-            if ui.button("Next").clicked() {
+            if ui.button(tl!(loc, "Next")).clicked() {
                 self.reader.step(if rtl {
                     magpiecraft_core::Step::Backward
                 } else {
@@ -577,8 +579,8 @@ impl ReaderView {
             }
             ui.separator();
             if ui
-                .selectable_label(s.two_page, "Two pages")
-                .on_hover_text("Two-page spread, cover alone (T)")
+                .selectable_label(s.two_page, tl!(loc, "Two pages"))
+                .on_hover_text(tl!(loc, "Two-page spread, cover alone (T)"))
                 .clicked()
             {
                 s.two_page = !s.two_page;
@@ -588,8 +590,8 @@ impl ReaderView {
                 changed = true;
             }
             if ui
-                .selectable_label(s.half_mode, "Half page")
-                .on_hover_text("Top and bottom halves enlarged, 12 percent overlap (H)")
+                .selectable_label(s.half_mode, tl!(loc, "Half page"))
+                .on_hover_text(tl!(loc, "Top and bottom halves enlarged, 12 percent overlap (H)"))
                 .clicked()
             {
                 s.half_mode = !s.half_mode;
@@ -599,8 +601,8 @@ impl ReaderView {
                 changed = true;
             }
             if ui
-                .selectable_label(s.rtl, "RTL")
-                .on_hover_text("Right to left reading (R)")
+                .selectable_label(s.rtl, tl!(loc, "RTL"))
+                .on_hover_text(tl!(loc, "Right to left reading (R)"))
                 .clicked()
             {
                 s.rtl = !s.rtl;
@@ -608,13 +610,13 @@ impl ReaderView {
                 rtl_changed = true;
             }
             let fit_label = match s.fit {
-                FitMode::Height => "Fit: page",
-                FitMode::Width => "Fit: width",
+                FitMode::Height => tl!(loc, "Fit: page"),
+                FitMode::Width => tl!(loc, "Fit: width"),
             };
             if ui
                 .selectable_label(s.fit == FitMode::Width, fit_label)
                 .on_hover_text(
-                    "Fit page: wheel turns pages. Fit width: wheel pans vertically; Ctrl + wheel zooms the page.",
+                    tl!(loc, "Fit page: wheel turns pages. Fit width: wheel pans vertically; Ctrl + wheel zooms the page."),
                 )
                 .clicked()
             {
@@ -625,7 +627,7 @@ impl ReaderView {
                 changed = true;
             }
             ui.separator();
-            ui.label("Offset");
+            ui.label(tl!(loc, "Offset"));
             if ui.small_button("-").clicked() {
                 s.page_offset = (s.page_offset - 1).clamp(-500, 500);
                 changed = true;
@@ -638,11 +640,11 @@ impl ReaderView {
                 offset_changed = true;
             }
             ui.separator();
-            ui.label("Printed page");
+            ui.label(tl!(loc, "Printed page"));
             let response = ui.add(
                 egui::TextEdit::singleline(&mut self.jump)
                     .desired_width(52.0)
-                    .hint_text("no."),
+                    .hint_text(tl!(loc, "no.")),
             );
             if response.lost_focus() && ui.input(|i| i.key_pressed(egui::Key::Enter)) {
                 if let Ok(printed) = self.jump.trim().parse::<i32>() {
@@ -656,12 +658,12 @@ impl ReaderView {
         }
         if rtl_changed {
             if let Err(e) = catalog.set_item_rtl(&self.key, Some(s.rtl)) {
-                self.status = format!("reading direction not saved: {e}");
+                self.status = tlf!(loc, "reading direction not saved: {err}", "err" => e.to_string().as_str());
             }
         }
         if offset_changed {
             if let Err(e) = catalog.set_page_offset(&self.key, s.page_offset) {
-                self.status = format!("offset not saved: {e}");
+                self.status = tlf!(loc, "offset not saved: {err}", "err" => e.to_string().as_str());
             }
         }
         if !self.status.is_empty() {

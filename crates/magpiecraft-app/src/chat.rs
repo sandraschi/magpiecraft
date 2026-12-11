@@ -105,7 +105,11 @@ impl ChatDock {
 
     /// Poll the worker. Call every frame; repaints while busy. Returns the
     /// lines that finished this frame so the app can transcript them.
-    pub fn poll(&mut self, ctx: &egui::Context) -> Vec<ChatLine> {
+    pub fn poll(
+        &mut self,
+        ctx: &egui::Context,
+        loc: magpiecraft_core::i18n::Lang,
+    ) -> Vec<ChatLine> {
         let mut fresh = Vec::new();
         let mut busy = false;
         if let Some(rx) = &self.rx {
@@ -120,9 +124,10 @@ impl ChatDock {
                 }
                 Err(std::sync::mpsc::TryRecvError::Empty) => busy = true,
                 Err(std::sync::mpsc::TryRecvError::Disconnected) => {
-                    self.lines.push(ChatLine::Error(
-                        "chat worker stopped unexpectedly".to_string(),
-                    ));
+                    self.lines.push(ChatLine::Error(tl!(
+                        loc,
+                        "chat worker stopped unexpectedly"
+                    )));
                     self.busy = false;
                     self.rx = None;
                     self.cancel = None;
@@ -143,6 +148,7 @@ impl ChatDock {
         status: Value,
         selection: Value,
         paths: Paths,
+        locale: magpiecraft_core::i18n::Lang,
     ) {
         let text = self.input.trim().to_string();
         if text.is_empty() || self.busy {
@@ -184,6 +190,7 @@ impl ChatDock {
             status,
             selection,
             paths,
+            locale,
         };
         let (tx, rx) = channel::<ChatTurn>();
         self.rx = Some(rx);
@@ -211,6 +218,7 @@ impl ChatDock {
 struct ChatJob {
     config: LlmConfig,
     history: Vec<ChatMessage>,
+    locale: magpiecraft_core::i18n::Lang,
     user: String,
     specs: Vec<ToolSpec>,
     status: Value,
@@ -452,7 +460,7 @@ fn run_turn(job: &ChatJob, cancel: &Cancel) -> ChatTurn {
     let mut catalog = match Catalog::open(job.paths.clone()) {
         Ok(c) => c,
         Err(e) => {
-            lines.push(ChatLine::Error(format!("cannot open the catalogue: {e}")));
+            lines.push(ChatLine::Error(tlf!(job.locale, "cannot open the catalogue: {err}", "err" => e.to_string().as_str())));
             return ChatTurn {
                 lines,
                 prompt: system,
@@ -494,7 +502,7 @@ fn run_turn(job: &ChatJob, cancel: &Cancel) -> ChatTurn {
             ChatReply::ToolCalls(calls) => {
                 if job.specs.is_empty() {
                     lines.push(ChatLine::Assistant(
-                        "Tools are off, so I answered from the catalogue snapshot above. Turn tools on to let me look things up.".to_string(),
+                        tl!(job.locale, "Tools are off, so I answered from the catalogue snapshot above. Turn tools on to let me look things up."),
                     ));
                     return ChatTurn {
                         lines,
@@ -506,10 +514,7 @@ fn run_turn(job: &ChatJob, cancel: &Cancel) -> ChatTurn {
                     match map_tool_call(&call.name, &call.arguments) {
                         Ok(cmd) => {
                             if !READ_ONLY.contains(&cmd.id()) {
-                                lines.push(ChatLine::Error(format!(
-                                    "{} is not available in this chat; use the app, the CLI or MCP",
-                                    call.name
-                                )));
+                                lines.push(ChatLine::Error(tlf!(job.locale, "{name} is not available in this chat; use the app, the CLI or MCP", "name" => call.name.as_str())));
                                 continue;
                             }
                             let result = dispatch(&mut catalog, cmd);
@@ -534,9 +539,10 @@ fn run_turn(job: &ChatJob, cancel: &Cancel) -> ChatTurn {
             }
         }
     }
-    lines.push(ChatLine::Error(
-        "stopped after 6 tool rounds without an answer; ask something smaller".to_string(),
-    ));
+    lines.push(ChatLine::Error(tl!(
+        job.locale,
+        "stopped after 6 tool rounds without an answer; ask something smaller"
+    )));
     ChatTurn {
         lines,
         prompt: system,

@@ -201,7 +201,11 @@ pub fn show(
 
     // Stage 1: disks.
     theme::card(ui, palette, None, decor, |ui| {
-        ui.label(egui::RichText::new(tl!(loc, "1. Disks")).size(16.0).strong());
+        ui.label(
+            egui::RichText::new(tl!(loc, "1. Disks"))
+                .size(16.0)
+                .strong(),
+        );
         let disks = state.disks();
         if disks.is_empty() {
             ui.label(
@@ -248,13 +252,14 @@ pub fn show(
     // Stage 2: media apps.
     theme::card(ui, palette, None, decor, |ui| {
         ui.horizontal(|ui| {
-            ui.label(egui::RichText::new(tl!(loc, "2. Media apps")).size(16.0).strong());
             ui.label(
-                egui::RichText::new(tl!(
-                    loc,
-                    "what is there, what MagpieCraft can use, and how"
-                ))
-                .color(theme::dim_text(ui)),
+                egui::RichText::new(tl!(loc, "2. Media apps"))
+                    .size(16.0)
+                    .strong(),
+            );
+            ui.label(
+                egui::RichText::new(tl!(loc, "what is there, what MagpieCraft can use, and how"))
+                    .color(theme::dim_text(ui)),
             );
         });
         let apps = state.apps();
@@ -279,11 +284,8 @@ pub fn show(
             ui.horizontal(|ui| {
                 ui.label(egui::RichText::new(label).strong());
                 ui.label(
-                    egui::RichText::new(format!(
-                        "{} {version}",
-                        tl!(loc, app_state)
-                    ))
-                    .color(state_color(palette, app_state)),
+                    egui::RichText::new(format!("{} {version}", tl!(loc, app_state)))
+                        .color(state_color(palette, app_state)),
                 );
             });
             if let Some(uses) = app.get("usable_for").and_then(Value::as_array) {
@@ -337,12 +339,10 @@ pub fn show(
                     } else {
                         tl!(loc, "blocked")
                     })
-                    .color(
-                        state_color(
-                            palette,
-                            app.get("state").and_then(Value::as_str).unwrap_or(""),
-                        ),
-                    ),
+                    .color(state_color(
+                        palette,
+                        app.get("state").and_then(Value::as_str).unwrap_or(""),
+                    )),
                 );
                 ui.label(egui::RichText::new(format!("{label}: {line}")).size(12.0));
             });
@@ -352,7 +352,11 @@ pub fn show(
 
     // Stage 4: libraries.
     theme::card(ui, palette, None, decor, |ui| {
-        ui.label(egui::RichText::new(tl!(loc, "4. Libraries")).size(16.0).strong());
+        ui.label(
+            egui::RichText::new(tl!(loc, "4. Libraries"))
+                .size(16.0)
+                .strong(),
+        );
         if libraries == 0 {
             ui.label(tl!(
                 loc,

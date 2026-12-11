@@ -112,16 +112,16 @@ impl HelpTab {
         Self::Docs,
     ];
 
-    fn label(self) -> &'static str {
+    fn label(self, loc: magpiecraft_core::i18n::Lang) -> String {
         match self {
-            HelpTab::GettingStarted => "Get started",
-            HelpTab::Functions => "Functions",
-            HelpTab::Usage => "Usage",
-            HelpTab::Tips => "Tips and tricks",
-            HelpTab::Pitfalls => "Pitfalls and safety",
-            HelpTab::Planned => "Planned",
-            HelpTab::Skills => "Skills",
-            HelpTab::Docs => "Project files",
+            HelpTab::GettingStarted => magpiecraft_core::i18n::t(loc, "Get started"),
+            HelpTab::Functions => magpiecraft_core::i18n::t(loc, "Functions"),
+            HelpTab::Usage => magpiecraft_core::i18n::t(loc, "Usage"),
+            HelpTab::Tips => magpiecraft_core::i18n::t(loc, "Tips and tricks"),
+            HelpTab::Pitfalls => magpiecraft_core::i18n::t(loc, "Pitfalls and safety"),
+            HelpTab::Planned => magpiecraft_core::i18n::t(loc, "Planned"),
+            HelpTab::Skills => magpiecraft_core::i18n::t(loc, "Skills"),
+            HelpTab::Docs => magpiecraft_core::i18n::t(loc, "Project files"),
         }
     }
 }
@@ -679,11 +679,13 @@ impl MagpieApp {
             Err(_) => 0,
         };
         self.audio.stop();
+        let loc = self.locale();
         self.video = Some(VideoView::open(
             &self.catalog,
             key,
             start,
             self.settings.volume,
+            loc,
         ));
         self.reader = None;
         self.photo = None;
@@ -938,6 +940,7 @@ impl MagpieApp {
     /// results or the Enter key. Selection never opens on its own; only this
     /// path and double-click do.
     fn follow_nav(&mut self, nav: Nav) {
+        let loc = self.locale();
         match nav {
             Nav::Open(key) => {
                 self.browse.search = None;
@@ -969,14 +972,20 @@ impl MagpieApp {
                                 match self.catalog.open_item(&key) {
                                     Ok(report) => {
                                         let player = report["player"].as_str().unwrap_or("handler");
-                                        self.status = format!("opened in {player}");
+                                        self.status =
+                                            tlf!(loc, "opened in {player}", "player" => player);
                                         self.refresh();
                                     }
-                                    Err(e) => self.status = format!("cannot open: {e}"),
+                                    Err(e) => {
+                                        self.status = tlf!(loc, "cannot open: {err}", "err" => e.to_string().as_str())
+                                    }
                                 }
                             }
                         }
-                        Err(e) => self.status = format!("cannot open: {e}"),
+                        Err(e) => {
+                            self.status =
+                                tlf!(loc, "cannot open: {err}", "err" => e.to_string().as_str())
+                        }
                     }
                 } else if kind == MediaKind::Audio {
                     self.play_audio(&key);
@@ -985,19 +994,19 @@ impl MagpieApp {
                         Ok(report) => {
                             let player = report["player"].as_str().unwrap_or("player");
                             let start = report["start_secs"].as_i64().unwrap_or(0);
+                            let position =
+                                magpiecraft_core::format_secs(u64::try_from(start).unwrap_or(0));
                             self.status = if start > 0 {
-                                format!(
-                                    "opened in {player} at {}",
-                                    magpiecraft_core::format_secs(
-                                        u64::try_from(start).unwrap_or(0)
-                                    )
-                                )
+                                tlf!(loc, "opened in {player} at {position}", "player" => player, "position" => position.as_str())
                             } else {
-                                format!("opened in {player}")
+                                tlf!(loc, "opened in {player}", "player" => player)
                             };
                             self.refresh();
                         }
-                        Err(e) => self.status = format!("cannot open: {e}"),
+                        Err(e) => {
+                            self.status =
+                                tlf!(loc, "cannot open: {err}", "err" => e.to_string().as_str())
+                        }
                     }
                 }
             }
@@ -1268,7 +1277,8 @@ impl MagpieApp {
         let selection = self.chat_selection();
         let paths = self.catalog.paths().clone();
         let config = self.llm.clone();
-        self.chat.send(&config, 10, status, selection, paths);
+        let loc = self.locale();
+        self.chat.send(&config, 10, status, selection, paths, loc);
     }
 
     /// Probe the physical disks on a worker thread. A sick drive must never
@@ -1694,9 +1704,10 @@ impl MagpieApp {
     }
 
     fn cancel_scan(&mut self) {
+        let loc = self.locale();
         if let Some(cancel) = self.scan_cancel.as_ref() {
             cancel.store(true, Ordering::Relaxed);
-            self.status = "cancelling scan...".to_string();
+            self.status = tl!(loc, "cancelling scan...").to_string();
         }
     }
 
@@ -2176,7 +2187,10 @@ impl MagpieApp {
                 actions.push(Act::ScanThis);
                 ui.close();
             }
-            if ui.button(tl!(loc, "Full rescan (re-read unchanged files)")).clicked() {
+            if ui
+                .button(tl!(loc, "Full rescan (re-read unchanged files)"))
+                .clicked()
+            {
                 actions.push(Act::ScanFull);
                 ui.close();
             }
@@ -2203,7 +2217,10 @@ impl MagpieApp {
         });
         ui.menu_button(tl!(loc, "View"), |ui| {
             let mut left = self.left_open;
-            if ui.checkbox(&mut left, tl!(loc, "Sidebar (Ctrl+B)")).changed() {
+            if ui
+                .checkbox(&mut left, tl!(loc, "Sidebar (Ctrl+B)"))
+                .changed()
+            {
                 self.left_open = left;
                 self.persist_shell();
                 ui.close();
@@ -2259,11 +2276,17 @@ impl MagpieApp {
                 .as_ref()
                 .map(|r| (r.two_pages(), r.half()))
                 .unwrap_or((false, false));
-            if ui.checkbox(&mut { two }, tl!(loc, "Two pages (T)")).clicked() {
+            if ui
+                .checkbox(&mut { two }, tl!(loc, "Two pages (T)"))
+                .clicked()
+            {
                 actions.push(Act::TwoPages(!two));
                 ui.close();
             }
-            if ui.checkbox(&mut { half }, tl!(loc, "Half page (H)")).clicked() {
+            if ui
+                .checkbox(&mut { half }, tl!(loc, "Half page (H)"))
+                .clicked()
+            {
                 actions.push(Act::HalfPage(!half));
                 ui.close();
             }
@@ -2390,7 +2413,10 @@ impl MagpieApp {
                 actions.push(Act::HelpTab(HelpTab::Tips));
                 ui.close();
             }
-            if ui.button(tl!(loc, "Common Pitfalls and Safety...")).clicked() {
+            if ui
+                .button(tl!(loc, "Common Pitfalls and Safety..."))
+                .clicked()
+            {
                 actions.push(Act::HelpTab(HelpTab::Pitfalls));
                 ui.close();
             }
@@ -2414,6 +2440,20 @@ impl MagpieApp {
             if ui.button(tl!(loc, "About MagpieCraft")).clicked() {
                 actions.push(Act::Dialog(Dialog::About));
                 ui.close();
+            }
+        ui.menu_button(tl!(loc, "Language"), |ui| {
+            let current = self.settings.locale.trim().to_ascii_lowercase();
+            if ui.selectable_label(current == "auto", tl!(loc, "Auto (system)")).clicked() && current != "auto" {
+                self.settings.locale = "auto".to_string();
+                self.save_settings();
+                ui.close();
+            }
+            for (code, label) in [("en", "English"), ("de", "Deutsch")] {
+                if ui.selectable_label(current == code, label).clicked() && current != code {
+                    self.settings.locale = code.to_string();
+                    self.save_settings();
+                    ui.close();
+                }
             }
         });
     }
@@ -2577,13 +2617,13 @@ impl MagpieApp {
                     .as_ref()
                     .map(|p| p.zoom_factor() * 100.0)
                     .unwrap_or(100.0);
-                ui.label(format!("image zoom {:.0}%", pct));
+                ui.label(tlf!(loc, "image zoom {pct}%", "pct" => format!("{pct:.0}").as_str()));
             } else {
-                ui.label(format!("ui zoom {:.0}%", self.zoom * 100.0));
+                ui.label(tlf!(loc, "ui zoom {pct}%", "pct" => format!("{:.0}", self.zoom * 100.0).as_str()));
             }
             if let Some(sel) = &self.selection {
                 ui.separator();
-                ui.label(format!("Selected: {}", sel.title));
+                ui.label(tlf!(loc, "Selected: {title}", "title" => sel.title.as_str()));
             }
             if self.scan_rx.is_some() {
                 ui.separator();
@@ -2941,25 +2981,25 @@ impl MagpieApp {
                         ui.horizontal(|ui| {
                             let armed = self.remove_armed.as_deref() == Some(lib.name.as_str());
                             if armed {
-                                ui.label("Remove this library from the index?");
-                                if ui.small_button("Confirm remove").clicked() {
+                                ui.label(tl!(loc, "Remove this library from the index?"));
+                                if ui.small_button(tl!(loc, "Confirm remove")).clicked() {
                                     actions.push(Act::RemoveLibrary(lib.name.clone()));
                                 }
-                                if ui.small_button("Keep").clicked() {
+                                if ui.small_button(tl!(loc, "Keep")).clicked() {
                                     self.remove_armed = None;
                                 }
                             } else {
                                 if ui.small_button(tl!(loc, "Scan")).clicked() {
                                     actions.push(Act::ScanLibrary(lib.name.clone()));
                                 }
-                                if ui.small_button("Remove...").clicked() {
+                                if ui.small_button(tl!(loc, "Remove...")).clicked() {
                                     self.remove_armed = Some(lib.name.clone());
                                 }
                             }
                         });
                     }
                     ui.add_space(4.0);
-                    if ui.button("Add library...").clicked() {
+                    if ui.button(tl!(loc, "Add library...")).clicked() {
                         actions.push(Act::AddLibrary);
                     }
                 }
@@ -2969,11 +3009,11 @@ impl MagpieApp {
         self.propose_card(ui, &palette, actions);
         ui.add_space(8.0);
         theme::card(ui, &palette, Some(palette.accent), &self.decor(), |ui| {
-            ui.label(egui::RichText::new("Settings").size(19.0).strong());
+            ui.label(egui::RichText::new(tl!(loc, "Settings")).size(19.0).strong());
             ui.add_space(4.0);
             let mut mature = self.settings.mature_visible;
             if ui
-                .checkbox(&mut mature, "Show mature-flagged libraries")
+                .checkbox(&mut mature, tl!(loc, "Show mature-flagged libraries"))
                 .changed()
             {
                 self.settings.mature_visible = mature;
@@ -2981,9 +3021,7 @@ impl MagpieApp {
                 actions.push(Act::Refresh);
             }
             ui.label(
-                egui::RichText::new(
-                    "Mature libraries are hidden from the grid, from search and from exports while this is off.",
-                )
+                egui::RichText::new(tl!(loc, "Mature libraries are hidden from the grid, from search and from exports while this is off."))
                 .color(theme::dim_text(ui)),
             );
             ui.add_space(6.0);
@@ -2991,7 +3029,7 @@ impl MagpieApp {
             if ui
                 .add(
                     egui::Slider::new(&mut min_pages, 1..=20)
-                        .text("images needed for a page folder"),
+                        .text(tl!(loc, "images needed for a page folder")),
                 )
                 .changed()
             {
@@ -3000,19 +3038,17 @@ impl MagpieApp {
             }
             ui.add_space(6.0);
             ui.label(
-                egui::RichText::new("Last.fm scrobbling")
+                egui::RichText::new(tl!(loc, "Last.fm scrobbling"))
                     .size(16.0)
                     .strong(),
             );
             ui.label(
-                egui::RichText::new(
-                    "Set LASTFM_API_KEY and LASTFM_API_SECRET in the environment, then paste your username and session key from https://www.last.fm/api/auth . Uses harvested Plex/Jellyfin artist and title when available.",
-                )
+                egui::RichText::new(tl!(loc, "Set LASTFM_API_KEY and LASTFM_API_SECRET in the environment, then paste your username and session key from https://www.last.fm/api/auth . Uses harvested Plex/Jellyfin artist and title when available."))
                 .color(theme::dim_text(ui)),
             );
             let mut scrobble_on = self.settings.scrobble_enabled;
             if ui
-                .checkbox(&mut scrobble_on, "Scrobble in-app audio plays")
+                .checkbox(&mut scrobble_on, tl!(loc, "Scrobble in-app audio plays"))
                 .changed()
             {
                 self.settings.scrobble_enabled = scrobble_on;
@@ -3022,7 +3058,7 @@ impl MagpieApp {
                 .add(
                     egui::TextEdit::singleline(&mut self.settings.lastfm_username)
                         .desired_width(200.0)
-                        .hint_text("Last.fm username"),
+                        .hint_text(tl!(loc, "Last.fm username")),
                 )
                 .lost_focus()
             {
@@ -3032,7 +3068,7 @@ impl MagpieApp {
                 .add(
                     egui::TextEdit::singleline(&mut self.settings.lastfm_session_key)
                         .desired_width(320.0)
-                        .hint_text("session key"),
+                        .hint_text(tl!(loc, "session key")),
                 )
                 .lost_focus()
             {
@@ -3041,9 +3077,9 @@ impl MagpieApp {
             let creds = scrobble::api_credentials().is_some();
             ui.label(
                 egui::RichText::new(if creds {
-                    "API credentials: found in environment"
+                    tl!(loc, "API credentials: found in environment")
                 } else {
-                    "API credentials: missing (set LASTFM_API_KEY and LASTFM_API_SECRET)"
+                    tl!(loc, "API credentials: missing (set LASTFM_API_KEY and LASTFM_API_SECRET)")
                 })
                 .size(12.0)
                 .color(if creds {
@@ -3053,27 +3089,25 @@ impl MagpieApp {
                 }),
             );
             ui.add_space(6.0);
-            ui.label(egui::RichText::new("Audio visualizer").size(16.0).strong());
+            ui.label(egui::RichText::new(tl!(loc, "Audio visualizer")).size(16.0).strong());
             ui.label(
-                egui::RichText::new(
-                    "Built-in WebGL visualizer needs no extra install. Optional: butterchurn-mcp at http://127.0.0.1:10879 (just web) for MilkDrop and more shaders.",
-                )
+                egui::RichText::new(tl!(loc, "Built-in WebGL visualizer needs no extra install. Optional: butterchurn-mcp at http://127.0.0.1:10879 (just web) for MilkDrop and more shaders."))
                 .color(theme::dim_text(ui)),
             );
             if ui
                 .add(
                     egui::TextEdit::singleline(&mut self.settings.butterchurn_web_url)
                         .desired_width(320.0)
-                        .hint_text("leave empty for built-in only"),
+                        .hint_text(tl!(loc, "leave empty for built-in only")),
                 )
                 .lost_focus()
             {
                 self.save_settings();
             }
             ui.horizontal(|ui| {
-                ui.label("Engine:");
+                ui.label(tl!(loc, "Engine:"));
                 if ui
-                    .selectable_label(self.settings.visualizer_engine == "shader", "GLSL shader")
+                    .selectable_label(self.settings.visualizer_engine == "shader", tl!(loc, "GLSL shader"))
                     .clicked()
                 {
                     self.settings.visualizer_engine = "shader".to_string();
@@ -3082,7 +3116,7 @@ impl MagpieApp {
                 if ui
                     .selectable_label(
                         self.settings.visualizer_engine == "butterchurn",
-                        "MilkDrop / butterchurn",
+                        tl!(loc, "MilkDrop / butterchurn"),
                     )
                     .clicked()
                 {
@@ -3108,18 +3142,15 @@ impl MagpieApp {
                     }
                 });
                 ui.label(
-                    egui::RichText::new(format!(
-                        "Keys 1-{} switch scenes in the browser window. butterchurn-mcp: more scenes in Toolbox.",
-                        crate::viz_stream::builtin_scenes().len().min(9)
-                    ))
+                    egui::RichText::new(tlf!(loc, "Keys 1-{max} switch scenes in the browser window. butterchurn-mcp: more scenes in Toolbox.", "max" => crate::viz_stream::builtin_scenes().len().min(9).to_string().as_str()))
                     .small()
                     .color(theme::dim_text(ui)),
                 );
             }
             ui.add_space(6.0);
-            ui.label(egui::RichText::new("Skin").size(16.0).strong());
+            ui.label(egui::RichText::new(tl!(loc, "Skin")).size(16.0).strong());
             ui.label(
-                egui::RichText::new("Seven curated palettes. Everything repaints at once.")
+                egui::RichText::new(tl!(loc, "Seven curated palettes. Everything repaints at once."))
                     .color(theme::dim_text(ui)),
             );
             ui.add_space(2.0);
@@ -3189,12 +3220,15 @@ impl MagpieApp {
             );
             ui.horizontal(|ui| {
                 let current = self.settings.locale.trim().to_ascii_lowercase();
-                let options = [
-                    ("auto", "Auto (system)"),
-                    ("en", "English"),
-                    ("de", "Deutsch"),
-                ];
-                for (code, label) in options {
+                if ui
+                    .selectable_label(current == "auto", tl!(loc, "Auto (system)"))
+                    .clicked()
+                    && current != "auto"
+                {
+                    self.settings.locale = "auto".to_string();
+                    self.save_settings();
+                }
+                for (code, label) in [("en", "English"), ("de", "Deutsch")] {
                     let on = current == code;
                     if ui.selectable_label(on, label).clicked() && !on {
                         self.settings.locale = code.to_string();
@@ -3280,6 +3314,7 @@ impl MagpieApp {
     /// LLM provider, model picker, keys and test. The file is shared across
     /// craft apps; discovery and the live test run on worker threads.
     fn llm_card(&mut self, ui: &mut egui::Ui, palette: &SkinPalette, actions: &mut Vec<Act>) {
+        let loc = self.locale();
         theme::card(ui, palette, Some(palette.accent), &self.decor(), |ui| {
             ui.label(egui::RichText::new("LLM and chat").size(19.0).strong());
             ui.label(
@@ -3508,7 +3543,7 @@ impl MagpieApp {
             if ui
                 .checkbox(
                     &mut transcripts,
-                    "Keep chat transcripts (per-day files, no keys)",
+                    tl!(loc, "Keep chat transcripts (per-day files, no keys)"),
                 )
                 .changed()
             {
@@ -3516,12 +3551,12 @@ impl MagpieApp {
                 actions.push(Act::LlmSave);
             }
             ui.horizontal(|ui| {
-                ui.label("Chat instructions");
+                ui.label(tl!(loc, "Chat instructions"));
                 if ui
                     .add(
                         egui::TextEdit::singleline(&mut self.llm.user_extra_prompt)
                             .desired_width(320.0)
-                            .hint_text("optional extra instructions for the chat"),
+                            .hint_text(tl!(loc, "optional extra instructions for the chat")),
                     )
                     .lost_focus()
                 {
@@ -3591,8 +3626,7 @@ impl MagpieApp {
                         }
                         if let Some(series) = &item.series {
                             if !series.is_empty() {
-                                self.inspect_rows
-                                    .push((tl!(loc, "Series"), series.clone()));
+                                self.inspect_rows.push((tl!(loc, "Series"), series.clone()));
                             }
                         }
                         if let Some(info) = &item.classical {
@@ -3631,8 +3665,7 @@ impl MagpieApp {
                                     .push((tl!(loc, "Orchestra"), orch.clone()));
                             }
                             if let Some(year) = info.year {
-                                self.inspect_rows
-                                    .push((tl!(loc, "Year"), year.to_string()));
+                                self.inspect_rows.push((tl!(loc, "Year"), year.to_string()));
                             }
                         }
                         self.inspect_rows
@@ -3718,7 +3751,11 @@ impl MagpieApp {
         let decor = self.decor();
         theme::card(ui, palette, None, &decor, |ui| {
             ui.horizontal(|ui| {
-                ui.label(egui::RichText::new(tl!(loc, "Metadata")).size(17.0).strong());
+                ui.label(
+                    egui::RichText::new(tl!(loc, "Metadata"))
+                        .size(17.0)
+                        .strong(),
+                );
                 ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                     if self.selection.is_some() && ui.small_button(tl!(loc, "Open")).clicked() {
                         actions.push(Act::OpenSelection);
@@ -3893,9 +3930,7 @@ impl MagpieApp {
                         if self.chat.lines.is_empty() {
                             ui.label(
                                 egui::RichText::new(
-                                    "Ask about your collection. Grounded in this catalogue, \
-                                     never the internet. Reads run read-only tools; writes live \
-                                     in the app, the CLI and MCP.",
+                                    tl!(loc, "Ask about your collection. Grounded in this catalogue, never the internet. Reads run read-only tools; writes live in the app, the CLI and MCP."),
                                 )
                                 .color(theme::dim_text(ui)),
                             );
@@ -3942,9 +3977,7 @@ impl MagpieApp {
                     let response = ui.add(
                         egui::TextEdit::multiline(&mut self.chat.input)
                             .desired_rows(2)
-                            .hint_text(
-                                "Ask about your collection (Enter sends, Shift+Enter newline)",
-                            ),
+                            .hint_text(tl!(loc, "Ask about your collection (Enter sends, Shift+Enter newline)")),
                     );
                     if response.has_focus()
                         && ui.input(|i| i.key_pressed(egui::Key::Enter) && !i.modifiers.shift)
@@ -5133,11 +5166,12 @@ impl MagpieApp {
     }
 
     fn help_page(&mut self, ui: &mut egui::Ui) {
+        let loc = self.locale();
         let palette = self.palette();
         ui.horizontal_wrapped(|ui| {
             for tab in HelpTab::ALL {
                 if ui
-                    .selectable_label(self.help_tab == tab, tab.label())
+                    .selectable_label(self.help_tab == tab, tab.label(loc))
                     .clicked()
                 {
                     self.help_tab = tab;
@@ -5146,14 +5180,14 @@ impl MagpieApp {
         });
         ui.add_space(6.0);
         match self.help_tab {
-            HelpTab::GettingStarted => self.help_started(ui, &palette),
-            HelpTab::Functions => self.help_functions(ui, &palette),
-            HelpTab::Usage => self.help_usage(ui, &palette),
-            HelpTab::Tips => self.help_tips(ui, &palette),
-            HelpTab::Pitfalls => self.help_pitfalls(ui, &palette),
-            HelpTab::Planned => self.help_planned(ui, &palette),
-            HelpTab::Skills => self.help_skills(ui, &palette),
-            HelpTab::Docs => self.help_docs(ui, &palette),
+            HelpTab::GettingStarted => self.help_started(ui, &palette, loc),
+            HelpTab::Functions => self.help_functions(ui, &palette, loc),
+            HelpTab::Usage => self.help_usage(ui, &palette, loc),
+            HelpTab::Tips => self.help_tips(ui, &palette, loc),
+            HelpTab::Pitfalls => self.help_pitfalls(ui, &palette, loc),
+            HelpTab::Planned => self.help_planned(ui, &palette, loc),
+            HelpTab::Skills => self.help_skills(ui, &palette, loc),
+            HelpTab::Docs => self.help_docs(ui, &palette, loc),
         }
     }
 
@@ -5167,11 +5201,11 @@ impl MagpieApp {
         ui.add_space(8.0);
     }
 
-    fn help_started(&self, ui: &mut egui::Ui, palette: &SkinPalette) {
+    fn help_started(&self, ui: &mut egui::Ui, palette: &SkinPalette, loc: magpiecraft_core::i18n::Lang) {
         self.help_card(
             ui,
             palette,
-            "What this app is",
+            &tl!(loc, "What this app is"),
             &[
                 "MagpieCraft is a desktop catalogue and reader for comics, manga, magazines, film, music, books and photos you already store on your disks.",
                 "It indexes folders you choose into catalogue.db under its own data home, shows covers and metadata, opens comics, photos and video in built-in viewers (video via ffmpeg-sidecar), plays music in the audio bar, opens EPUB and text-based PDF in the text reader, and hands MOBI and similar formats to the OS reader. Plex, Jellyfin, Calibre and Immich supply read-only enrichment.",
@@ -5182,7 +5216,7 @@ impl MagpieApp {
         self.help_card(
             ui,
             palette,
-            "What this app is not",
+            &tl!(loc, "What this app is not"),
             &[
                 "Not a downloader, torrenter, stream ripper, or DRM stripper.",
                 "Not a bulk fix-every-path database scrubber: missing files are tracked on the dashboard; the Renames page is for uncertain names and planned renames you approve.",
@@ -5192,7 +5226,7 @@ impl MagpieApp {
         self.help_card(
             ui,
             palette,
-            "Get started in five steps",
+            &tl!(loc, "Get started in five steps"),
             &[
                 "1. Settings: add a library (name, folder path, kind). Kinds decide how files are interpreted in that tree.",
                 "2. Scan: File menu, Scan all libraries, or Scan on the library row. Incremental scan skips unchanged paths.",
@@ -5204,7 +5238,7 @@ impl MagpieApp {
         self.help_card(
             ui,
             palette,
-            "Renames page (was Organise)",
+            &tl!(loc, "Renames page (was Organise)"),
             &[
                 "To review: filenames the parser flagged as low confidence. Fix the file or add ComicInfo.xml, then rescan.",
                 "Plans: batch renames waiting for you to read the diff and press Apply.",
@@ -5213,11 +5247,11 @@ impl MagpieApp {
         );
     }
 
-    fn help_functions(&self, ui: &mut egui::Ui, palette: &SkinPalette) {
+    fn help_functions(&self, ui: &mut egui::Ui, palette: &SkinPalette, loc: magpiecraft_core::i18n::Lang) {
         self.help_card(
             ui,
             palette,
-            "Functions",
+            &tl!(loc, "Functions"),
             &[
                 "Catalogue: libraries, incremental scan, whole-collection search, series and reading progress.",
                 "Reader: CBZ and ZIP pages, CBR through 7-Zip, PDF through PdfCraft, ComicInfo metadata, spreads, half-page and right-to-left.",
@@ -5232,11 +5266,11 @@ impl MagpieApp {
         );
     }
 
-    fn help_usage(&self, ui: &mut egui::Ui, palette: &SkinPalette) {
+    fn help_usage(&self, ui: &mut egui::Ui, palette: &SkinPalette, loc: magpiecraft_core::i18n::Lang) {
         self.help_card(
             ui,
             palette,
-            "In this window",
+            &tl!(loc, "In this window"),
             &[
                 "Dashboard: the landing page. Global totals, drives with free-space bars, the curation pipeline, warnings.",
                 "Left sidebar (Ctrl+B): your drives and folder tree. Single click opens a folder and selects it.",
@@ -5251,7 +5285,7 @@ impl MagpieApp {
         self.help_card(
             ui,
             palette,
-            "Command line (same engine, --json for scripts)",
+            &tl!(loc, "Command line (same engine, --json for scripts)"),
             &[
                 "magpiecraft status --json: version, home, counts, external tools.",
                 "magpiecraft libraries / scan / browse / search / stats: the catalogue verbs.",
@@ -5262,7 +5296,7 @@ impl MagpieApp {
         self.help_card(
             ui,
             palette,
-            "MCP server (agents and other apps)",
+            &tl!(loc, "MCP server (agents and other apps)"),
             &[
                 "magpiecraft mcp speaks MCP over stdio: tools/list, then tools/call.",
                 "Portmanteau tools: media_catalog, media_search, media_read, media_transform, media_health, media_curate, plus magpie_skill_read.",
@@ -5272,11 +5306,11 @@ impl MagpieApp {
         );
     }
 
-    fn help_tips(&self, ui: &mut egui::Ui, palette: &SkinPalette) {
+    fn help_tips(&self, ui: &mut egui::Ui, palette: &SkinPalette, loc: magpiecraft_core::i18n::Lang) {
         self.help_card(
             ui,
             palette,
-            "Keyboard",
+            &tl!(loc, "Keyboard"),
             &[
                 "Arrows / Space / Shift+Space: page forward and back",
                 "H: half-page mode, top then bottom with 12 percent overlap",
@@ -5298,7 +5332,7 @@ impl MagpieApp {
         self.help_card(
             ui,
             palette,
-            "Search and scan",
+            &tl!(loc, "Search and scan"),
             &[
                 "The search row searches the whole collection. The filter above the grid narrows the folder you are in.",
                 "Scan is incremental: unchanged files are skipped by path, size and time. Full rescan re-reads everything and takes longer.",
@@ -5308,7 +5342,7 @@ impl MagpieApp {
         self.help_card(
             ui,
             palette,
-            "Skins (DevCraft parity)",
+            &tl!(loc, "Skins (DevCraft parity)"),
             &[
                 "Eleven palettes: Magpie stacks plus Battle Console, Daylight Studio, Synthwave Outrun and Star Trek LCARS.",
                 "Settings: card frame (clean flat, drop shadow, neon, Baroque double, LCARS bracket) and backdrop (metal, carbon, sparkle club, starfield warp, robot circuit, damask).",
@@ -5318,11 +5352,11 @@ impl MagpieApp {
         );
     }
 
-    fn help_pitfalls(&self, ui: &mut egui::Ui, palette: &SkinPalette) {
+    fn help_pitfalls(&self, ui: &mut egui::Ui, palette: &SkinPalette, loc: magpiecraft_core::i18n::Lang) {
         self.help_card(
             ui,
             palette,
-            "Common pitfalls and safety",
+            &tl!(loc, "Common pitfalls and safety"),
             &[
                 "Mature-flagged libraries are hidden from the grid, search and exports until Settings shows them. That is a filter, not a lock.",
                 "Removing a library drops its index rows. The files stay on disk, but rescan the folder to get them back.",
@@ -5334,11 +5368,11 @@ impl MagpieApp {
         );
     }
 
-    fn help_planned(&self, ui: &mut egui::Ui, palette: &SkinPalette) {
+    fn help_planned(&self, ui: &mut egui::Ui, palette: &SkinPalette, loc: magpiecraft_core::i18n::Lang) {
         self.help_card(
             ui,
             palette,
-            "Planned extensions",
+            &tl!(loc, "Planned extensions"),
             &[
                 "SMART drive health: dashboard auto-checks disks, free space, and growth since the last snapshot.",
                 "Local subtitle generation with a Rust engine, no cloud service.",
@@ -5347,7 +5381,7 @@ impl MagpieApp {
         );
     }
 
-    fn help_skills(&self, ui: &mut egui::Ui, palette: &SkinPalette) {
+    fn help_skills(&self, ui: &mut egui::Ui, palette: &SkinPalette, loc: magpiecraft_core::i18n::Lang) {
         use magpiecraft_core::skills::SKILLS;
         let mut lines: Vec<String> = Vec::new();
         lines.push(format!(
@@ -5362,14 +5396,14 @@ impl MagpieApp {
                 .to_string(),
         );
         let refs: Vec<&str> = lines.iter().map(String::as_str).collect();
-        self.help_card(ui, palette, "Bundled skills", &refs);
+        self.help_card(ui, palette, &tl!(loc, "Bundled skills"), &refs);
     }
 
-    fn help_docs(&self, ui: &mut egui::Ui, palette: &SkinPalette) {
+    fn help_docs(&self, ui: &mut egui::Ui, palette: &SkinPalette, loc: magpiecraft_core::i18n::Lang) {
         self.help_card(
             ui,
             palette,
-            "Project files and docs",
+            &tl!(loc, "Project files and docs"),
             &[
                 "docs/FEATURE_MATRIX.md: what is implemented, partial, and planned.",
                 "docs/ARCHITECTURE.md: crates, command bus, schema, scanning contract.",
@@ -5418,7 +5452,10 @@ impl MagpieApp {
                                 }
                             }
                         });
-                        ui.checkbox(&mut self.new_mature, tl!(loc, "Flag as mature (hidden by default)"));
+                        ui.checkbox(
+                            &mut self.new_mature,
+                            tl!(loc, "Flag as mature (hidden by default)"),
+                        );
                         ui.add_space(4.0);
                         let mut submit = ui.button(tl!(loc, "Add library")).clicked();
                         // Enter submits the form, so a path can be finished from the keyboard.
@@ -5461,13 +5498,25 @@ impl MagpieApp {
                             (tl!(loc, "Add library"), Act::AddLibrary),
                             (tl!(loc, "Scan all libraries"), Act::ScanAll),
                             (tl!(loc, "Full rescan"), Act::ScanFull),
-                            (tl!(loc, "Skin: Baroque Velvet"), Act::Skin(SkinId::BaroqueVelvet)),
+                            (
+                                tl!(loc, "Skin: Baroque Velvet"),
+                                Act::Skin(SkinId::BaroqueVelvet),
+                            ),
                             (tl!(loc, "Skin: Magpie Ink"), Act::Skin(SkinId::MagpieInk)),
-                            (tl!(loc, "Skin: Paper Library"), Act::Skin(SkinId::PaperLibrary)),
+                            (
+                                tl!(loc, "Skin: Paper Library"),
+                                Act::Skin(SkinId::PaperLibrary),
+                            ),
                             (tl!(loc, "Skin: Neon Shelf"), Act::Skin(SkinId::NeonShelf)),
-                            (tl!(loc, "Skin: Forest Stacks"), Act::Skin(SkinId::ForestStacks)),
+                            (
+                                tl!(loc, "Skin: Forest Stacks"),
+                                Act::Skin(SkinId::ForestStacks),
+                            ),
                             (tl!(loc, "Skin: Sepia Desk"), Act::Skin(SkinId::SepiaDesk)),
-                            (tl!(loc, "Skin: Midnight Archive"), Act::Skin(SkinId::MidnightArchive)),
+                            (
+                                tl!(loc, "Skin: Midnight Archive"),
+                                Act::Skin(SkinId::MidnightArchive),
+                            ),
                             (tl!(loc, "Statistics"), Act::GoStats),
                             (tl!(loc, "Renames"), Act::GoOrganise),
                             (tl!(loc, "Dashboard"), Act::GoDashboard),
@@ -5868,7 +5917,8 @@ impl eframe::App for MagpieApp {
         self.poll_classify(ctx);
         self.onboard.poll(ctx);
         let home = self.catalog.paths().home().to_path_buf();
-        for line in self.chat.poll(ctx) {
+        let loc = self.locale();
+        for line in self.chat.poll(ctx, loc) {
             if self.llm.save_transcripts {
                 crate::chat::append_transcript(&home, std::slice::from_ref(&line));
             }
@@ -6118,6 +6168,7 @@ impl eframe::App for MagpieApp {
                     Page::Reader => {
                         let mut back = false;
                         let viewport = ui.max_rect();
+                        let loc = self.locale();
                         if let Some(reader) = self.reader.as_mut() {
                             match reader.show(
                                 ui,
@@ -6125,6 +6176,7 @@ impl eframe::App for MagpieApp {
                                 viewport,
                                 &palette,
                                 self.reader_fullscreen,
+                                loc,
                             ) {
                                 Action::Back => back = true,
                                 Action::ToggleFullscreen => {
@@ -6148,6 +6200,7 @@ impl eframe::App for MagpieApp {
                     Page::Photo => {
                         let mut back = false;
                         let viewport = ui.max_rect();
+                        let loc = self.locale();
                         if let Some(photo) = self.photo.as_mut() {
                             match photo.show(
                                 ui,
@@ -6155,6 +6208,7 @@ impl eframe::App for MagpieApp {
                                 &palette,
                                 &self.catalog,
                                 self.reader_fullscreen,
+                                loc,
                             ) {
                                 Action::Back => back = true,
                                 Action::ToggleFullscreen => {
@@ -6163,7 +6217,7 @@ impl eframe::App for MagpieApp {
                                 Action::None => {}
                             }
                         } else {
-                            ui.label("No photo is open.");
+                            ui.label(tl!(loc, "No photo is open."));
                             back = true;
                         }
                         if back {
@@ -6178,8 +6232,9 @@ impl eframe::App for MagpieApp {
                     Page::Video => {
                         let mut back = false;
                         let viewport = ui.max_rect();
+                        let loc = self.locale();
                         if let Some(video) = self.video.as_mut() {
-                            match video.show(ui, viewport, &palette, self.reader_fullscreen) {
+                            match video.show(ui, viewport, &palette, self.reader_fullscreen, loc) {
                                 Action::Back => back = true,
                                 Action::ToggleFullscreen => {
                                     actions.push(Act::ToggleFullscreen);
@@ -6187,7 +6242,7 @@ impl eframe::App for MagpieApp {
                                 Action::None => {}
                             }
                         } else {
-                            ui.label("No video is open.");
+                            ui.label(tl!(loc, "No video is open."));
                             back = true;
                         }
                         if back {
@@ -6203,8 +6258,9 @@ impl eframe::App for MagpieApp {
                     Page::Ebook => {
                         let mut back = false;
                         let viewport = ui.max_rect();
+                        let loc = self.locale();
                         if let Some(book) = self.ebook.as_mut() {
-                            match book.show(ui, viewport, &palette, self.reader_fullscreen) {
+                            match book.show(ui, viewport, &palette, self.reader_fullscreen, loc) {
                                 Action::Back => back = true,
                                 Action::ToggleFullscreen => {
                                     actions.push(Act::ToggleFullscreen);
@@ -6212,7 +6268,7 @@ impl eframe::App for MagpieApp {
                                 Action::None => {}
                             }
                         } else {
-                            ui.label("No book is open.");
+                            ui.label(tl!(loc, "No book is open."));
                             back = true;
                         }
                         if back {
@@ -6315,14 +6371,20 @@ impl eframe::App for MagpieApp {
                         ui.set_min_height(rail_rect.height() - 12.0);
                         ui.horizontal(|ui| {
                             if ui
-                                .selectable_label(self.right_tab == RightTab::Chat, tl!(loc, "Chat"))
+                                .selectable_label(
+                                    self.right_tab == RightTab::Chat,
+                                    tl!(loc, "Chat"),
+                                )
                                 .clicked()
                             {
                                 self.right_tab = RightTab::Chat;
                                 tab_changed = true;
                             }
                             if ui
-                                .selectable_label(self.right_tab == RightTab::Metadata, tl!(loc, "Metadata"))
+                                .selectable_label(
+                                    self.right_tab == RightTab::Metadata,
+                                    tl!(loc, "Metadata"),
+                                )
                                 .clicked()
                             {
                                 self.right_tab = RightTab::Metadata;

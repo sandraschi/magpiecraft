@@ -66,6 +66,18 @@
 @plural	{n} item|{n} items	{n} item|{n} items
 @plural	{n} library|{n} libraries	{n} library|{n} libraries
 @plural	{n} drive|{n} drives	{n} drive|{n} drives
+	image zoom {pct}%	image zoom {pct}%
+	Selected: {title}	Selected: {title}
+	Keep chat transcripts (per-day files, no keys)	Keep chat transcripts (per-day files, no keys)
+	optional extra instructions for the chat	optional extra instructions for the chat
+	Search whole collection (/)	Search whole collection (/)
+	Skin: Baroque Velvet	Skin: Baroque Velvet
+	Skin: Magpie Ink	Skin: Magpie Ink
+	Skin: Paper Library	Skin: Paper Library
+	Skin: Neon Shelf	Skin: Neon Shelf
+	Skin: Forest Stacks	Skin: Forest Stacks
+	Skin: Sepia Desk	Skin: Sepia Desk
+	Skin: Midnight Archive	Skin: Midnight Archive
 	Filter	Filter
 	narrow this folder	narrow this folder
 	View	View
@@ -105,6 +117,29 @@
 	Nothing readable here.	Nothing readable here.
 	This folder holds no indexed items. If files are there, run File > Scan all libraries.	This folder holds no indexed items. If files are there, run File > Scan all libraries.
 	No matches. Try fewer words, or the substring mode.	No matches. Try fewer words, or the substring mode.
+	No libraries yet. Add the first folder below.	No libraries yet. Add the first folder below.
+	Chat may call read-only tools	Chat may call read-only tools
+	Chat instructions	Chat instructions
+	Prompt sent to the model	Prompt sent to the model
+	Ask about your collection. Grounded in this catalogue, never the internet. Reads run read-only tools; writes live in the app, the CLI and MCP.	Ask about your collection. Grounded in this catalogue, never the internet. Reads run read-only tools; writes live in the app, the CLI and MCP.
+	Ask about your collection (Enter sends, Shift+Enter newline)	Ask about your collection (Enter sends, Shift+Enter newline)
+	ui zoom {pct}%	ui zoom {pct}%
+	click to browse	click to browse
+	open the grid	open the grid
+	Open Chat	Open Chat
+	Ask: posters	Ask: posters
+	Ask: harvest	Ask: harvest
+	Ask: hygiene	Ask: hygiene
+	Tools (MCP)	Tools (MCP)
+	Open in browse	Open in browse
+	Open Renames page	Open Renames page
+	Dashboard: the landing page. Global totals, drives with free-space bars, the curation pipeline, warnings.	Dashboard: the landing page. Global totals, drives with free-space bars, the curation pipeline, warnings.
+	Metadata providers keep their own terms; see docs/ATTRIBUTION.md.	Metadata providers keep their own terms; see docs/ATTRIBUTION.md.
+	Open Butterchurn (MilkDrop) in the browser, synced to this track	Open Butterchurn (MilkDrop) in the browser, synced to this track
+	opened in {player}	opened in {player}
+	opened in {player} at {position}	opened in {player} at {position}
+	cancelling scan...	cancelling scan...
+	cannot open: {err}	cannot open: {err}
 	Welcome to MagpieCraft	Welcome to MagpieCraft
 	Checking...	Checking...
 	Check again	Check again
@@ -248,3 +283,92 @@
 	Lookup failed	Lookup failed
 	Single-click any card or tree node to inspect it here. Double-click or Enter opens it.	Single-click any card or tree node to inspect it here. Double-click or Enter opens it.
 @plural	{n} folder|{n} folders	{n} folder|{n} folders
+	< Library	< Library
+	Fullscreen	Fullscreen
+	Exit fullscreen	Exit fullscreen
+	Prev	Prev
+	Next	Next
+	Two-page spread, cover alone (T)	Two-page spread, cover alone (T)
+	Top and bottom halves enlarged, 12 percent overlap (H)	Top and bottom halves enlarged, 12 percent overlap (H)
+	RTL	RTL
+	Right to left reading (R)	Right to left reading (R)
+	Fit: page	Fit: page
+	Fit: width	Fit: width
+	Fit page: wheel turns pages. Fit width: wheel pans vertically; Ctrl + wheel zooms the page.	Fit page: wheel turns pages. Fit width: wheel pans vertically; Ctrl + wheel zooms the page.
+	Offset	Offset
+	Printed page	Printed page
+	no.	no.
+	reading direction not saved: {err}	reading direction not saved: {err}
+	offset not saved: {err}	offset not saved: {err}
+	sec	sec
+	Loading photo...	Loading photo...
+	No photo is open.	No photo is open.
+	No book is open.	No book is open.
+	Left/Right page - Esc back - F11 fullscreen	Left/Right page - Esc back - F11 fullscreen
+	(empty page)	(empty page)
+	Chapter	Chapter
+	Page	Page
+	Wheel zoom / Space play / Left-Right / F11 fullscreen / Esc back	Wheel zoom / Space play / Left-Right / F11 fullscreen / Esc back
+	Back to library	Back to library
+	Space play/pause - Left/Right 6 s - F11 fullscreen - Esc exit	Space play/pause - Left/Right 6 s - F11 fullscreen - Esc exit
+	Loading video...	Loading video...
+	Paused	Paused
+	(none)	(none)
+	Subtitles	Subtitles
+	Off	Off
+	F11 fullscreen	F11 fullscreen
+	No video is open.	No video is open.
+	cannot open video: {err}	cannot open video: {err}
+	{kind} is not a video item	{kind} is not a video item
+
+	⏸ Pause	⏸ Pause
+	▶ Play	▶ Play
+	◀ Prev	◀ Prev
+	Next ▶	Next ▶
+	cancelled	cancelled
+	cannot open the catalogue: {err}	cannot open the catalogue: {err}
+	Tools are off, so I answered from the catalogue snapshot above. Turn tools on to let me look things up.	Tools are off, so I answered from the catalogue snapshot above. Turn tools on to let me look things up.
+	stopped after 6 tool rounds without an answer; ask something smaller	stopped after 6 tool rounds without an answer; ask something smaller
+	{name} is not available in this chat; use the app, the CLI or MCP	{name} is not available in this chat; use the app, the CLI or MCP
+	chat worker stopped unexpectedly	chat worker stopped unexpectedly
+	What this app is	What this app is
+	What this app is not	What this app is not
+	Get started in five steps	Get started in five steps
+	Renames page (was Organise)	Renames page (was Organise)
+	In this window	In this window
+	Command line (same engine, --json for scripts)	Command line (same engine, --json for scripts)
+	Keyboard	Keyboard
+	Search and scan	Search and scan
+	Skins (DevCraft parity)	Skins (DevCraft parity)
+	Bundled skills	Bundled skills
+	Common pitfalls and safety	Common pitfalls and safety
+	Planned extensions	Planned extensions
+	Functions	Functions
+	MCP server (agents and other apps)	MCP server (agents and other apps)
+	Remove this library from the index?	Remove this library from the index?
+	Confirm remove	Confirm remove
+	Keep	Keep
+	Remove...	Remove...
+	Show mature-flagged libraries	Show mature-flagged libraries
+	Mature libraries are hidden from the grid, from search and from exports while this is off.	Mature libraries are hidden from the grid, from search and from exports while this is off.
+	images needed for a page folder	images needed for a page folder
+	Last.fm scrobbling	Last.fm scrobbling
+	Set LASTFM_API_KEY and LASTFM_API_SECRET in the environment, then paste your username and session key from https://www.last.fm/api/auth . Uses harvested Plex/Jellyfin artist and title when available.	Set LASTFM_API_KEY and LASTFM_API_SECRET in the environment, then paste your username and session key from https://www.last.fm/api/auth . Uses harvested Plex/Jellyfin artist and title when available.
+	Scrobble in-app audio plays	Scrobble in-app audio plays
+	Last.fm username	Last.fm username
+	session key	session key
+	API credentials: found in environment	API credentials: found in environment
+	API credentials: missing (set LASTFM_API_KEY and LASTFM_API_SECRET)	API credentials: missing (set LASTFM_API_KEY and LASTFM_API_SECRET)
+	zoom %	zoom %
+	card border	card border
+	backdrop pattern %	backdrop pattern %
+	Audio visualizer	Audio visualizer
+	leave empty for built-in only	leave empty for built-in only
+	Engine:	Engine:
+	GLSL shader	GLSL shader
+	MilkDrop / butterchurn	MilkDrop / butterchurn
+	Keys 1-{max} switch scenes in the browser window. butterchurn-mcp: more scenes in Toolbox.	Keys 1-{max} switch scenes in the browser window. butterchurn-mcp: more scenes in Toolbox.
+	Seven curated palettes. Everything repaints at once.	Seven curated palettes. Everything repaints at once.
+Auto (system)`tAuto (system)
+English`tEnglish
+Deutsch`tDeutsch
