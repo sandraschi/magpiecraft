@@ -164,10 +164,10 @@ impl EbookView {
         }
     }
 
-    fn nav_label(&self) -> &'static str {
+    fn nav_label(&self, loc: magpiecraft_core::i18n::Lang) -> String {
         match self.backend.as_ref() {
-            Some(BookBackend::Pdf { .. }) => "Page",
-            _ => "Chapter",
+            Some(BookBackend::Pdf { .. }) => magpiecraft_core::i18n::t(loc, "Page"),
+            _ => magpiecraft_core::i18n::t(loc, "Chapter"),
         }
     }
 
@@ -240,6 +240,7 @@ impl EbookView {
         viewport: egui::Rect,
         palette: &SkinPalette,
         viewer_fullscreen: bool,
+        loc: magpiecraft_core::i18n::Lang,
     ) -> Action {
         if self.escape_requested {
             return Action::Back;
@@ -263,9 +264,12 @@ impl EbookView {
                     );
                     ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                         ui.label(
-                            egui::RichText::new("Left/Right page - Esc back - F11 fullscreen")
-                                .small()
-                                .color(palette.text_dim),
+                            egui::RichText::new(tl!(
+                                loc,
+                                "Left/Right page - Esc back - F11 fullscreen"
+                            ))
+                            .small()
+                            .color(palette.text_dim),
                         );
                     });
                 });
@@ -288,7 +292,8 @@ impl EbookView {
                             ui.set_width(text_area.width() - 16.0);
                             if self.body.is_empty() && self.error.is_none() {
                                 ui.label(
-                                    egui::RichText::new("(empty page)").color(palette.text_dim),
+                                    egui::RichText::new(tl!(loc, "(empty page)"))
+                                        .color(palette.text_dim),
                                 );
                             } else {
                                 ui.label(egui::RichText::new(&self.body).color(palette.text));
@@ -304,24 +309,24 @@ impl EbookView {
                 ui.scope_builder(egui::UiBuilder::new().max_rect(bar), |ui| {
                     ui.horizontal_centered(|ui| {
                         let total = self.chapter_count();
-                        let label = self.nav_label();
+                        let label = self.nav_label(loc);
                         let can_prev = self.chapter > 0;
                         let can_next = self.chapter + 1 < total;
                         if ui
-                            .add_enabled(can_prev, egui::Button::new("Prev"))
+                            .add_enabled(can_prev, egui::Button::new(tl!(loc, "Prev")))
                             .clicked()
                         {
                             self.prev_chapter(72);
                         }
                         ui.label(format!("{label} {} / {}", self.chapter + 1, total.max(1)));
                         if ui
-                            .add_enabled(can_next, egui::Button::new("Next"))
+                            .add_enabled(can_next, egui::Button::new(tl!(loc, "Next")))
                             .clicked()
                         {
                             self.next_chapter(72);
                         }
                         ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                            if ui.button("F11 fullscreen").clicked() {
+                            if ui.button(tl!(loc, "F11 fullscreen")).clicked() {
                                 action = Action::ToggleFullscreen;
                             }
                         });

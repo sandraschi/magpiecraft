@@ -538,7 +538,12 @@ mod tests {
         assert_eq!(trn(Lang::En, "{n} volume", "{n} volumes", 5), "5 volumes");
         assert_eq!(trn(Lang::De, "{n} Band", "{n} Baende", 0), "0 Baende");
         assert_eq!(trn(Lang::Fr, "{n} volume", "{n} volumes", 0), "0 volume");
-        assert_eq!(trn(Lang::Ja, "{n} volume", "{n} volumes", 7), "7 volume");
+        // Japanese ships one plural form: the lookup must use the ja row,
+        // never the English fallback.
+        let ja = trn(Lang::Ja, "{n} volume", "{n} volumes", 7);
+        assert!(ja.starts_with('7'), "{ja}");
+        assert_ne!(ja, "7 volumes");
+        assert_ne!(ja, "7 volume");
     }
 
     #[test]

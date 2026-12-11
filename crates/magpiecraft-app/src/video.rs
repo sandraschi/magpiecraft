@@ -262,6 +262,13 @@ fn discover_audio(tools: &Toolchain, path: &Path) -> Vec<AudioOption> {
     out
 }
 
+fn sub_track_label(choice: &SubChoice, label: &str, loc: magpiecraft_core::i18n::Lang) -> String {
+    match choice {
+        SubChoice::Off => magpiecraft_core::i18n::t(loc, "Off"),
+        _ => label.to_string(),
+    }
+}
+
 fn discover_subs(catalog: &Catalog, path: &Path) -> Vec<SubOption> {
     let mut out = vec![SubOption {
         choice: SubChoice::Off,
@@ -345,17 +352,29 @@ pub struct VideoView {
 }
 
 impl VideoView {
-    pub fn open(catalog: &Catalog, key: &str, start_secs: u64, volume: f32) -> Self {
+    pub fn open(
+        catalog: &Catalog,
+        key: &str,
+        start_secs: u64,
+        volume: f32,
+        loc: magpiecraft_core::i18n::Lang,
+    ) -> Self {
         let tools = catalog.tools().clone();
         let item = match catalog.item(key) {
             Ok(i) => i,
-            Err(e) => return error_view(key, String::new(), format!("cannot open video: {e}")),
+            Err(e) => {
+                return error_view(
+                    key,
+                    String::new(),
+                    tlf!(loc, "cannot open video: {err}", "err" => e.to_string().as_str()),
+                )
+            }
         };
         if item.kind != MediaKind::Video {
             return error_view(
                 key,
                 item.title,
-                format!("{} is not a video item", item.kind.as_str()),
+                tlf!(loc, "{kind} is not a video item", "kind" => item.kind.as_str()),
             );
         }
         let path = match catalog.item_file(key) {
@@ -528,6 +547,7 @@ impl VideoView {
         viewport: egui::Rect,
         palette: &SkinPalette,
         viewer_fullscreen: bool,
+        loc: magpiecraft_core::i18n::Lang,
     ) -> Action {
         self.poll_frames(ui.ctx());
         self.audio.poll();
@@ -558,7 +578,11 @@ impl VideoView {
 
             if show_chrome {
                 ui.horizontal(|ui| {
-                    if ui.button("<").on_hover_text("Back to library").clicked() {
+                    if ui
+                        .button("<")
+                        .on_hover_text(tl!(loc, "Back to library"))
+                        .clicked()
+                    {
                         action = Action::Back;
                     }
                     ui.label(
@@ -568,9 +592,10 @@ impl VideoView {
                     );
                     ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                         ui.label(
-                            egui::RichText::new(
-                                "Space play/pause - Left/Right 6 s - F11 fullscreen - Esc exit",
-                            )
+                            egui::RichText::new(tl!(
+                                loc,
+                                "Space play/pause - Left/Right 6 s - F11 fullscreen - Esc exit"
+                            ))
                             .small()
                             .color(palette.text_dim),
                         );
@@ -609,9 +634,9 @@ impl VideoView {
                         ui.centered_and_justified(|ui| {
                             ui.spinner();
                             ui.label(if self.playing {
-                                "Loading video…"
+                                tl!(loc, "Loading video...")
                             } else {
-                                "Paused"
+                                tl!(loc, "Paused")
                             });
                         });
                     });
@@ -622,7 +647,7 @@ impl VideoView {
             }
 
             if show_chrome {
-                self.paint_transport(ui, viewport, palette, &mut action);
+                self.paint_transport(ui, viewport, palette, &mut action, loc);
             }
         });
         let _ = viewer_fullscreen;
@@ -666,6 +691,7 @@ impl VideoView {
         viewport: egui::Rect,
         palette: &SkinPalette,
         action: &mut Action,
+        loc: magpiecraft_core::i18n::Lang,
     ) {
         let bar_h = TRANSPORT_BAR_H;
         let bar = egui::Rect::from_min_size(
@@ -682,9 +708,13 @@ impl VideoView {
                 }
                 self.paint_timeline(ui, palette);
                 ui.horizontal(|ui| {
-                    ui.label(egui::RichText::new("Audio").small().color(palette.text_dim));
+                    ui.label(
+                        egui::RichText::new(tl!(loc, "Audio"))
+                            .small()
+                            .color(palette.text_dim),
+                    );
                     if self.audio_tracks.is_empty() {
-                        ui.label(egui::RichText::new("(none)").small());
+                        ui.label(egui::RichText::new(tl!(loc, "(none)")).small());
                     } else {
                         let current = self
                             .audio_tracks
@@ -711,21 +741,28 @@ impl VideoView {
                     }
                     ui.separator();
                     ui.label(
-                        egui::RichText::new("Subtitles")
+                        egui::RichText::new(tl!(loc, "Subtitles"))
                             .small()
                             .color(palette.text_dim),
                     );
+                    let sub_off = tl!(loc, "Off");
                     let sub_label = self
                         .sub_tracks
                         .get(self.sub_track)
-                        .map(|t| t.label.as_str())
-                        .unwrap_or("Off");
+                        .map(|t| t.label.clone())
+                        .unwrap_or(sub_off);
                     let mut pick_sub: Option<usize> = None;
                     egui::ComboBox::from_id_salt("video-subs")
                         .selected_text(sub_label)
                         .show_ui(ui, |ui| {
                             for (i, t) in self.sub_tracks.iter().enumerate() {
-                                if ui.selectable_label(self.sub_track == i, &t.label).clicked() {
+                                if ui
+                                    .selectable_label(
+                                        self.sub_track == i,
+                                        sub_track_label(&t.choice, &t.label, loc),
+                                    )
+                                    .clicked()
+                                {
                                     pick_sub = Some(i);
                                 }
                             }
@@ -740,9 +777,9 @@ impl VideoView {
                         self.restart_at((self.position_secs - SEEK_STEP_SECS).max(0.0));
                     }
                     let play_label = if self.playing {
-                        "⏸ Pause"
+                        tl!(loc, "⏸ Pause")
                     } else {
-                        "▶ Play"
+                        tl!(loc, "▶ Play")
                     };
                     if ui.button(play_label).clicked() {
                         self.toggle_play();
@@ -752,7 +789,7 @@ impl VideoView {
                         self.restart_at((self.position_secs + SEEK_STEP_SECS).min(cap));
                     }
                     ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                        if ui.button("F11 fullscreen").clicked() {
+                        if ui.button(tl!(loc, "F11 fullscreen")).clicked() {
                             *action = Action::ToggleFullscreen;
                         }
                     });
