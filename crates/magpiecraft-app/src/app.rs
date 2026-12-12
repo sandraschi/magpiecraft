@@ -379,6 +379,9 @@ impl MagpieApp {
         expand_tree: bool,
     ) -> Self {
         theme::apply_text_styles(&cc.egui_ctx);
+        // Fonts before the first frame: without them a CJK or Cyrillic name
+        // draws as boxes.
+        craft_fonts::install(&cc.egui_ctx);
         let settings = catalog.settings().clone();
         let skin = SkinId::parse(&settings.skin).unwrap_or_default();
         let zoom = settings.zoom.clamp(0.6, 2.5);

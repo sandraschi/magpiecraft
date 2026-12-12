@@ -1114,11 +1114,17 @@ mod tests {
         }
     }
 
+    /// Every non-ASCII character in the UI sources must exist in the installed
+    /// font set. Replaces the old allowlist, which existed because no system
+    /// font was installed and anything outside a short list was tofu. Now the
+    /// font decides; a character it cannot draw is still a defect.
     #[test]
-    fn every_ui_source_file_is_ascii_safe() {
-        // egui's bundled font has no geometric shapes or emoji: anything outside
-        // this allowlist renders as a tofu box. Keep the UI to ASCII.
-        let allowed = ['\u{00B0}', '\u{00D7}', '\u{00B7}', '\u{2026}'];
+    fn every_ui_source_glyph_is_drawable() {
+        let ctx = egui::Context::default();
+        craft_fonts::install(&ctx);
+        let mut out = ctx.run_ui(Default::default(), |_ctx| {});
+        out.textures_delta.clear();
+        let font = egui::FontId::proportional(16.0);
         for (name, src) in [
             ("app.rs", include_str!("app.rs")),
             ("theme.rs", include_str!("theme.rs")),
@@ -1127,15 +1133,48 @@ mod tests {
             ("library.rs", include_str!("library.rs")),
             ("reader.rs", include_str!("reader.rs")),
         ] {
-            for (idx, ch) in src.chars().enumerate() {
-                if ch.is_ascii() || allowed.contains(&ch) {
-                    continue;
+            let missing = ctx.fonts_mut(|fonts| {
+                let mut missing: Vec<char> = Vec::new();
+                for ch in src.chars() {
+                    if ch.is_ascii() || ch.is_control() {
+                        continue;
+                    }
+                    if !fonts.has_glyph(&font, ch) && !missing.contains(&ch) {
+                        missing.push(ch);
+                    }
                 }
-                panic!(
-                    "non-ASCII glyph {ch:?} (U+{:04X}) at byte {idx} in {name}",
-                    ch as u32
-                );
-            }
+                missing
+            });
+            assert!(
+                missing.is_empty(),
+                "{name} uses glyphs the fonts cannot draw: {missing:?}"
+            );
+        }
+    }
+
+    /// A locale is offered only when the fonts draw its script.
+    #[test]
+    fn every_offered_locale_has_a_font() {
+        let ctx = egui::Context::default();
+        craft_fonts::install(&ctx);
+        let mut out = ctx.run_ui(Default::default(), |_ctx| {});
+        out.textures_delta.clear();
+        let font = egui::FontId::proportional(16.0);
+        for lang in magpiecraft_core::i18n::offered() {
+            let sample = match lang {
+                magpiecraft_core::i18n::Lang::En
+                | magpiecraft_core::i18n::Lang::De
+                | magpiecraft_core::i18n::Lang::Fr
+                | magpiecraft_core::i18n::Lang::Es => "Aaß€",
+                magpiecraft_core::i18n::Lang::Ja => "漢字かな",
+                magpiecraft_core::i18n::Lang::Ko => "한글",
+                magpiecraft_core::i18n::Lang::Zh => "漢字中文",
+            };
+            let ok = ctx.fonts_mut(|fonts| fonts.has_glyphs(&font, sample));
+            assert!(
+                ok,
+                "{lang:?} is offered but the fonts have no glyph for {sample:?}"
+            );
         }
     }
 }

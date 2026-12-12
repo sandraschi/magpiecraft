@@ -687,6 +687,14 @@ dependencies = [
 ]
 
 [[package]]
+name = "craft-fonts"
+version = "0.1.0"
+dependencies = [
+ "dejavu",
+ "egui",
+]
+
+[[package]]
 name = "craft-i18n"
 version = "0.1.0"
 source = "git+https://github.com/storytold/craft-libs?rev=249a41bd9306a1b34330ac94e596a1a8b881378a#249a41bd9306a1b34330ac94e596a1a8b881378a"
@@ -751,6 +759,12 @@ name = "dasp_sample"
 version = "0.11.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "0c87e182de0887fd5361989c677c4e8f5000cd9491d6d563161a8f3a5519fc7f"
+
+[[package]]
+name = "dejavu"
+version = "2.37.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "017b75b5fbc5806d490da36acc5c4d0e4ae1b69890d02f24c268da971813fbc1"
 
 [[package]]
 name = "derive_arbitrary"
@@ -2029,6 +2043,7 @@ version = "0.13.1"
 dependencies = [
  "chrono",
  "clap",
+ "craft-fonts",
  "eframe",
  "egui",
  "fast_image_resize",
