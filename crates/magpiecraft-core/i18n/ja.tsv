@@ -1,4 +1,341 @@
-# Japanese catalog: not translated yet, and not offered in the picker until
-# the interface ships a CJK font (untranslated CJK would draw as tofu boxes).
-# English shows until rows land here; that fallback never errors.
+# MagpieCraft Japanese catalog. Same columns and rules as en.tsv.
 @id	language.name	日本語
+	MagpieCraft	MagpieCraft
+	Your libraries, indexed on your own disks	自分のディスクにインデックスされたライブラリ
+	A collector's workbench for comics, films, music, books and photos.	コミック、映画、音楽、本、写真のためのコレクターズ・ワークベンチ。
+	Everything stays where it is: the catalogue only reads, and every rename, move or delete is a plan you confirm first.	すべてその場所のまま: カタログは読むだけで、名前変更・移動・削除はすべて確認後に実行する計画。
+	Run Scan to refresh the catalogue. KPIs below are live from catalogue.db.	カタログを更新するにはスキャンを実行。下のKPIは catalogue.db からライブ取得。
+	Video	ビデオ
+	Films, series, clips	映画、シリーズ、クリップ
+	Audio	オーディオ
+	Music and spoken word	音楽と朗読
+	Pictures	画像
+	Photos and art files	写真とアートファイル
+	Text	テキスト
+	Books, comics, manga, magazines	本、コミック、マンガ、雑誌
+	Enrichment studio	エンリッチメントスタジオ
+	Pictures and covers	画像とカバー
+	Metadata records	メタデータレコード
+	Agent workflows	エージェントワークフロー
+	Chat and MCP skills can search, inspect, plan renames, harvest metadata, and sweep posters. Multi-step autonomous agents are planned; tools you see today are the real surface.	チャットとMCPスキルで検索、確認、名前変更の計画、メタデータ収集、ポスターの一括取得が可能。複数ステップの自律エージェントは計画中。現在使えるツールが実際の機能。
+	Browse libraries	ライブラリを閲覧
+	Scan all libraries	すべてのライブラリをスキャン
+	Getting started	はじめに
+	LIBRARIES	ライブラリ
+	ITEMS	アイテム
+	PAGES	ページ
+	MISSING	欠落
+	Statistics	統計
+	Renames	名前変更
+	Renames and review	名前変更とレビュー
+	Uncertain filenames the scanner flagged, rename plans you approve before apply, and a journal to undo. This is not a bulk fix-every-path tool: missing files are tracked separately on the dashboard.	スキャナーが判定に迷ったファイル名、適用前に承認する名前変更計画、取り消し用のジャーナル。一括でパスを直すツールではない。欠落ファイルはダッシュボードで別に管理。
+	Settings	設定
+	Fullscreen (F11)	全画面 (F11)
+	Exit fullscreen (F11)	全画面を終了 (F11)
+	Language	言語
+	Card edges	カードの縁
+	Background pattern	背景パターン
+	Use skin default	スキンのデフォルトを使用
+	Fit page: wheel turns pages (Ctrl + wheel zooms the window). Fit width: wheel pans vertically on the page; Ctrl + wheel zooms the page.	ページフィット: ホイールでページをめくる (Ctrl + ホイールでウィンドウズーム)。幅フィット: ホイールでページを上下に移動、Ctrl + ホイールでページをズーム。
+	in-app viewer (ffmpeg)	アプリ内ビューアー (ffmpeg)
+	in-app audio bar	アプリ内オーディオバー
+	image as its own cover	画像をそのままカバーに
+	reader or external	リーダーまたは外部アプリ
+	Library	ライブラリ
+	Expand all	すべて展開
+	Collapse all	すべて折りたたみ
+	Loading...	読み込み中...
+	empty	空
+	filter...	フィルター...
+	Other drives	その他のドライブ
+	offline	オフライン
+	clear	クリア
+	media	メディア
+	folder	フォルダー
+	cannot list: {err}	一覧取得不可: {err}
+	cannot list {path}: {err}	{path} を一覧表示できない: {err}
+	no match for "{raw}"	"{raw}" に一致なし
+	{drive}  ({libs})	{drive}  ({libs})
+	{libs} on {drives}	{drives} 上の {libs}
+	{start}-{end} of {total}	{total} 件中 {start}-{end}
+@plural	{n} item|{n} items	{n}件
+@plural	{n} library|{n} libraries	{n}ライブラリ
+@plural	{n} drive|{n} drives	{n}ドライブ
+	image zoom {pct}%	画像ズーム {pct}%
+	Selected: {title}	選択中: {title}
+	Keep chat transcripts (per-day files, no keys)	チャット履歴を保存 (日別ファイル、キーは保存しない)
+	optional extra instructions for the chat	チャットへの追加指示 (任意)
+	Search whole collection (/)	コレクション全体を検索 (/)
+	Skin: Baroque Velvet	スキン: Baroque Velvet
+	Skin: Magpie Ink	スキン: Magpie Ink
+	Skin: Paper Library	スキン: Paper Library
+	Skin: Neon Shelf	スキン: Neon Shelf
+	Skin: Forest Stacks	スキン: Forest Stacks
+	Skin: Sepia Desk	スキン: Sepia Desk
+	Skin: Midnight Archive	スキン: Midnight Archive
+	Filter	フィルター
+	narrow this folder	このフォルダーを絞り込み
+	View	表示
+	Cards	カード
+	List	リスト
+	Sort	並べ替え
+	Title A-Z	タイトル A-Z
+	Title Z-A	タイトル Z-A
+	Size	サイズ
+	Modified	更新日時
+	Export list	リストをエクスポート
+	Exported {path}	エクスポート完了: {path}
+	Export failed: {err}	エクスポート失敗: {err}
+	nothing visible to export	エクスポートできる表示なし
+	Slideshow	スライドショー
+	Back to browsing	閲覧に戻る
+	Pillar: {label}	ピラー: {label}
+	Clear pillar	ピラーをクリア
+	Enrichment	エンリッチメント
+	Year	年
+	Series	シリーズ
+	Tag / subject	タグ / 件名
+	Clear filters	フィルターをクリア
+	Continue reading	続きを読む
+	Folders ({n})	フォルダー ({n})
+	cover unavailable	カバーなし
+	unavailable: {err}	利用不可: {err}
+	unknown pages	ページ数不明
+	Volumes and issues	巻と号
+	Tracks	トラック
+	Videos	ビデオ
+	Books	本
+	Photos	写真
+	{noun} ({count})	{noun} ({count})
+	Filter "{raw}" hides everything in this folder. Clear the filter box above.	フィルター "{raw}" でこのフォルダーのすべてが非表示になっている。上のフィルターボックスをクリア。
+	The drive may be unplugged or the folder moved. Plug it back and run File > Scan all libraries.	ドライブが接続されていないか、フォルダーが移動した可能性がある。再接続して、ファイル > すべてのライブラリをスキャンを実行。
+	Nothing readable here.	ここに読めるものはない。
+	This folder holds no indexed items. If files are there, run File > Scan all libraries.	このフォルダーにはインデックス済みアイテムがない。ファイルがある場合は、ファイル > すべてのライブラリをスキャンを実行。
+	No matches. Try fewer words, or the substring mode.	一致なし。単語を減らすか、部分一致モードを試す。
+	No libraries yet. Add the first folder below.	ライブラリがまだない。下で最初のフォルダーを追加。
+	Chat may call read-only tools	チャットは読み取り専用ツールを呼び出し可能
+	Chat instructions	チャット指示
+	Prompt sent to the model	モデルへのプロンプト
+	Ask about your collection. Grounded in this catalogue, never the internet. Reads run read-only tools; writes live in the app, the CLI and MCP.	コレクションについて質問する。根拠はこのカタログのみで、インターネットは使わない。読み取りは読み取り専用ツール、書き込みはアプリ、CLI、MCPで行う。
+	Ask about your collection (Enter sends, Shift+Enter newline)	コレクションについて質問 (Enterで送信、Shift+Enterで改行)
+	ui zoom {pct}%	UIズーム {pct}%
+	click to browse	クリックで閲覧
+	open the grid	グリッドを開く
+	Open Chat	チャットを開く
+	Ask: posters	質問: ポスター
+	Ask: harvest	質問: 収集
+	Ask: hygiene	質問: 整理
+	Tools (MCP)	ツール (MCP)
+	Open in browse	閲覧で開く
+	Open Renames page	名前変更ページを開く
+	Dashboard: the landing page. Global totals, drives with free-space bars, the curation pipeline, warnings.	ダッシュボード: ランディングページ。全体合計、空き容量バー付きドライブ、キュレーションパイプライン、警告。
+	Metadata providers keep their own terms; see docs/ATTRIBUTION.md.	メタデータ提供元にはそれぞれ利用規約がある。docs/ATTRIBUTION.md を参照。
+	Open Butterchurn (MilkDrop) in the browser, synced to this track	このトラックに同期してブラウザーで Butterchurn (MilkDrop) を開く
+	opened in {player}	{player} で開いた
+	opened in {player} at {position}	{player} で {position} から開いた
+	cancelling scan...	スキャンをキャンセル中...
+	cannot open: {err}	開けない: {err}
+	Welcome to MagpieCraft	MagpieCraft へようこそ
+	Checking...	確認中...
+	Check again	再確認
+	First run in four steps: see the disks, see which media apps are installed, see what their metadata stashes offer, then add the first library. Everything here only reads.	初回起動は4ステップ: ディスクを確認し、どのメディアアプリが入っているか確認し、そのメタデータから何が使えるか確認して、最初のライブラリを追加する。ここではすべて読み取りのみ。
+	1. Disks	1. ディスク
+	Probing volumes...	ボリュームを調査中...
+	No volumes reported yet. Press Check again.	ボリュームがまだ報告されていない。「再確認」を押す。
+	{free} free of {total}	全体 {total} 中の空き {free}
+	full	満杯
+	2. Media apps	2. メディアアプリ
+	what is there, what MagpieCraft can use, and how	何があるか、MagpieCraft が何に使えるか、どう使うか
+	Probing Plex, Jellyfin, Calibre, Immich, Komga and Kavita...	Plex、Jellyfin、Calibre、Immich、Komga、Kavita を調査中...
+	Nothing reported yet. Press Check again.	まだ報告がない。「再確認」を押す。
+	can use: {use}	使用可能: {use}
+	how: {need}	方法: {need}
+	3. Metadata harvest	3. メタデータ収集
+	Harvest copies posters and facts into MagpieCraft's own cover cache. Your libraries and the app databases are never written to.	収集ではポスターと情報を MagpieCraft 独自のカバーキャッシュにコピーする。ライブラリとアプリのデータベースには一切書き込まない。
+	Waiting on the media-app probe above.	上のメディアアプリ調査を待っている。
+	ready	準備完了
+	blocked	ブロック中
+	absent	なし
+	partial	部分的
+	not available	利用不可
+	4. Libraries	4. ライブラリ
+	No libraries yet. Add the first folder to start indexing.	ライブラリがまだない。インデックスを開始するには最初のフォルダーを追加。
+	{n} libraries, {m} items indexed.	{n}ライブラリ、{m}アイテムをインデックス済み。
+	Scan drives	ドライブをスキャン
+	Check drives	ドライブを確認
+	Posters plus episode thumbnails: ready to harvest (exact file match, verified here)	ポスターとエピソードサムネイル: 収集の準備完了 (完全一致、ここで検証済み)
+	Video posters plus titles: ready to harvest (server API verified)	ビデオポスターとタイトル: 収集の準備完了 (サーバーAPIで検証済み)
+	Ebook covers plus authors and series: ready to harvest (library found)	電子書籍カバーと著者・シリーズ: 収集の準備完了 (ライブラリ検出済み)
+	Photo thumbnails plus albums: ready to harvest (server API verified)	写真サムネイルとアルバム: 収集の準備完了 (サーバーAPIで検証済み)
+	Add a library folder in File > Add library..., then run File > Scan all libraries.	ファイル > ライブラリを追加... でフォルダーを追加してから、ファイル > すべてのライブラリをスキャンを実行。
+@plural	{n} volume|{n} volumes	{n}巻
+	{kind} (not readable yet)	{kind} (まだ読めない)
+	Add library	ライブラリを追加
+	Full rescan	完全再スキャン
+	type a command	コマンドを入力
+	Plan renames	名前変更を計画
+	Two pages	2ページ
+	Half page	半ページ
+	Name	名前
+	Kind	種類
+	absolute path, for example D:/Comics	絶対パス (例: D:/Comics)
+	Flag as mature (hidden by default)	成人向けとしてマーク (デフォルトで非表示)
+	Inventory, reader and curator for media you already own.	所有メディアの台帳、リーダー、キュレーター。
+	MIT OR Apache-2.0. No telemetry, no cloud account.	MIT OR Apache-2.0。テレメトリなし、クラウドアカウントなし。
+	Catalogue: {path}	カタログ: {path}
+	Project files and docs	プロジェクトファイルとドキュメント
+	Licenses and notices	ライセンスと告知
+	Arrows, Space, Shift+Space: page	矢印キー、Space、Shift+Space: ページ送り
+	H, T, R: half page, two pages, right to left	H、T、R: 半ページ、2ページ、右から左
+	Home, End: first and last page	Home、End: 最初と最後のページ
+	Escape: back	Escape: 戻る
+	/: search	/: 検索
+	F11: reader fullscreen	F11: リーダー全画面
+	Fit page: wheel pages; Ctrl+wheel window zoom	ページフィット: ホイールでページ送り、Ctrl+ホイールでウィンドウズーム
+	Fit width: wheel pan; Ctrl+wheel page zoom	幅フィット: ホイールでパン、Ctrl+ホイールでページズーム
+	File	ファイル
+	Add library...	ライブラリを追加...
+	Scan this library	このライブラリをスキャン
+	Full rescan (re-read unchanged files)	完全再スキャン (変更なしファイルも再読み取り)
+	Refresh view	表示を更新
+	Quit	終了
+	Edit	編集
+	Save settings now	設定を今すぐ保存
+	Sidebar (Ctrl+B)	サイドバー (Ctrl+B)
+	Menu bar	メニューバー
+	Compact button bar	コンパクトボタン バー
+	Skin	スキン
+	Zoom in (Ctrl +)	ズームイン (Ctrl +)
+	Zoom out (Ctrl -)	ズームアウト (Ctrl -)
+	Zoom 100%	ズーム 100%
+	Reading	読書
+	Two pages (T)	2ページ (T)
+	Half page (H)	半ページ (H)
+	Right to left (R)	右から左 (R)
+	Page offset -1	ページオフセット -1
+	Page offset +1	ページオフセット +1
+	Go	移動
+	Dashboard	ダッシュボード
+	Up one folder	1つ上のフォルダー
+	Browse	閲覧
+	Window	ウィンドウ
+	Help	ヘルプ
+	Close chat	チャットを閉じる
+	Chat (Ctrl+J)	チャット (Ctrl+J)
+	Close metadata	メタデータを閉じる
+	Metadata (Ctrl+I)	メタデータ (Ctrl+I)
+	Command Palette...	コマンドパレット...
+	Keyboard Shortcuts...	キーボードショートカット...
+	Getting Started...	はじめに...
+	Usage (GUI, CLI and MCP)...	使い方 (GUI、CLI、MCP)...
+	Tips and Tricks...	ヒントとテクニック...
+	Common Pitfalls and Safety...	よくある落とし穴と安全対策...
+	Planned Extensions...	予定している拡張機能...
+	Bundled Skills...	同梱スキル...
+	Project Files and Docs...	プロジェクトファイルとドキュメント...
+	Licenses and Notices...	ライセンスと告知...
+	About MagpieCraft	MagpieCraft について
+	Keyboard shortcuts	キーボードショートカット
+	Search	検索
+	Palette	パレット
+	Open	開く
+	Command palette	コマンドパレット
+	Cancel	キャンセル
+	Refresh	更新
+	Scan	スキャン
+	Prompt	プロンプト
+	Tools	ツール
+	Close	閉じる
+	Send	送信
+	Chat	チャット
+	Metadata	メタデータ
+	Reader	リーダー
+	Photo	写真
+	Book	本
+	{libs}  |  {items}	{libs}  |  {items}
+@plural	{n} result|{n} results	{n}件の結果
+	{base} (list capped)	{base} (一覧の上限に達した)
+	{base}+ via {mode}	{base}+ ({mode} 経由)
+	{base} via {mode}	{base} ({mode} 経由)
+	Contents	内容
+	{folders}, {items}	{folders}、{items}
+	Path	パス
+	Location	場所
+	Composer	作曲者
+	Work	作品
+	Opus	作品番号
+	Movement	楽章
+	Performer	演奏者
+	Conductor	指揮者
+	Soloist	独奏者
+	Orchestra	オーケストラ
+	Container	コンテナー
+	Playable	再生可能
+	yes	はい
+	no (missing on disk)	いいえ (ディスクにない)
+	Readable pages	読めるページ
+	no (tool or container)	いいえ (ツールまたはコンテナー)
+	Lookup failed	ルックアップ失敗
+	Single-click any card or tree node to inspect it here. Double-click or Enter opens it.	カードやツリーノードをクリックするとここで確認できる。ダブルクリックかEnterで開く。
+@plural	{n} folder|{n} folders	{n}フォルダー
+	< Library	< ライブラリ
+	Fullscreen	全画面
+	Exit fullscreen	全画面を終了
+	Prev	前へ
+	Next	次へ
+	Two-page spread, cover alone (T)	2ページ見開き、カバー単独 (T)
+	Top and bottom halves enlarged, 12 percent overlap (H)	上下半分を拡大、重なり12% (H)
+	RTL	RTL
+	Right to left reading (R)	右から左読み (R)
+	Fit: page	フィット: ページ
+	Fit: width	フィット: 幅
+	Fit page: wheel turns pages. Fit width: wheel pans vertically; Ctrl + wheel zooms the page.	ページフィット: ホイールでページをめくる。幅フィット: ホイールで上下に移動、Ctrl + ホイールでページをズーム。
+	Offset	オフセット
+	Printed page	印刷ページ
+	no.	番号
+	reading direction not saved: {err}	読み方向を保存できない: {err}
+	offset not saved: {err}	オフセットを保存できない: {err}
+	sec	秒
+	Loading photo...	写真を読み込み中...
+	No photo is open.	写真が開かれていない。
+	No book is open.	本が開かれていない。
+	Left/Right page - Esc back - F11 fullscreen	左/右ページ - Esc 戻る - F11 全画面
+	(empty page)	(空ページ)
+	Chapter	章
+	Page	ページ
+	Wheel zoom / Space play / Left-Right / F11 fullscreen / Esc back	ホイールズーム / Space 再生 / 左-右 / F11 全画面 / Esc 戻る
+	Back to library	ライブラリに戻る
+	Space play/pause - Left/Right 6 s - F11 fullscreen - Esc exit	Space 再生/一時停止 - 左/右 6秒 - F11 全画面 - Esc 終了
+	Loading video...	ビデオを読み込み中...
+	Paused	一時停止中
+	(none)	(なし)
+	Subtitles	字幕
+	Off	オフ
+	F11 fullscreen	F11 全画面
+	No video is open.	ビデオが開かれていない。
+	cannot open video: {err}	ビデオを開けない: {err}
+	{kind} is not a video item	{kind} はビデオアイテムではない
+	⏸ Pause	⏸ 一時停止
+	▶ Play	▶ 再生
+	◀ Prev	◀ 前へ
+	Next ▶	次へ ▶
+	cancelled	キャンセル済み
+	cannot open the catalogue: {err}	カタログを開けない: {err}
+	Tools are off, so I answered from the catalogue snapshot above. Turn tools on to let me look things up.	ツールがオフなので、上のカタログスナップショットから回答した。ツールをオンにすれば調べられる。
+	stopped after 6 tool rounds without an answer; ask something smaller	回答なしでツール6ラウンド後に停止。もっと小さい質問をする。
+	{name} is not available in this chat; use the app, the CLI or MCP	{name} はこのチャットでは使えない。アプリ、CLI、MCPを使う。
+	chat worker stopped unexpectedly	チャットワーカーが予期せず停止
+	What this app is	このアプリについて
+	What this app is not	このアプリでないもの
+	Get started in five steps	5ステップで始める
+	Renames page (was Organise)	名前変更ページ（旧Organise）
+	In this window	このウィンドウ
+	Command line (same engine, --json for scripts)	コマンドライン（同じエンジン、スクリプト用--json）
+	Keyboard	キーボード
+	Search and scan	検索とスキャン
+	Skins (DevCraft parity)	スキン（DevCraft互換）
+	Bundled skills	同梱スキル
+	Common pitfalls and safety	よくある落とし穴と安全
+	Planned extensions	予定の拡張
+	Functions	機能
+	MCP server (agents and other apps)	MCPサーバー（エージェントと他アプリ用）
