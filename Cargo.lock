@@ -688,7 +688,8 @@ dependencies = [
 
 [[package]]
 name = "craft-fonts"
-version = "0.1.0"
+version = "0.3.0"
+source = "git+https://github.com/sandraschi/craft-biz?tag=v0.3.0#e4e0c4f24fd7719aa9745246a7dc6200aee17066"
 dependencies = [
  "dejavu",
  "egui",
