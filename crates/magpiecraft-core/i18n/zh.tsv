@@ -1,3 +1,341 @@
-# Chinese catalog: not translated yet, and not offered in the picker until
-# the interface ships a CJK font. English shows until rows land here.
+# MagpieCraft Chinese catalog. Same columns and rules as en.tsv.
 @id	language.name	中文
+	MagpieCraft	MagpieCraft
+	Your libraries, indexed on your own disks	您的媒体库已索引到您的磁盘上
+	A collector's workbench for comics, films, music, books and photos.	面向漫画、电影、音乐、书籍和照片的收藏者工作台。
+	Everything stays where it is: the catalogue only reads, and every rename, move or delete is a plan you confirm first.	所有文件保持原位：目录仅读取，每次重命名、移动或删除都要先确认方案。
+	Run Scan to refresh the catalogue. KPIs below are live from catalogue.db.	点击"扫描"刷新目录。下方指标实时读取 catalogue.db。
+	Video	视频
+	Films, series, clips	电影、剧集、短片
+	Audio	音频
+	Music and spoken word	音乐和口语音频
+	Pictures	图片
+	Photos and art files	照片和美术文件
+	Text	文本
+	Books, comics, manga, magazines	书籍、漫画、杂志
+	Enrichment studio	资料增强工作室
+	Pictures and covers	图片和封面
+	Metadata records	元数据记录
+	Agent workflows	智能体工作流
+	Chat and MCP skills can search, inspect, plan renames, harvest metadata, and sweep posters. Multi-step autonomous agents are planned; tools you see today are the real surface.	聊天和 MCP 技能可搜索、查看、规划重命名、收集元数据和扫描海报。多步骤自主智能体尚在规划；您现在看到的工具就是实际可用功能。
+	Browse libraries	浏览媒体库
+	Scan all libraries	扫描所有媒体库
+	Getting started	入门指南
+	LIBRARIES	媒体库
+	ITEMS	条目
+	PAGES	页面
+	MISSING	缺失
+	Statistics	统计
+	Renames	重命名
+	Renames and review	重命名与审核
+	Uncertain filenames the scanner flagged, rename plans you approve before apply, and a journal to undo. This is not a bulk fix-every-path tool: missing files are tracked separately on the dashboard.	扫描器标记的不确定文件名、需您批准后才能应用的重命名方案，以及用于撤销的日志。这不是批量修复所有路径的工具：缺失文件在仪表板中单独跟踪。
+	Settings	设置
+	Fullscreen (F11)	全屏 (F11)
+	Exit fullscreen (F11)	退出全屏 (F11)
+	Language	语言
+	Card edges	卡片边缘
+	Background pattern	背景图案
+	Use skin default	使用皮肤默认设置
+	Fit page: wheel turns pages (Ctrl + wheel zooms the window). Fit width: wheel pans vertically on the page; Ctrl + wheel zooms the page.	适应页面：滚轮翻页 (Ctrl+滚轮缩放窗口)。适应宽度：滚轮在页面上垂直滚动；Ctrl+滚轮缩放页面。
+	in-app viewer (ffmpeg)	应用内查看器 (ffmpeg)
+	in-app audio bar	应用内音频条
+	image as its own cover	图片本身作为封面
+	reader or external	阅读器或外部应用
+	Library	媒体库
+	Expand all	全部展开
+	Collapse all	全部折叠
+	Loading...	加载中...
+	empty	空
+	filter...	筛选...
+	Other drives	其他驱动器
+	offline	离线
+	clear	清除
+	media	媒体
+	folder	文件夹
+	cannot list: {err}	无法列出：{err}
+	cannot list {path}: {err}	无法列出 {path}：{err}
+	no match for "{raw}"	没有与 "{raw}" 匹配的内容
+	{drive}  ({libs})	{drive}  ({libs})
+	{libs} on {drives}	{libs}，位于 {drives}
+	{start}-{end} of {total}	{total} 中的 {start}-{end}
+@plural	{n} item|{n} items	{n} 个条目
+@plural	{n} library|{n} libraries	{n} 个媒体库
+@plural	{n} drive|{n} drives	{n} 个驱动器
+	image zoom {pct}%	图片缩放 {pct}%
+	Selected: {title}	已选：{title}
+	Keep chat transcripts (per-day files, no keys)	保存聊天记录（按日文件，不含密钥）
+	optional extra instructions for the chat	聊天的可选额外指令
+	Search whole collection (/)	搜索整个收藏 (/)
+	Skin: Baroque Velvet	皮肤：Baroque Velvet
+	Skin: Magpie Ink	皮肤：Magpie Ink
+	Skin: Paper Library	皮肤：Paper Library
+	Skin: Neon Shelf	皮肤：Neon Shelf
+	Skin: Forest Stacks	皮肤：Forest Stacks
+	Skin: Sepia Desk	皮肤：Sepia Desk
+	Skin: Midnight Archive	皮肤：Midnight Archive
+	Filter	筛选
+	narrow this folder	缩小此文件夹范围
+	View	视图
+	Cards	卡片视图
+	List	列表视图
+	Sort	排序
+	Title A-Z	标题 A-Z
+	Title Z-A	标题 Z-A
+	Size	大小
+	Modified	修改时间
+	Export list	导出列表
+	Exported {path}	已导出 {path}
+	Export failed: {err}	导出失败：{err}
+	nothing visible to export	没有可导出的可见内容
+	Slideshow	幻灯片放映
+	Back to browsing	返回浏览
+	Pillar: {label}	支柱：{label}
+	Clear pillar	清除支柱
+	Enrichment	资料增强
+	Year	年份
+	Series	系列
+	Tag / subject	标签 / 主题
+	Clear filters	清除筛选
+	Continue reading	继续阅读
+	Folders ({n})	文件夹 ({n})
+	cover unavailable	封面不可用
+	unavailable: {err}	不可用：{err}
+	unknown pages	未知页数
+	Volumes and issues	卷和期数
+	Tracks	音轨
+	Videos	视频
+	Books	书籍
+	Photos	照片
+	{noun} ({count})	{noun} ({count})
+	Filter "{raw}" hides everything in this folder. Clear the filter box above.	筛选 "{raw}" 隐藏了此文件夹中的所有内容。请清除上方的筛选框。
+	The drive may be unplugged or the folder moved. Plug it back and run File > Scan all libraries.	驱动器可能未连接或文件夹已被移动。请重新连接，然后运行文件 > 扫描所有媒体库。
+	Nothing readable here.	这里没有可读取的内容。
+	This folder holds no indexed items. If files are there, run File > Scan all libraries.	此文件夹中没有已索引的条目。如果文件在那里，请运行文件 > 扫描所有媒体库。
+	No matches. Try fewer words, or the substring mode.	没有匹配项。请尝试更少的词语，或使用子字符串模式。
+	No libraries yet. Add the first folder below.	尚未添加媒体库。请在下方添加第一个文件夹。
+	Chat may call read-only tools	聊天可调用只读工具
+	Chat instructions	聊天指令
+	Prompt sent to the model	发送给模型的提示
+	Ask about your collection. Grounded in this catalogue, never the internet. Reads run read-only tools; writes live in the app, the CLI and MCP.	询问您的收藏。答案基于此目录，绝不联网。读取使用只读工具；写入在应用、CLI 和 MCP 中进行。
+	Ask about your collection (Enter sends, Shift+Enter newline)	询问您的收藏（Enter 发送，Shift+Enter 换行）
+	ui zoom {pct}%	界面缩放 {pct}%
+	click to browse	点击浏览
+	open the grid	打开网格
+	Open Chat	打开聊天
+	Ask: posters	提问：海报
+	Ask: harvest	提问：收集资料
+	Ask: hygiene	提问：整理清理
+	Tools (MCP)	工具 (MCP)
+	Open in browse	在浏览中打开
+	Open Renames page	打开重命名页面
+	Dashboard: the landing page. Global totals, drives with free-space bars, the curation pipeline, warnings.	仪表板：着陆页。显示总量、带可用空间条的驱动器、整理流程和警告。
+	Metadata providers keep their own terms; see docs/ATTRIBUTION.md.	元数据提供方保留各自条款；见 docs/ATTRIBUTION.md。
+	Open Butterchurn (MilkDrop) in the browser, synced to this track	在浏览器中打开 Butterchurn (MilkDrop)，与当前音轨同步
+	opened in {player}	已在 {player} 中打开
+	opened in {player} at {position}	已在 {player} 中打开，位置 {position}
+	cancelling scan...	正在取消扫描...
+	cannot open: {err}	无法打开：{err}
+	Welcome to MagpieCraft	欢迎使用 MagpieCraft
+	Checking...	正在检查...
+	Check again	重新检查
+	First run in four steps: see the disks, see which media apps are installed, see what their metadata stashes offer, then add the first library. Everything here only reads.	首次运行分四步：查看磁盘、查看已安装的媒体应用、查看它们提供的元数据存储，然后添加第一个媒体库。此处所有操作都只读取。
+	1. Disks	1. 磁盘
+	Probing volumes...	正在探测卷...
+	No volumes reported yet. Press Check again.	尚未报告任何卷。请点击"重新检查"。
+	{free} free of {total}	共 {total}，剩余 {free}
+	full	已满
+	2. Media apps	2. 媒体应用
+	what is there, what MagpieCraft can use, and how	已有的应用、MagpieCraft 可使用哪些功能，以及如何使用
+	Probing Plex, Jellyfin, Calibre, Immich, Komga and Kavita...	正在探测 Plex、Jellyfin、Calibre、Immich、Komga 和 Kavita...
+	Nothing reported yet. Press Check again.	尚未报告任何内容。请点击"重新检查"。
+	can use: {use}	可用：{use}
+	how: {need}	方法：{need}
+	3. Metadata harvest	3. 元数据收集
+	Harvest copies posters and facts into MagpieCraft's own cover cache. Your libraries and the app databases are never written to.	收集会将海报和信息复制到 MagpieCraft 自己的封面缓存中。不会写入您的媒体库和应用数据库。
+	Waiting on the media-app probe above.	等待上方媒体应用探测完成。
+	ready	就绪
+	blocked	受阻
+	absent	缺失
+	partial	部分可用
+	not available	不可用
+	4. Libraries	4. 媒体库
+	No libraries yet. Add the first folder to start indexing.	尚未添加媒体库。请添加第一个文件夹开始索引。
+	{n} libraries, {m} items indexed.	已索引 {n} 个媒体库，{m} 个条目。
+	Scan drives	扫描驱动器
+	Check drives	检查驱动器
+	Posters plus episode thumbnails: ready to harvest (exact file match, verified here)	海报和单集缩略图：可收集（文件精确匹配，已在此验证）
+	Video posters plus titles: ready to harvest (server API verified)	视频海报和标题：可收集（服务器 API 已验证）
+	Ebook covers plus authors and series: ready to harvest (library found)	电子书封面、作者和系列：可收集（已找到媒体库）
+	Photo thumbnails plus albums: ready to harvest (server API verified)	照片缩略图和相册：可收集（服务器 API 已验证）
+	Add a library folder in File > Add library..., then run File > Scan all libraries.	在文件 > 添加媒体库...中添加媒体库文件夹，然后运行文件 > 扫描所有媒体库。
+@plural	{n} volume|{n} volumes	{n} 个卷
+	{kind} (not readable yet)	{kind}（尚未可读）
+	Add library	添加媒体库
+	Full rescan	完全重新扫描
+	type a command	输入命令
+	Plan renames	规划重命名
+	Two pages	双页
+	Half page	半页
+	Name	名称
+	Kind	类型
+	absolute path, for example D:/Comics	绝对路径，例如 D:/Comics
+	Flag as mature (hidden by default)	标记为成人内容（默认隐藏）
+	Inventory, reader and curator for media you already own.	用于管理您已拥有媒体的清单、阅读器和整理工具。
+	MIT OR Apache-2.0. No telemetry, no cloud account.	MIT 或 Apache-2.0。无遥测，无云账户。
+	Catalogue: {path}	目录：{path}
+	Project files and docs	项目文件和文档
+	Licenses and notices	许可证和声明
+	Arrows, Space, Shift+Space: page	方向键、空格、Shift+空格：翻页
+	H, T, R: half page, two pages, right to left	H、T、R：半页、双页、从右到左
+	Home, End: first and last page	Home、End：第一页和最后一页
+	Escape: back	Escape：返回
+	/: search	/：搜索
+	F11: reader fullscreen	F11：阅读器全屏
+	Fit page: wheel pages; Ctrl+wheel window zoom	适应页面：滚轮翻页；Ctrl+滚轮缩放窗口
+	Fit width: wheel pan; Ctrl+wheel page zoom	适应宽度：滚轮平移；Ctrl+滚轮缩放页面
+	File	文件
+	Add library...	添加媒体库...
+	Scan this library	扫描此媒体库
+	Full rescan (re-read unchanged files)	完全重新扫描（重新读取未更改的文件）
+	Refresh view	刷新视图
+	Quit	退出
+	Edit	编辑
+	Save settings now	立即保存设置
+	Sidebar (Ctrl+B)	边栏 (Ctrl+B)
+	Menu bar	菜单栏
+	Compact button bar	紧凑按钮栏
+	Skin	皮肤
+	Zoom in (Ctrl +)	放大 (Ctrl +)
+	Zoom out (Ctrl -)	缩小 (Ctrl -)
+	Zoom 100%	缩放 100%
+	Reading	阅读
+	Two pages (T)	双页 (T)
+	Half page (H)	半页 (H)
+	Right to left (R)	从右到左 (R)
+	Page offset -1	页面偏移 -1
+	Page offset +1	页面偏移 +1
+	Go	前往
+	Dashboard	仪表板
+	Up one folder	上一级文件夹
+	Browse	浏览
+	Window	窗口
+	Help	帮助
+	Close chat	关闭聊天
+	Chat (Ctrl+J)	聊天 (Ctrl+J)
+	Close metadata	关闭元数据
+	Metadata (Ctrl+I)	元数据 (Ctrl+I)
+	Command Palette...	命令面板...
+	Keyboard Shortcuts...	键盘快捷键...
+	Getting Started...	入门指南...
+	Usage (GUI, CLI and MCP)...	使用说明 (GUI、CLI 和 MCP)...
+	Tips and Tricks...	提示和技巧...
+	Common Pitfalls and Safety...	常见问题与安全...
+	Planned Extensions...	计划扩展...
+	Bundled Skills...	内置技能...
+	Project Files and Docs...	项目文件和文档...
+	Licenses and Notices...	许可证和声明...
+	About MagpieCraft	关于 MagpieCraft
+	Keyboard shortcuts	键盘快捷键
+	Search	搜索
+	Palette	面板
+	Open	打开
+	Command palette	命令面板
+	Cancel	取消
+	Refresh	刷新
+	Scan	扫描
+	Prompt	提示
+	Tools	工具
+	Close	关闭
+	Send	发送
+	Chat	聊天
+	Metadata	元数据
+	Reader	阅读器
+	Photo	照片
+	Book	书籍
+	{libs}  |  {items}	{libs}  |  {items}
+@plural	{n} result|{n} results	{n} 个结果
+	{base} (list capped)	{base}（列表已截断）
+	{base}+ via {mode}	{base}+，通过 {mode}
+	{base} via {mode}	{base}，通过 {mode}
+	Contents	内容
+	{folders}, {items}	{folders}，{items}
+	Path	路径
+	Location	位置
+	Composer	作曲家
+	Work	作品
+	Opus	作品号
+	Movement	乐章
+	Performer	演奏者
+	Conductor	指挥
+	Soloist	独奏者
+	Orchestra	管弦乐团
+	Container	容器
+	Playable	可播放
+	yes	是
+	no (missing on disk)	否（磁盘上缺失）
+	Readable pages	可读页面
+	no (tool or container)	否（工具或容器问题）
+	Lookup failed	查询失败
+	Single-click any card or tree node to inspect it here. Double-click or Enter opens it.	单击任意卡片或树节点在此处查看。双击或按 Enter 打开。
+@plural	{n} folder|{n} folders	{n} 个文件夹
+	< Library	< 媒体库
+	Fullscreen	全屏
+	Exit fullscreen	退出全屏
+	Prev	上一个
+	Next	下一个
+	Two-page spread, cover alone (T)	双页跨页，封面单独显示 (T)
+	Top and bottom halves enlarged, 12 percent overlap (H)	放大上下半页，重叠 12% (H)
+	RTL	RTL
+	Right to left reading (R)	从右到左阅读 (R)
+	Fit: page	适应：页面
+	Fit: width	适应：宽度
+	Fit page: wheel turns pages. Fit width: wheel pans vertically; Ctrl + wheel zooms the page.	适应页面：滚轮翻页。适应宽度：滚轮垂直平移；Ctrl+滚轮缩放页面。
+	Offset	偏移
+	Printed page	印刷页码
+	no.	编号
+	reading direction not saved: {err}	阅读方向未保存：{err}
+	offset not saved: {err}	偏移未保存：{err}
+	sec	秒
+	Loading photo...	正在加载照片...
+	No photo is open.	没有打开的照片。
+	No book is open.	没有打开的书籍。
+	Left/Right page - Esc back - F11 fullscreen	左/右翻页 - Esc 返回 - F11 全屏
+	(empty page)	（空页）
+	Chapter	章节
+	Page	页面
+	Wheel zoom / Space play / Left-Right / F11 fullscreen / Esc back	滚轮缩放 / 空格播放 / 左-右 / F11 全屏 / Esc 返回
+	Back to library	返回媒体库
+	Space play/pause - Left/Right 6 s - F11 fullscreen - Esc exit	空格播放/暂停 - 左/右 6 秒 - F11 全屏 - Esc 退出
+	Loading video...	正在加载视频...
+	Paused	已暂停
+	(none)	（无）
+	Subtitles	字幕
+	Off	关闭
+	F11 fullscreen	F11 全屏
+	No video is open.	没有打开的视频。
+	cannot open video: {err}	无法打开视频：{err}
+	{kind} is not a video item	{kind} 不是视频条目
+	⏸ Pause	⏸ 暂停
+	▶ Play	▶ 播放
+	◀ Prev	◀ 上一个
+	Next ▶	下一个 ▶
+	cancelled	已取消
+	cannot open the catalogue: {err}	无法打开目录：{err}
+	Tools are off, so I answered from the catalogue snapshot above. Turn tools on to let me look things up.	工具已关闭，因此我根据上方的目录快照回答。开启工具后我即可为您查询。
+	stopped after 6 tool rounds without an answer; ask something smaller	在 6 轮工具调用后无答案而停止；请提出范围更小的问题
+	{name} is not available in this chat; use the app, the CLI or MCP	{name} 在此聊天中不可用；请使用应用、CLI 或 MCP
+	chat worker stopped unexpectedly	聊天工作进程意外停止
+	What this app is	本应用是什么
+	What this app is not	本应用不是什么
+	Get started in five steps	五步入门
+	Renames page (was Organise)	重命名页面（原为 Organise）
+	In this window	在此窗口中
+	Command line (same engine, --json for scripts)	命令行（同一引擎，脚本使用 --json）
+	Keyboard	键盘
+	Search and scan	搜索和扫描
+	Skins (DevCraft parity)	皮肤（与 DevCraft 一致）
+	Bundled skills	内置技能
+	Common pitfalls and safety	常见问题与安全
+	Planned extensions	计划扩展
+	Functions	功能
+	MCP server (agents and other apps)	MCP 服务器（智能体和其他应用）

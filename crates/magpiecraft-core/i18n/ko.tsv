@@ -1,3 +1,341 @@
-# Korean catalog: not translated yet, and not offered in the picker until
-# the interface ships a CJK font. English shows until rows land here.
+# MagpieCraft Korean catalog. Same columns and rules as en.tsv.
 @id	language.name	한국어
+	MagpieCraft	MagpieCraft
+	Your libraries, indexed on your own disks	내 디스크에 인덱싱된 라이브러리
+	A collector's workbench for comics, films, music, books and photos.	만화, 영화, 음악, 책, 사진을 위한 수집가의 작업대.
+	Everything stays where it is: the catalogue only reads, and every rename, move or delete is a plan you confirm first.	모든 파일은 제자리에 유지됨: 카탈로그는 읽기만 하며 이름 변경, 이동, 삭제는 모두 먼저 확인하는 계획으로 진행됨.
+	Run Scan to refresh the catalogue. KPIs below are live from catalogue.db.	카탈로그를 새로 고치려면 Scan 실행. 아래 KPI는 catalogue.db 실시간 값.
+	Video	비디오
+	Films, series, clips	영화, 시리즈, 클립
+	Audio	오디오
+	Music and spoken word	음악과 낭독
+	Pictures	사진
+	Photos and art files	사진과 이미지 파일
+	Text	텍스트
+	Books, comics, manga, magazines	책, 만화, 망가, 잡지
+	Enrichment studio	보강 스튜디오
+	Pictures and covers	사진과 커버
+	Metadata records	메타데이터 레코드
+	Agent workflows	에이전트 워크플로
+	Chat and MCP skills can search, inspect, plan renames, harvest metadata, and sweep posters. Multi-step autonomous agents are planned; tools you see today are the real surface.	채팅과 MCP 스킬로 검색, 검사, 이름 변경 계획, 메타데이터 수집, 포스터 모으기 가능. 다단계 자율 에이전트는 계획 중이며 현재 보이는 도구가 실제 기능.
+	Browse libraries	라이브러리 탐색
+	Scan all libraries	모든 라이브러리 스캔
+	Getting started	시작하기
+	LIBRARIES	라이브러리
+	ITEMS	항목
+	PAGES	페이지
+	MISSING	누락
+	Statistics	통계
+	Renames	이름 변경
+	Renames and review	이름 변경과 검토
+	Uncertain filenames the scanner flagged, rename plans you approve before apply, and a journal to undo. This is not a bulk fix-every-path tool: missing files are tracked separately on the dashboard.	스캐너가 표시한 불확실한 파일명, 적용 전 승인하는 이름 변경 계획, 되돌리기용 저널. 모든 경로를 한 번에 고치는 도구가 아님: 누락 파일은 대시보드에서 별도 추적.
+	Settings	설정
+	Fullscreen (F11)	전체 화면 (F11)
+	Exit fullscreen (F11)	전체 화면 종료 (F11)
+	Language	언어
+	Card edges	카드 테두리
+	Background pattern	배경 패턴
+	Use skin default	스킨 기본값 사용
+	Fit page: wheel turns pages (Ctrl + wheel zooms the window). Fit width: wheel pans vertically on the page; Ctrl + wheel zooms the page.	페이지 맞춤: 휠로 페이지 넘기기 (Ctrl + 휠로 창 확대). 너비 맞춤: 휠로 페이지 안에서 세로 이동; Ctrl + 휠로 페이지 확대.
+	in-app viewer (ffmpeg)	앱 내 뷰어 (ffmpeg)
+	in-app audio bar	앱 내 오디오 바
+	image as its own cover	이미지를 커버로 사용
+	reader or external	리더 또는 외부 앱
+	Library	라이브러리
+	Expand all	모두 펼치기
+	Collapse all	모두 접기
+	Loading...	로딩 중...
+	empty	비어 있음
+	filter...	필터...
+	Other drives	다른 드라이브
+	offline	오프라인
+	clear	지우기
+	media	미디어
+	folder	폴더
+	cannot list: {err}	목록을 가져올 수 없음: {err}
+	cannot list {path}: {err}	{path} 목록을 가져올 수 없음: {err}
+	no match for "{raw}"	"{raw}"와 일치하는 항목 없음
+	{drive}  ({libs})	{drive}  ({libs})
+	{libs} on {drives}	{drives}의 {libs}
+	{start}-{end} of {total}	{total}개 중 {start}-{end}
+@plural	{n} item|{n} items	{n}개 항목
+@plural	{n} library|{n} libraries	{n}개 라이브러리
+@plural	{n} drive|{n} drives	{n}개 드라이브
+	image zoom {pct}%	이미지 확대 {pct}%
+	Selected: {title}	선택됨: {title}
+	Keep chat transcripts (per-day files, no keys)	채팅 기록 유지 (일별 파일, 키 없음)
+	optional extra instructions for the chat	채팅용 선택 추가 지침
+	Search whole collection (/)	전체 컬렉션 검색 (/)
+	Skin: Baroque Velvet	스킨: Baroque Velvet
+	Skin: Magpie Ink	스킨: Magpie Ink
+	Skin: Paper Library	스킨: Paper Library
+	Skin: Neon Shelf	스킨: Neon Shelf
+	Skin: Forest Stacks	스킨: Forest Stacks
+	Skin: Sepia Desk	스킨: Sepia Desk
+	Skin: Midnight Archive	스킨: Midnight Archive
+	Filter	필터
+	narrow this folder	이 폴더 좁히기
+	View	보기
+	Cards	카드
+	List	목록
+	Sort	정렬
+	Title A-Z	제목 A-Z
+	Title Z-A	제목 Z-A
+	Size	크기
+	Modified	수정일
+	Export list	목록 내보내기
+	Exported {path}	내보냄: {path}
+	Export failed: {err}	내보내기 실패: {err}
+	nothing visible to export	내보낼 항목이 보이지 않음
+	Slideshow	슬라이드쇼
+	Back to browsing	탐색으로 돌아가기
+	Pillar: {label}	필라: {label}
+	Clear pillar	필라 지우기
+	Enrichment	보강
+	Year	연도
+	Series	시리즈
+	Tag / subject	태그 / 주제
+	Clear filters	필터 지우기
+	Continue reading	계속 읽기
+	Folders ({n})	폴더 ({n})
+	cover unavailable	커버 없음
+	unavailable: {err}	사용할 수 없음: {err}
+	unknown pages	페이지 수 알 수 없음
+	Volumes and issues	권과 호
+	Tracks	트랙
+	Videos	비디오
+	Books	책
+	Photos	사진
+	{noun} ({count})	{noun} ({count})
+	Filter "{raw}" hides everything in this folder. Clear the filter box above.	"{raw}" 필터가 이 폴더의 모든 항목을 숨김. 위 필터 상자를 지우기.
+	The drive may be unplugged or the folder moved. Plug it back and run File > Scan all libraries.	드라이브 연결이 끊겼거나 폴더가 이동했을 수 있음. 다시 연결하고 파일 > 모든 라이브러리 스캔 실행.
+	Nothing readable here.	읽을 수 있는 항목 없음.
+	This folder holds no indexed items. If files are there, run File > Scan all libraries.	이 폴더에 인덱싱된 항목 없음. 파일이 있으면 파일 > 모든 라이브러리 스캔 실행.
+	No matches. Try fewer words, or the substring mode.	일치 항목 없음. 단어 수를 줄이거나 부분 문자열 모드 사용.
+	No libraries yet. Add the first folder below.	라이브러리 없음. 아래에서 첫 폴더 추가.
+	Chat may call read-only tools	채팅에서 읽기 전용 도구 호출 가능
+	Chat instructions	채팅 지침
+	Prompt sent to the model	모델에 보낸 프롬프트
+	Ask about your collection. Grounded in this catalogue, never the internet. Reads run read-only tools; writes live in the app, the CLI and MCP.	컬렉션에 대해 질문. 이 카탈로그 기준이며 인터넷은 사용하지 않음. 읽기는 읽기 전용 도구로 실행하고 쓰기는 앱, CLI, MCP에서 수행.
+	Ask about your collection (Enter sends, Shift+Enter newline)	컬렉션에 대해 질문 (Enter로 전송, Shift+Enter로 줄바꿈)
+	ui zoom {pct}%	UI 확대 {pct}%
+	click to browse	클릭하여 탐색
+	open the grid	그리드 열기
+	Open Chat	채팅 열기
+	Ask: posters	질문: 포스터
+	Ask: harvest	질문: 수집
+	Ask: hygiene	질문: 정리
+	Tools (MCP)	도구 (MCP)
+	Open in browse	탐색에서 열기
+	Open Renames page	이름 변경 페이지 열기
+	Dashboard: the landing page. Global totals, drives with free-space bars, the curation pipeline, warnings.	대시보드: 시작 페이지. 전체 합계, 빈 공간 바가 있는 드라이브, 큐레이션 파이프라인, 경고.
+	Metadata providers keep their own terms; see docs/ATTRIBUTION.md.	메타데이터 제공자는 각자 약관을 지님. docs/ATTRIBUTION.md 참조.
+	Open Butterchurn (MilkDrop) in the browser, synced to this track	브라우저에서 Butterchurn (MilkDrop) 열기, 이 트랙과 동기화
+	opened in {player}	{player}에서 열림
+	opened in {player} at {position}	{player}의 {position}에서 열림
+	cancelling scan...	스캔 취소 중...
+	cannot open: {err}	열 수 없음: {err}
+	Welcome to MagpieCraft	MagpieCraft에 오신 것을 환영
+	Checking...	확인 중...
+	Check again	다시 확인
+	First run in four steps: see the disks, see which media apps are installed, see what their metadata stashes offer, then add the first library. Everything here only reads.	첫 실행 4단계: 디스크 확인, 설치된 미디어 앱 확인, 메타데이터 저장소에서 제공하는 정보 확인, 첫 라이브러리 추가. 여기서는 모두 읽기만 함.
+	1. Disks	1. 디스크
+	Probing volumes...	볼륨 확인 중...
+	No volumes reported yet. Press Check again.	아직 보고된 볼륨 없음. 다시 확인을 누르기.
+	{free} free of {total}	{total} 중 {free} 빈 공간
+	full	가득 참
+	2. Media apps	2. 미디어 앱
+	what is there, what MagpieCraft can use, and how	있는 앱, MagpieCraft 사용 가능 여부와 방법
+	Probing Plex, Jellyfin, Calibre, Immich, Komga and Kavita...	Plex, Jellyfin, Calibre, Immich, Komga, Kavita 확인 중...
+	Nothing reported yet. Press Check again.	아직 보고된 정보 없음. 다시 확인 누르기.
+	can use: {use}	사용 가능: {use}
+	how: {need}	방법: {need}
+	3. Metadata harvest	3. 메타데이터 수집
+	Harvest copies posters and facts into MagpieCraft's own cover cache. Your libraries and the app databases are never written to.	수집은 포스터와 정보를 MagpieCraft 커버 캐시로 복사함. 라이브러리나 앱 데이터베이스는 쓰지 않음.
+	Waiting on the media-app probe above.	위 미디어 앱 확인 결과 대기 중.
+	ready	준비 완료
+	blocked	차단됨
+	absent	없음
+	partial	부분
+	not available	사용할 수 없음
+	4. Libraries	4. 라이브러리
+	No libraries yet. Add the first folder to start indexing.	라이브러리 없음. 인덱싱을 시작하려면 첫 폴더 추가.
+	{n} libraries, {m} items indexed.	{n}개 라이브러리, {m}개 항목 인덱싱됨.
+	Scan drives	드라이브 스캔
+	Check drives	드라이브 확인
+	Posters plus episode thumbnails: ready to harvest (exact file match, verified here)	포스터와 에피소드 썸네일: 수집 준비 완료 (파일 정확히 일치, 여기서 확인됨)
+	Video posters plus titles: ready to harvest (server API verified)	비디오 포스터와 제목: 수집 준비 완료 (서버 API 확인됨)
+	Ebook covers plus authors and series: ready to harvest (library found)	전자책 커버와 저자, 시리즈: 수집 준비 완료 (라이브러리 찾음)
+	Photo thumbnails plus albums: ready to harvest (server API verified)	사진 썸네일과 앨범: 수집 준비 완료 (서버 API 확인됨)
+	Add a library folder in File > Add library..., then run File > Scan all libraries.	파일 > 라이브러리 추가...에서 라이브러리 폴더를 추가한 뒤 파일 > 모든 라이브러리 스캔 실행.
+@plural	{n} volume|{n} volumes	{n}개 볼륨
+	{kind} (not readable yet)	{kind} (아직 읽을 수 없음)
+	Add library	라이브러리 추가
+	Full rescan	전체 다시 스캔
+	type a command	명령 입력
+	Plan renames	이름 변경 계획
+	Two pages	두 페이지
+	Half page	반 페이지
+	Name	이름
+	Kind	종류
+	absolute path, for example D:/Comics	절대 경로, 예: D:/Comics
+	Flag as mature (hidden by default)	성인용으로 표시 (기본값으로 숨김)
+	Inventory, reader and curator for media you already own.	이미 소유한 미디어의 인벤토리, 리더, 큐레이터.
+	MIT OR Apache-2.0. No telemetry, no cloud account.	MIT OR Apache-2.0. 텔레메트리 없음, 클라우드 계정 없음.
+	Catalogue: {path}	카탈로그: {path}
+	Project files and docs	프로젝트 파일과 문서
+	Licenses and notices	라이선스와 고지
+	Arrows, Space, Shift+Space: page	방향키, Space, Shift+Space: 페이지
+	H, T, R: half page, two pages, right to left	H, T, R: 반 페이지, 두 페이지, 오른쪽에서 왼쪽
+	Home, End: first and last page	Home, End: 첫 페이지와 마지막 페이지
+	Escape: back	Escape: 뒤로
+	/: search	/: 검색
+	F11: reader fullscreen	F11: 리더 전체 화면
+	Fit page: wheel pages; Ctrl+wheel window zoom	페이지 맞춤: 휠로 페이지 넘기기; Ctrl+휠로 창 확대
+	Fit width: wheel pan; Ctrl+wheel page zoom	너비 맞춤: 휠로 이동; Ctrl+휠로 페이지 확대
+	File	파일
+	Add library...	라이브러리 추가...
+	Scan this library	이 라이브러리 스캔
+	Full rescan (re-read unchanged files)	전체 다시 스캔 (변경 없는 파일 다시 읽기)
+	Refresh view	보기 새로 고침
+	Quit	종료
+	Edit	편집
+	Save settings now	지금 설정 저장
+	Sidebar (Ctrl+B)	사이드바 (Ctrl+B)
+	Menu bar	메뉴 바
+	Compact button bar	컴팩트 버튼 바
+	Skin	스킨
+	Zoom in (Ctrl +)	확대 (Ctrl +)
+	Zoom out (Ctrl -)	축소 (Ctrl -)
+	Zoom 100%	100% 확대
+	Reading	읽기
+	Two pages (T)	두 페이지 (T)
+	Half page (H)	반 페이지 (H)
+	Right to left (R)	오른쪽에서 왼쪽 (R)
+	Page offset -1	페이지 오프셋 -1
+	Page offset +1	페이지 오프셋 +1
+	Go	이동
+	Dashboard	대시보드
+	Up one folder	한 폴더 위로
+	Browse	탐색
+	Window	창
+	Help	도움말
+	Close chat	채팅 닫기
+	Chat (Ctrl+J)	채팅 (Ctrl+J)
+	Close metadata	메타데이터 닫기
+	Metadata (Ctrl+I)	메타데이터 (Ctrl+I)
+	Command Palette...	명령 팔레트...
+	Keyboard Shortcuts...	키보드 단축키...
+	Getting Started...	시작하기...
+	Usage (GUI, CLI and MCP)...	사용법 (GUI, CLI 및 MCP)...
+	Tips and Tricks...	팁과 요령...
+	Common Pitfalls and Safety...	흔한 실수와 안전...
+	Planned Extensions...	계획된 확장...
+	Bundled Skills...	번들 스킬...
+	Project Files and Docs...	프로젝트 파일과 문서...
+	Licenses and Notices...	라이선스와 고지...
+	About MagpieCraft	MagpieCraft 정보
+	Keyboard shortcuts	키보드 단축키
+	Search	검색
+	Palette	팔레트
+	Open	열기
+	Command palette	명령 팔레트
+	Cancel	취소
+	Refresh	새로 고침
+	Scan	스캔
+	Prompt	프롬프트
+	Tools	도구
+	Close	닫기
+	Send	보내기
+	Chat	채팅
+	Metadata	메타데이터
+	Reader	리더
+	Photo	사진
+	Book	책
+	{libs}  |  {items}	{libs}  |  {items}
+@plural	{n} result|{n} results	{n}개 결과
+	{base} (list capped)	{base} (목록 상한)
+	{base}+ via {mode}	{base}+ ({mode} 경유)
+	{base} via {mode}	{base} ({mode} 경유)
+	Contents	콘텐츠
+	{folders}, {items}	{folders}, {items}
+	Path	경로
+	Location	위치
+	Composer	작곡가
+	Work	작품
+	Opus	오푸스
+	Movement	악장
+	Performer	연주자
+	Conductor	지휘자
+	Soloist	솔로이스트
+	Orchestra	오케스트라
+	Container	컨테이너
+	Playable	재생 가능
+	yes	예
+	no (missing on disk)	아니오 (디스크에 없음)
+	Readable pages	읽을 수 있는 페이지
+	no (tool or container)	아니오 (도구 또는 컨테이너)
+	Lookup failed	조회 실패
+	Single-click any card or tree node to inspect it here. Double-click or Enter opens it.	카드나 트리 노드를 한 번 클릭하면 여기서 검사됨. 더블 클릭이나 Enter로 열기.
+@plural	{n} folder|{n} folders	{n}개 폴더
+	< Library	< 라이브러리
+	Fullscreen	전체 화면
+	Exit fullscreen	전체 화면 종료
+	Prev	이전
+	Next	다음
+	Two-page spread, cover alone (T)	두 페이지 펼침, 커버 단독 (T)
+	Top and bottom halves enlarged, 12 percent overlap (H)	위쪽과 아래쪽 절반 확대, 겹침 12% (H)
+	RTL	RTL
+	Right to left reading (R)	오른쪽에서 왼쪽으로 읽기 (R)
+	Fit: page	맞춤: 페이지
+	Fit: width	맞춤: 너비
+	Fit page: wheel turns pages. Fit width: wheel pans vertically; Ctrl + wheel zooms the page.	페이지 맞춤: 휠로 페이지 넘기기. 너비 맞춤: 휠로 세로 이동; Ctrl + 휠로 페이지 확대.
+	Offset	오프셋
+	Printed page	인쇄 페이지
+	no.	번호
+	reading direction not saved: {err}	읽기 방향을 저장하지 못함: {err}
+	offset not saved: {err}	오프셋을 저장하지 못함: {err}
+	sec	초
+	Loading photo...	사진 로딩 중...
+	No photo is open.	열린 사진 없음.
+	No book is open.	열린 책 없음.
+	Left/Right page - Esc back - F11 fullscreen	왼쪽/오른쪽 페이지 - Esc 뒤로 - F11 전체 화면
+	(empty page)	(빈 페이지)
+	Chapter	챕터
+	Page	페이지
+	Wheel zoom / Space play / Left-Right / F11 fullscreen / Esc back	휠 확대 / Space 재생 / 왼쪽-오른쪽 / F11 전체 화면 / Esc 뒤로
+	Back to library	라이브러리로 돌아가기
+	Space play/pause - Left/Right 6 s - F11 fullscreen - Esc exit	Space 재생/일시 정지 - 왼쪽/오른쪽 6초 - F11 전체 화면 - Esc 종료
+	Loading video...	비디오 로딩 중...
+	Paused	일시 정지됨
+	(none)	(없음)
+	Subtitles	자막
+	Off	꺼짐
+	F11 fullscreen	F11 전체 화면
+	No video is open.	열린 비디오 없음.
+	cannot open video: {err}	비디오를 열 수 없음: {err}
+	{kind} is not a video item	{kind}: 비디오 항목이 아님
+	⏸ Pause	⏸ 일시 정지
+	▶ Play	▶ 재생
+	◀ Prev	◀ 이전
+	Next ▶	다음 ▶
+	cancelled	취소됨
+	cannot open the catalogue: {err}	카탈로그를 열 수 없음: {err}
+	Tools are off, so I answered from the catalogue snapshot above. Turn tools on to let me look things up.	도구가 꺼져 있어 위 카탈로그 스냅샷으로 답변함. 조회하려면 도구를 켜기.
+	stopped after 6 tool rounds without an answer; ask something smaller	답변 없이 도구 6회 실행 후 중단됨. 더 작은 질문을 하기.
+	{name} is not available in this chat; use the app, the CLI or MCP	{name}: 이 채팅에서 사용할 수 없음. 앱, CLI 또는 MCP 사용.
+	chat worker stopped unexpectedly	채팅 워커가 예기치 않게 중단됨
+	What this app is	이 앱 소개
+	What this app is not	이 앱이 아닌 것
+	Get started in five steps	5단계로 시작하기
+	Renames page (was Organise)	이름 변경 페이지 (이전 명칭 Organise)
+	In this window	이 창에서
+	Command line (same engine, --json for scripts)	명령줄 (같은 엔진, 스크립트용 --json)
+	Keyboard	키보드
+	Search and scan	검색과 스캔
+	Skins (DevCraft parity)	스킨 (DevCraft 패리티)
+	Bundled skills	번들 스킬
+	Common pitfalls and safety	흔한 실수와 안전
+	Planned extensions	계획된 확장
+	Functions	기능
+	MCP server (agents and other apps)	MCP 서버 (에이전트 및 기타 앱)
