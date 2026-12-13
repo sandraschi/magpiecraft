@@ -128,3 +128,28 @@ MCP server: `magpiecraft-mcp mcp` speaks MCP over stdio (`tools/list`, then
 - Removing a library drops its index rows. The files stay on disk, but rescan
   the folder to get them back.
 - Rename, move and convert plans show a diff first and write a journal.
+- MagpieCraft never writes into your library folders except through a plan you applied; the
+  journal can undo it, and quarantine replaces deleting.
+- Harvest from Plex, Jellyfin, Calibre and Immich only reads; it never writes into those apps.
+- Chat with a cloud model sends your question and catalogue details to that provider; a local
+  model keeps them on your machine.
+- The visualizer page listens on loopback (127.0.0.1) only.
+- Not a downloader, ripper or DRM tool, and none will be added.
+
+## Planned extensions
+
+Marked Planned in `docs/FEATURE_MATRIX.md` (as of 2026-12-13):
+
+- Local subtitle generation on the GPU with a Rust engine (whisper-rs or SpeechCraft).
+- A catalogue of physical items on the shelf (Tier 5).
+- NFO files and artwork in the Jellyfin and Kodi layout, and tag writing (Tier 2).
+- A knowledge graph over federated sources (Tier 4).
+- Gaps, a wishlist and a curated guide to legitimate sources (Tier 5).
+
+## Other crafts
+
+- **PdfCraft** renders PDF pages for the reader.
+- **DevCraft** skins (Battle Console, Daylight Studio, Synthwave Outrun, Star Trek LCARS) are
+  available as palettes.
+- **ComicCraft** is the comics module inside MagpieCraft, not a separate app.
+- No catalogue data is exchanged with other crafts (as of 2026-12-13).
