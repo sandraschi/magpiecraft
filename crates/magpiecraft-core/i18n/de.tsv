@@ -465,3 +465,17 @@
 	magpiecraft review / plan-rename / apply-plan / journals / undo: the organise verbs.	magpiecraft review / plan-rename / apply-plan / journals / undo: die Organisationsverben.
 	magpiecraft status --json: version, home, counts, external tools.	magpiecraft status --json: Version, Home, Zähler, externe Werkzeuge.
 	{n} skills ship inside the app and double as the chat preprompt: one source for agents, the chat model and you.	{n} Skills liegen in der App und dienen auch als Chat-Vorprompt: eine Quelle für Agenten, Chatmodell und dich.
+	Left/Right page - Esc back - F11 fullscreen	Links/Rechts Seite - Esc zurück - F11 Vollbild
+	⏸ Pause	⏸ Pause
+	▶ Play	▶ Wiedergabe
+	◀ Prev	◀ Zurück
+	Next ▶	Weiter ▶
+	Engine:	Engine:
+	Library settings	Bibliothekseinstellungen
+	Show missing items around	Fehlende Einträge in der Umgebung zeigen
+	Export TSV manifest	TSV-Manifest exportieren
+	Harvest metadata	Metadaten ernten
+	{label}...	{label}...
+	Copy root path	Wurzelpfad kopieren
+	Show missing items only	Nur fehlende Einträge zeigen
+	mature	mature

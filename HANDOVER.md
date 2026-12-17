@@ -1,89 +1,84 @@
 # MagpieCraft handover
 
-Updated: 2026-12-06. Repo: `magpiecraft` on `main` at 0.12.0 (WIP shipped; tag may lag).
+Updated: 2026-12-17 01:50. Repo: `magpiecraft` on `main`. Version **0.13.1** (Cargo.toml). HEAD `fc55442` (2026-12-14): pin craft-biz to tag v0.3.0.
 
 ## What this is
 
-Pure-Rust inventory + reader shell for media you already own. One command bus, three surfaces: egui app, CLI, MCP stdio. MagpieCraft **never** downloads from trackers, **never** circumvents DRM, and **never** writes into Plex, Jellyfin, or Calibre (harvest and poster sweep only touch MagpieCraft cache and `catalogue.db`).
+Pure-Rust inventory and reader for media you already own. One command bus: egui app, CLI, MCP stdio. No downloads, no DRM circumvention, no writes into Plex, Jellyfin, Calibre, or Immich. Harvest and poster sweep touch MagpieCraft cache and `catalogue.db` only.
 
-## Last concrete work
+## Last concrete work (shipped on main)
 
-- 0.12: dashboard pillars, enrichment harvest (Plex / Jellyfin / Calibre), poster stats/sweep, browse list/export, shader-first visualizer handoff via butterchurn-mcp, CLI/MCP parity for new commands.
-- butterchurn-mcp: four new GLSL scenes; shader engine accepts MagpieCraft loopback audio URL.
-- 2026-12-10 (Tier 5 chunk 22, lifeboat side): `backup.lifeboat321` command (plan-only 3-2-1 via LifeboatCraft MCP contract), CLI + MCP + 4 unit tests. No execution path by design; musespark's M3 work untouched.
+- **0.13.0 / 0.13.1** released (notes in CHANGELOG, owner's manual EPUB/PDF on the v0.13.0 GitHub release).
+- **M2 enrichment studio:** Immich read-only harvest (`docs/IMMICH.md`), Audible sidecar contract (`docs/AUDIBLE.md`, no Libation), dashboard `harvest_runs`, inspector stale badge and re-harvest, browse filters (year, series, tag).
+- **M3 (partial):** Settings visualizer scene gallery (commit `314ff27`).
+- **Classical audio:** filename analysis (opus, movement, conductor, soloist, orchestra abbreviations) and MusicBrainz per-track CD lookup.
+- **i18n:** craft-i18n TSV catalogs, locale picker, German umlauts, system and CJK fonts (`b85de22`). HELP.md has the seven Help Center sections.
+- **Backup glue:** `backup.lifeboat321` is plan-only (no execute path).
 
-## Next step (immediate)
+## Locales
 
-1. Tag **v0.12.0** release exes when ready; refresh `mcp-central-docs/projects/magpiecraft` snapshot.
-2. Start **M1** below (chat read-only tools for enrichment queries were the first glue item in this pass).
-3. **Immich** harvest design before coding (read-only API, path match like Jellyfin).
+English is the source catalog. de, es, fr, ja, ko, and zh each have a row for every English source string (case-sensitive), including Help Center and settings copy. Placeholders such as `{n}`, `{label}`, and `{max}` are kept.
+
+## Next step
+
+1. Remaining polish (old M3): in-window visualizer spike, library-problems bulk export, AVIF decode decision.
+2. Tier 3 remainder: local subtitle generation (Rust engine), native Windows SMART beyond smartctl, collection-gap statistics.
 
 ## Deliberately not done
 
-- **Libation, OpenAudible, or any DRM-removal automation** (legal/product boundary; see AGENTS.md).
-- **Audible harvest** until a read-only on-disk contract exists (no account API, no decryption).
-- In-app MilkDrop / wgpu visualizer (browser + butterchurn-mcp only).
-- Local Whisper subtitle generation (Tier 3 remainder).
-- OPDS listener (still undecided; would be the only open port).
+- Libation, OpenAudible, or any DRM-removal automation.
+- Audible cloud login or decryption. Sidecar JSON you already exported is the only Audible path (`docs/AUDIBLE.md`).
+- In-app wgpu visualizer (browser handoff to butterchurn-mcp remains).
+- OPDS listener (still the only proposed open port; undecided).
 
 ## Milestone checklist
 
-Use these as release themes; check boxes in CHANGELOG when a milestone ships.
+### M0 - 0.12 ship
 
-### M0 — Ship 0.12 (maintenance)
+Superseded. **0.13.0** and **0.13.1** are the current releases. Central project page was still the 2026-11-28 snapshot (0.9.0) until the 2026-12-17 refresh.
 
-- [ ] Git tag `v0.12.0` and GitHub release assets (`magpiecraft`, `magpiecraft-mcp` exes)
-- [ ] `mcp-central-docs/projects/magpiecraft/README.md` snapshot refreshed from repo
-- [x] Root `HANDOVER.md` (this file)
-- [x] README matrix: drive health → **Partial** (smartctl + snapshots), not "Planned"
+### M1 - Agent glue
 
-### M1 — Agent glue (0.12.1)
+- [x] Chat read-only tools: browse pillar, item enrichment, poster stats, harvest status, library problems
+- [x] Dashboard agent shortcuts
+- [ ] Confirm `docs/TOOLS.md` still matches MCP if it drifted after 0.13
 
-- [x] In-app chat: read-only tools for `browse.pillar`, `item.enrichment`, `poster.stats`, `harvest.status`, `library.problems`
-- [x] Dashboard agent card: quick actions into chat with seeded prompts
-- [x] Chat preprompt lists tools from `tool_specs()` (includes catalog_poster_stats, catalog_harvest_status, etc.)
-- [ ] `docs/TOOLS.md` single table for new MCP operations (if drift)
+### M2 - Enrichment studio (shipped in 0.13.0)
 
-### M2 — Enrichment studio (0.13)
+- [x] Immich read-only harvest
+- [x] Audible sidecar contract (no Libation)
+- [x] Inspector timestamp, stale badge, re-harvest
+- [x] `harvest_runs` on the dashboard
+- [x] Browse filters from enrichment
 
-- [ ] **Immich** read-only harvest (photos path/album match → `item_enrichment`)
-- [ ] **Audible**: document supported inputs (e.g. sidecar JSON you exported yourself); no Libation
-- [ ] Inspector: harvest timestamp, stale badge, per-source re-harvest button
-- [ ] `harvest_runs` visible on dashboard (last run, errors, row counts)
-- [ ] Browse filters from enrichment (year, series, Calibre tags) where present
+### M3 - Polish
 
-### M3 — Polish (0.14)
+- [x] Visualizer scene picker in Settings
+- [ ] In-window viz spike (`tidewarp` or `lactea`); keep the browser path
+- [ ] Library problems: bulk export and open-in-Explorer
+- [ ] AVIF decode decision
 
-- [ ] Visualizer scene picker in Settings (gallery ids, not free text only)
-- [ ] Optional in-window viz spike (`tidewarp` or `lactea` → egui texture); keep browser path
-- [ ] Library problems: bulk export + open-in-Explorer helpers
-- [ ] AVIF decode decision for covers/reader
+### M4 - Tier 3 remainder
 
-### M4 — Tier 3 remainder
-
-- [ ] Local subtitle generation (Rust engine: whisper-rs / speechcraft); plan/apply/undo like subs today
-- [ ] Windows SMART without smartctl-only gap (README still lists as gap)
+- [ ] Local subtitle generation (whisper-rs or speechcraft), plan/apply/undo
+- [ ] Windows SMART without requiring smartctl
 - [ ] Statistics: decades, languages, collection gaps
 
-### M5 — Strategic (Tier 2/4/5)
+### M5 - Later
 
-- [ ] Identify flows (GCD / MangaBaka / rate-limited APIs)
-- [ ] NFO / Jellyfin layout **export** (confirm-gated; outside libraries only)
-- [ ] OPDS: decide ship vs defer with written rationale
-- [ ] Federated sources / knowledge graph (`magpiecraft-sources`, `magpiecraft-meta`)
-- [ ] Physical shelf catalogue (Tier 5)
+- [ ] Identify (GCD, MangaBaka, rate-limited APIs)
+- [ ] NFO / Jellyfin layout export (confirm-gated, outside libraries)
+- [ ] OPDS: ship or defer in writing
+- [ ] Federated sources (`magpiecraft-sources`, `magpiecraft-meta`)
+- [ ] Physical shelf catalogue
 
-## Verify before you claim done
+## Verify
 
 ```powershell
 Set-Location D:\Dev\repos\magpiecraft
 cargo test --workspace
-$paths = @('src')
-if (Test-Path 'tests') { $paths += 'tests' }
-uv run ruff check @paths
-uv run ruff format --check @paths
 ```
 
-## DRM / Audible / Libation (for agents)
+## DRM
 
-**Yes — Libation is prohibited because it removes DRM** (Audible/AAX and similar). The fleet rule is broader: no integrating, launching, or automating Libation, OpenAudible, or any DRM-removal tool. Audio-CD rip (Tier 5) is a separate, explicitly allowed case. MagpieCraft may inventory **already-decrypted** files the user placed on disk; it will not run decryption pipelines. **Audible** dashboard button stays `not_configured` until a read-only, non-circumvention source is defined (metadata sidecars, not Libation).
+Libation is prohibited because it removes DRM (Audible/AAX and similar). Do not integrate, launch, or automate Libation, OpenAudible, or any DRM-removal tool. Audio-CD rip is a separate Tier 5 case. Catalogue files the user already stored in the clear. Audible metadata is sidecar-only.

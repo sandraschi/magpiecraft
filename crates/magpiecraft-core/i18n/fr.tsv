@@ -1,4 +1,477 @@
-# French catalog: not translated yet. English shows until rows land here;
-# that fallback never errors and never blocks. Language name first so the
-# picker can name the locale before anything else exists.
+# MagpieCraft French catalog. Same columns and rules as en.tsv.
 @id	language.name	Français
+	MagpieCraft	MagpieCraft
+	Your libraries, indexed on your own disks	Vos bibliothèques, indexées sur vos propres disques
+	A collector's workbench for comics, films, music, books and photos.	Un atelier de collectionneur pour bandes dessinées, films, musique, livres et photos.
+	Everything stays where it is: the catalogue only reads, and every rename, move or delete is a plan you confirm first.	Tout reste à sa place : le catalogue ne fait que lire, et chaque renommage, déplacement ou suppression est un plan que vous confirmez d'abord.
+	Run Scan to refresh the catalogue. KPIs below are live from catalogue.db.	Lancez Analyser pour actualiser le catalogue. Les KPI ci-dessous proviennent en direct de catalogue.db.
+	Video	Vidéo
+	Films, series, clips	Films, séries, clips
+	Audio	Audio
+	Music and spoken word	Musique et parole
+	Pictures	Images
+	Photos and art files	Photos et fichiers d'art
+	Text	Texte
+	Books, comics, manga, magazines	Livres, bandes dessinées, mangas, magazines
+	Enrichment studio	Studio d'enrichissement
+	Pictures and covers	Images et couvertures
+	Metadata records	Enregistrements de métadonnées
+	Agent workflows	Workflows d'agents
+	Chat and MCP skills can search, inspect, plan renames, harvest metadata, and sweep posters. Multi-step autonomous agents are planned; tools you see today are the real surface.	Le chat et les skills MCP peuvent rechercher, inspecter, planifier des renommages, récolter des métadonnées et balayer les affiches. Les agents autonomes multi-étapes sont prévus ; les outils que vous voyez aujourd'hui sont la vraie surface.
+	Browse libraries	Parcourir les bibliothèques
+	Scan all libraries	Analyser toutes les bibliothèques
+	Getting started	Premiers pas
+	LIBRARIES	BIBLIOTHÈQUES
+	ITEMS	ÉLÉMENTS
+	PAGES	PAGES
+	MISSING	MANQUANTS
+	Statistics	Statistiques
+	Renames	Renommages
+	Renames and review	Renommages et vérification
+	Uncertain filenames the scanner flagged, rename plans you approve before apply, and a journal to undo. This is not a bulk fix-every-path tool: missing files are tracked separately on the dashboard.	Noms de fichiers incertains signalés par l'analyse, plans de renommage approuvés par vous avant application, et journal d'annulation. Ce n'est pas un outil de correction massive de tous les chemins : les fichiers manquants sont suivis séparément sur le tableau de bord.
+	Settings	Paramètres
+	Fullscreen (F11)	Plein écran (F11)
+	Exit fullscreen (F11)	Quitter le plein écran (F11)
+	Language	Langue
+	Card edges	Bords des cartes
+	Background pattern	Motif de fond
+	Use skin default	Défaut du skin
+	Fit page: wheel turns pages (Ctrl + wheel zooms the window). Fit width: wheel pans vertically on the page; Ctrl + wheel zooms the page.	Adapter à la page : la molette tourne les pages (Ctrl + molette zoome la fenêtre). Adapter à la largeur : la molette défile verticalement sur la page ; Ctrl + molette zoome la page.
+	in-app viewer (ffmpeg)	Visionneuse intégrée (ffmpeg)
+	in-app audio bar	Barre audio intégrée
+	image as its own cover	image comme sa propre couverture
+	reader or external	lecteur ou externe
+	Library	Bibliothèque
+	Expand all	Tout développer
+	Collapse all	Tout réduire
+	Loading...	Chargement...
+	empty	vide
+	filter...	filtrer...
+	Other drives	Autres lecteurs
+	offline	hors ligne
+	clear	effacer
+	media	médias
+	folder	dossier
+	cannot list: {err}	impossible de lister : {err}
+	cannot list {path}: {err}	impossible de lister {path} : {err}
+	no match for "{raw}"	aucun résultat pour "{raw}"
+	{drive}  ({libs})	{drive}  ({libs})
+	{libs} on {drives}	{libs} sur {drives}
+	{start}-{end} of {total}	{start}-{end} sur {total}
+@plural	{n} item|{n} items	{n} article|{n} articles
+@plural	{n} library|{n} libraries	{n} bibliothèque|{n} bibliothèques
+@plural	{n} drive|{n} drives	{n} lecteur|{n} lecteurs
+	image zoom {pct}%	zoom sur l'image {pct} %
+	Selected: {title}	Sélectionné : {title}
+	Keep chat transcripts (per-day files, no keys)	Conserver les historiques de chat (fichiers par jour, sans clés)
+	optional extra instructions for the chat	instructions supplémentaires facultatives pour le chat
+	Search whole collection (/)	Rechercher dans toute la collection (/)
+	Skin: Baroque Velvet	Skin: Baroque Velvet
+	Skin: Magpie Ink	Skin: Magpie Ink
+	Skin: Paper Library	Skin: Paper Library
+	Skin: Neon Shelf	Skin: Neon Shelf
+	Skin: Forest Stacks	Skin: Forest Stacks
+	Skin: Sepia Desk	Skin: Sepia Desk
+	Skin: Midnight Archive	Skin: Midnight Archive
+	Filter	Filtre
+	narrow this folder	restreindre ce dossier
+	View	Affichage
+	Cards	Cartes
+	List	Liste
+	Sort	Trier
+	Title A-Z	Titre A-Z
+	Title Z-A	Titre Z-A
+	Size	Taille
+	Modified	Modifié
+	Export list	Exporter la liste
+	Exported {path}	Exporté : {path}
+	Export failed: {err}	Échec de l'export : {err}
+	nothing visible to export	rien de visible à exporter
+	Slideshow	Diaporama
+	Back to browsing	Retour à la navigation
+	Pillar: {label}	Pilier : {label}
+	Clear pillar	Effacer le pilier
+	Enrichment	Enrichissement
+	Year	Année
+	Series	Série
+	Tag / subject	Étiquette / sujet
+	Clear filters	Effacer les filtres
+	Continue reading	Continuer la lecture
+	Folders ({n})	Dossiers ({n})
+	cover unavailable	couverture indisponible
+	unavailable: {err}	indisponible : {err}
+	unknown pages	pages inconnues
+	Volumes and issues	Volumes et numéros
+	Tracks	Pistes
+	Videos	Vidéos
+	Books	Livres
+	Photos	Photos
+	{noun} ({count})	{noun} ({count})
+	Filter "{raw}" hides everything in this folder. Clear the filter box above.	Le filtre "{raw}" masque tout dans ce dossier. Effacez le champ de filtre ci-dessus.
+	The drive may be unplugged or the folder moved. Plug it back and run File > Scan all libraries.	Le lecteur est peut-être débranché ou le dossier a été déplacé. Rebranchez-le et lancez Fichier > Analyser toutes les bibliothèques.
+	Nothing readable here.	Rien de lisible ici.
+	This folder holds no indexed items. If files are there, run File > Scan all libraries.	Ce dossier ne contient aucun élément indexé. Si des fichiers y sont, lancez Fichier > Analyser toutes les bibliothèques.
+	No matches. Try fewer words, or the substring mode.	Aucun résultat. Essayez moins de mots, ou le mode sous-chaîne.
+	No libraries yet. Add the first folder below.	Aucune bibliothèque pour le moment. Ajoutez le premier dossier ci-dessous.
+	Chat may call read-only tools	Le chat peut appeler des outils en lecture seule
+	Chat instructions	Instructions du chat
+	Prompt sent to the model	Requête envoyée au modèle
+	Ask about your collection. Grounded in this catalogue, never the internet. Reads run read-only tools; writes live in the app, the CLI and MCP.	Interrogez votre collection. Basé sur ce catalogue, jamais sur Internet. Les lectures utilisent des outils en lecture seule ; les écritures se font dans l'application, le CLI et MCP.
+	Ask about your collection (Enter sends, Shift+Enter newline)	Interrogez votre collection (Enter envoie, Shift+Enter nouvelle ligne)
+	ui zoom {pct}%	zoom de l'interface {pct} %
+	click to browse	cliquer pour parcourir
+	open the grid	ouvrir la grille
+	Open Chat	Ouvrir le chat
+	Ask: posters	Demander : affiches
+	Ask: harvest	Demander : récolte
+	Ask: hygiene	Demander : hygiène
+	Tools (MCP)	Outils (MCP)
+	Open in browse	Ouvrir dans la navigation
+	Open Renames page	Ouvrir la page Renommages
+	Dashboard: the landing page. Global totals, drives with free-space bars, the curation pipeline, warnings.	Tableau de bord : la page d'accueil. Totaux généraux, lecteurs avec barres d'espace libre, pipeline de curation, avertissements.
+	Metadata providers keep their own terms; see docs/ATTRIBUTION.md.	Les fournisseurs de métadonnées gardent leurs propres conditions ; voir docs/ATTRIBUTION.md.
+	Open Butterchurn (MilkDrop) in the browser, synced to this track	Ouvrir Butterchurn (MilkDrop) dans le navigateur, synchronisé avec cette piste
+	opened in {player}	ouvert dans {player}
+	opened in {player} at {position}	ouvert dans {player} à {position}
+	cancelling scan...	annulation de l'analyse...
+	cannot open: {err}	impossible d'ouvrir : {err}
+	Welcome to MagpieCraft	Bienvenue dans MagpieCraft
+	Checking...	Vérification...
+	Check again	Vérifier à nouveau
+	First run in four steps: see the disks, see which media apps are installed, see what their metadata stashes offer, then add the first library. Everything here only reads.	Premier lancement en quatre étapes : voir les disques, voir quelles applications média sont installées, voir ce que leurs réserves de métadonnées offrent, puis ajouter la première bibliothèque. Tout ici ne fait que lire.
+	1. Disks	1. Disques
+	Probing volumes...	Sondage des volumes...
+	No volumes reported yet. Press Check again.	Aucun volume signalé pour le moment. Appuyez sur Vérifier à nouveau.
+	{free} free of {total}	{free} libres sur {total}
+	full	plein
+	2. Media apps	2. Applications média
+	what is there, what MagpieCraft can use, and how	ce qui est là, ce que MagpieCraft peut utiliser, et comment
+	Probing Plex, Jellyfin, Calibre, Immich, Komga and Kavita...	Sondage de Plex, Jellyfin, Calibre, Immich, Komga et Kavita...
+	Nothing reported yet. Press Check again.	Rien de signalé pour le moment. Appuyez sur Vérifier à nouveau.
+	can use: {use}	peut utiliser : {use}
+	how: {need}	comment : {need}
+	3. Metadata harvest	3. Récolte de métadonnées
+	Harvest copies posters and facts into MagpieCraft's own cover cache. Your libraries and the app databases are never written to.	La récolte copie affiches et informations dans le cache de couvertures propre à MagpieCraft. Vos bibliothèques et les bases de données des applications ne sont jamais écrites.
+	Waiting on the media-app probe above.	En attente du sondage des applications média ci-dessus.
+	ready	prêt
+	blocked	bloqué
+	absent	absent
+	partial	partiel
+	not available	indisponible
+	4. Libraries	4. Bibliothèques
+	No libraries yet. Add the first folder to start indexing.	Aucune bibliothèque pour le moment. Ajoutez le premier dossier pour commencer l'indexation.
+	{n} libraries, {m} items indexed.	{n} bibliothèques, {m} éléments indexés.
+	Scan drives	Analyser les lecteurs
+	Check drives	Vérifier les lecteurs
+	Posters plus episode thumbnails: ready to harvest (exact file match, verified here)	Affiches plus vignettes d'épisodes : prêt à récolter (correspondance exacte des fichiers, vérifié ici)
+	Video posters plus titles: ready to harvest (server API verified)	Affiches vidéo plus titres : prêt à récolter (API serveur vérifiée)
+	Ebook covers plus authors and series: ready to harvest (library found)	Couvertures d'ebooks plus auteurs et séries : prêt à récolter (bibliothèque trouvée)
+	Photo thumbnails plus albums: ready to harvest (server API verified)	Vignettes photo plus albums : prêt à récolter (API serveur vérifiée)
+	Add a library folder in File > Add library..., then run File > Scan all libraries.	Ajoutez un dossier de bibliothèque dans Fichier > Ajouter une bibliothèque..., puis lancez Fichier > Analyser toutes les bibliothèques.
+@plural	{n} volume|{n} volumes	{n} volume|{n} volumes
+	{kind} (not readable yet)	{kind} (pas encore lisible)
+	Add library	Ajouter une bibliothèque
+	Full rescan	Réanalyse complète
+	type a command	taper une commande
+	Plan renames	Planifier les renommages
+	Two pages	Deux pages
+	Half page	Demi-page
+	Name	Nom
+	Kind	Type
+	absolute path, for example D:/Comics	chemin absolu, par exemple D:/Comics
+	Flag as mature (hidden by default)	Marquer comme mature (masqué par défaut)
+	Inventory, reader and curator for media you already own.	Inventaire, lecteur et conservateur pour les médias que vous possédez déjà.
+	MIT OR Apache-2.0. No telemetry, no cloud account.	MIT ou Apache-2.0. Aucune télémétrie, aucun compte cloud.
+	Catalogue: {path}	Catalogue : {path}
+	Project files and docs	Fichiers projet et documentation
+	Licenses and notices	Licences et mentions
+	Arrows, Space, Shift+Space: page	Flèches, Space, Shift+Space : page
+	H, T, R: half page, two pages, right to left	H, T, R : demi-page, deux pages, droite à gauche
+	Home, End: first and last page	Home, End : première et dernière page
+	Escape: back	Escape : retour
+	/: search	/ : recherche
+	F11: reader fullscreen	F11 : plein écran du lecteur
+	Fit page: wheel pages; Ctrl+wheel window zoom	Adapter à la page : molette pour les pages ; Ctrl+molette pour zoomer la fenêtre
+	Fit width: wheel pan; Ctrl+wheel page zoom	Adapter à la largeur : molette pour défiler ; Ctrl+molette pour zoomer la page
+	File	Fichier
+	Add library...	Ajouter une bibliothèque...
+	Scan this library	Analyser cette bibliothèque
+	Full rescan (re-read unchanged files)	Réanalyse complète (relire les fichiers inchangés)
+	Refresh view	Actualiser l'affichage
+	Quit	Quitter
+	Edit	Édition
+	Save settings now	Enregistrer les paramètres maintenant
+	Sidebar (Ctrl+B)	Barre latérale (Ctrl+B)
+	Menu bar	Barre de menu
+	Compact button bar	Barre de boutons compacte
+	Skin	Skin
+	Zoom in (Ctrl +)	Zoomer (Ctrl +)
+	Zoom out (Ctrl -)	Dézoomer (Ctrl -)
+	Zoom 100%	Zoom 100 %
+	Reading	Lecture
+	Two pages (T)	Deux pages (T)
+	Half page (H)	Demi-page (H)
+	Right to left (R)	Droite à gauche (R)
+	Page offset -1	Décalage de page -1
+	Page offset +1	Décalage de page +1
+	Go	Aller
+	Dashboard	Tableau de bord
+	Up one folder	Remonter d'un dossier
+	Browse	Parcourir
+	Window	Fenêtre
+	Help	Aide
+	Close chat	Fermer le chat
+	Chat (Ctrl+J)	Chat (Ctrl+J)
+	Close metadata	Fermer les métadonnées
+	Metadata (Ctrl+I)	Métadonnées (Ctrl+I)
+	Command Palette...	Palette de commandes...
+	Keyboard Shortcuts...	Raccourcis clavier...
+	Getting Started...	Premiers pas...
+	Usage (GUI, CLI and MCP)...	Utilisation (GUI, CLI et MCP)...
+	Tips and Tricks...	Astuces et conseils...
+	Common Pitfalls and Safety...	Erreurs courantes et sécurité...
+	Planned Extensions...	Extensions prévues...
+	Bundled Skills...	Skills fournis...
+	Project Files and Docs...	Fichiers projet et documentation...
+	Licenses and Notices...	Licences et mentions...
+	About MagpieCraft	À propos de MagpieCraft
+	Keyboard shortcuts	Raccourcis clavier
+	Search	Rechercher
+	Palette	Palette
+	Open	Ouvrir
+	Command palette	Palette de commandes
+	Cancel	Annuler
+	Refresh	Actualiser
+	Scan	Analyser
+	Prompt	Requête
+	Tools	Outils
+	Close	Fermer
+	Send	Envoyer
+	Chat	Chat
+	Metadata	Métadonnées
+	Reader	Lecteur
+	Photo	Photo
+	Book	Livre
+	{libs}  |  {items}	{libs}  |  {items}
+@plural	{n} result|{n} results	{n} résultat|{n} résultats
+	{base} (list capped)	{base} (liste tronquée)
+	{base}+ via {mode}	{base}+ via {mode}
+	{base} via {mode}	{base} via {mode}
+	Contents	Contenu
+	{folders}, {items}	{folders}, {items}
+	Path	Chemin
+	Location	Emplacement
+	Composer	Compositeur
+	Work	Œuvre
+	Opus	Opus
+	Movement	Mouvement
+	Performer	Interprète
+	Conductor	Chef d'orchestre
+	Soloist	Soliste
+	Orchestra	Orchestre
+	Container	Conteneur
+	Playable	Reproductible
+	yes	oui
+	no (missing on disk)	non (absent du disque)
+	Readable pages	Pages lisibles
+	no (tool or container)	non (outil ou conteneur)
+	Lookup failed	Recherche échouée
+	Single-click any card or tree node to inspect it here. Double-click or Enter opens it.	Un simple clic sur une carte ou un nœud de l'arbre l'inspecte ici. Le double-clic ou Enter l'ouvre.
+@plural	{n} folder|{n} folders	{n} dossier|{n} dossiers
+	< Library	< Bibliothèque
+	Fullscreen	Plein écran
+	Exit fullscreen	Quitter le plein écran
+	Prev	Préc.
+	Next	Suiv.
+	Two-page spread, cover alone (T)	Double page, couverture seule (T)
+	Top and bottom halves enlarged, 12 percent overlap (H)	Moitiés supérieure et inférieure agrandies, recouvrement de 12 % (H)
+	RTL	RTL
+	Right to left reading (R)	Lecture de droite à gauche (R)
+	Fit: page	Adapter à la page
+	Fit: width	Adapter à la largeur
+	Fit page: wheel turns pages. Fit width: wheel pans vertically; Ctrl + wheel zooms the page.	Adapter à la page : la molette tourne les pages. Adapter à la largeur : la molette défile verticalement ; Ctrl + molette zoome la page.
+	Offset	Décalage
+	Printed page	Page imprimée
+	no.	n°
+	reading direction not saved: {err}	sens de lecture non enregistré : {err}
+	offset not saved: {err}	décalage non enregistré : {err}
+	sec	sec
+	Loading photo...	Chargement de la photo...
+	No photo is open.	Aucune photo n'est ouverte.
+	No book is open.	Aucun livre n'est ouvert.
+	Left/Right page - Esc back - F11 fullscreen	Page gauche/droite - Esc retour - F11 plein écran
+	(empty page)	(page vide)
+	Chapter	Chapitre
+	Page	Page
+	Wheel zoom / Space play / Left-Right / F11 fullscreen / Esc back	Zoom à la molette / Space lecture / Gauche-Droite / F11 plein écran / Esc retour
+	Back to library	Retour à la bibliothèque
+	Space play/pause - Left/Right 6 s - F11 fullscreen - Esc exit	Space lecture/pause - Gauche/Droite 6 s - F11 plein écran - Esc quitter
+	Loading video...	Chargement de la vidéo...
+	Paused	En pause
+	(none)	(aucun)
+	Subtitles	Sous-titres
+	Off	Désactivés
+	F11 fullscreen	F11 plein écran
+	No video is open.	Aucune vidéo n'est ouverte.
+	cannot open video: {err}	impossible d'ouvrir la vidéo : {err}
+	{kind} is not a video item	{kind} n'est pas un élément vidéo
+
+	⏸ Pause	⏸ Pause
+	▶ Play	▶ Lecture
+	◀ Prev	◀ Préc.
+	Next ▶	Suiv. ▶
+	cancelled	annulé
+	cannot open the catalogue: {err}	impossible d'ouvrir le catalogue : {err}
+	Tools are off, so I answered from the catalogue snapshot above. Turn tools on to let me look things up.	Les outils sont désactivés, j'ai donc répondu à partir de l'instantané du catalogue ci-dessus. Activez les outils pour me laisser chercher.
+	stopped after 6 tool rounds without an answer; ask something smaller	arrêt après 6 appels d'outils sans réponse ; posez une question plus simple
+	{name} is not available in this chat; use the app, the CLI or MCP	{name} n'est pas disponible dans ce chat ; utilisez l'application, le CLI ou MCP
+	chat worker stopped unexpectedly	arrêt inattendu du worker du chat
+	What this app is	Ce qu'est cette app
+	What this app is not	Ce que n'est pas cette app
+	Get started in five steps	Démarrer en cinq étapes
+	Renames page (was Organise)	Page Renommages (ex Organiser)
+	In this window	Dans cette fenêtre
+	Command line (same engine, --json for scripts)	Ligne de commande (même moteur, --json pour scripts)
+	Keyboard	Clavier
+	Search and scan	Rechercher et scanner
+	Skins (DevCraft parity)	Skins (parité DevCraft)
+	Bundled skills	Skills intégrés
+	Common pitfalls and safety	Pièges courants et sécurité
+	Planned extensions	Extensions prévues
+	Functions	Fonctions
+	MCP server (agents and other apps)	Serveur MCP (agents et autres apps)
+	Remove this library from the index?	Retirer cette bibliothèque de l'index ?
+	Confirm remove	Confirmer le retrait
+	Keep	Garder
+	Remove...	Retirer...
+	Show mature-flagged libraries	Afficher les bibliothèques marquées adulte
+	Mature libraries are hidden from the grid, from search and from exports while this is off.	Les bibliothèques adulte sont masquées de la grille, de la recherche et des exports tant que ceci est désactivé.
+	images needed for a page folder	images nécessaires pour un dossier de pages
+	Last.fm scrobbling	Scrobbling Last.fm
+	Set LASTFM_API_KEY and LASTFM_API_SECRET in the environment, then paste your username and session key from https://www.last.fm/api/auth . Uses harvested Plex/Jellyfin artist and title when available.	Définissez LASTFM_API_KEY et LASTFM_API_SECRET dans l'environnement, puis collez votre identifiant et la clé de session depuis https://www.last.fm/api/auth . Utilise l'artiste et le titre récoltés chez Plex ou Jellyfin lorsqu'ils existent.
+	Scrobble in-app audio plays	Scrobbler les lectures audio de l'application
+	Last.fm username	Identifiant Last.fm
+	session key	clé de session
+	API credentials: found in environment	Identifiants API : trouvés dans l'environnement
+	API credentials: missing (set LASTFM_API_KEY and LASTFM_API_SECRET)	Identifiants API : absents (définir LASTFM_API_KEY et LASTFM_API_SECRET)
+	zoom %	zoom %
+	card border	bordure de carte
+	backdrop pattern %	motif de fond %
+	Audio visualizer	Visualiseur audio
+	leave empty for built-in only	laisser vide pour le visualiseur intégré seul
+	Engine:	Moteur :
+	GLSL shader	shader GLSL
+	MilkDrop / butterchurn	MilkDrop / butterchurn
+	Keys 1-{max} switch scenes in the browser window. butterchurn-mcp: more scenes in Toolbox.	Les touches 1-{max} changent de scène dans la fenêtre du navigateur. butterchurn-mcp : plus de scènes dans Toolbox.
+	Seven curated palettes. Everything repaints at once.	Sept palettes choisies. Tout se repeint d'un coup.
+	Auto (system)	Auto (système)
+	English	English
+	Deutsch	Deutsch
+	Library settings	Réglages de la bibliothèque
+	Show missing items around	Montrer les éléments manquants alentour
+	Export TSV manifest	Exporter le manifeste TSV
+	Harvest metadata	Récolter les métadonnées
+	{label}...	{label}...
+	Copy root path	Copier le chemin racine
+	Show missing items only	Montrer seulement les éléments manquants
+	mature	adulte
+	/: jump to the search box	/ : aller au champ de recherche
+	1. Settings: add a library (name, folder path, kind). Kinds decide how files are interpreted in that tree.	1. Réglages : ajoutez une bibliothèque (nom, chemin du dossier, type). Le type décide comment les fichiers de cet arbre sont interprétés.
+	2. Scan: File menu, Scan all libraries, or Scan on the library row. Incremental scan skips unchanged paths.	2. Analyse : menu Fichier, Analyser toutes les bibliothèques, ou Analyser sur la ligne de la bibliothèque. L'analyse incrémentale ignore les chemins inchangés.
+	3. Browse: Libraries page or left tree; / or the search row searches the whole catalogue.	3. Parcourir : page Bibliothèques ou arbre de gauche ; / ou la ligne de recherche couvre tout le catalogue.
+	4. Read or launch: Enter opens comics, photos and video in-app (ffmpeg required for video). Music plays in the audio bar. EPUB opens in-app; other ebooks use the system handler.	4. Lire ou lancer : Entrée ouvre bandes dessinées, photos et vidéo dans l'app (ffmpeg est requis pour la vidéo). La musique passe dans la barre audio. EPUB s'ouvre dans l'app ; les autres livres utilisent le programme du système.
+	5. Renames: review uncertain scanner names, build rename plans, read the diff, apply on confirm; journal supports undo.	5. Renommages : revoyez les noms incertains, construisez des plans, lisez le diff, appliquez après confirmation ; le journal permet d'annuler.
+	A chat answer is grounded in this catalogue, not the internet. With a cloud provider selected, the app says so before anything is sent.	Une réponse du chat s'appuie sur ce catalogue, pas sur Internet. Si un fournisseur cloud est choisi, l'app le dit avant d'envoyer quoi que ce soit.
+	Agents read them over MCP (resources/list, resources/read, magpie_skill_read) or from the command line: magpiecraft skills list, magpiecraft skills show <name>, magpiecraft skills export --to <dir>	Les agents les lisent via MCP (resources/list, resources/read, magpie_skill_read) ou en ligne de commande : magpiecraft skills list, magpiecraft skills show <name>, magpiecraft skills export --to <dir>
+	Arrows / Space / Shift+Space: page forward and back	Flèches / Espace / Maj+Espace : page avant et arrière
+	Browse cover thumbnails and help cards share the same skinned borders as the dashboard.	Les vignettes de couverture et les cartes d'aide partagent les mêmes bordures d'habillage que le tableau de bord.
+	Built-in WebGL visualizer needs no extra install. Optional: butterchurn-mcp at http://127.0.0.1:10879 (just web) for MilkDrop and more shaders.	Le visualiseur WebGL intégré n'a besoin d'aucune installation. Option : butterchurn-mcp sur http://127.0.0.1:10879 (just web) pour MilkDrop et d'autres shaders.
+	CBR needs 7-Zip and PDF needs PdfCraft on PATH; video identity needs ffprobe. The status command reports what was found.	CBR a besoin de 7-Zip et PDF de PdfCraft sur le PATH ; l'identité vidéo a besoin de ffprobe. La commande status indique ce qui a été trouvé.
+	Catalogue: libraries, incremental scan, whole-collection search, series and reading progress.	Catalogue : bibliothèques, analyse incrémentale, recherche sur toute la collection, séries et progression de lecture.
+	Clear	Effacer
+	Click a card to open that library in browse. Use ... for scan, path copy and settings.	Cliquez une carte pour ouvrir cette bibliothèque. Utilisez ... pour analyser, copier le chemin et les réglages.
+	Convert plans: FFmpeg presets turned into reviewable plans, applied through the same journal as renames.	Plans de conversion : préréglages FFmpeg transformés en plans relisibles, appliqués par le même journal que les renommages.
+	Ctrl+B: toggle the library sidebar	Ctrl+B : afficher ou masquer la barre latérale
+	Ctrl+I: metadata tab of the right rail	Ctrl+I : onglet métadonnées du rail droit
+	Ctrl+J: chat tab of the right rail	Ctrl+J : onglet chat du rail droit
+	Drive scan: one proposed library per level-2 folder (Settings).	Analyse des lecteurs : une bibliothèque proposée par dossier de niveau 2 (Réglages).
+	Drives: dashboard auto-checks disks, free space, and growth; Stats shows the same report.	Lecteurs : le tableau de bord vérifie disques, espace libre et croissance ; Statistiques montre le même rapport.
+	Eleven palettes: Magpie stacks plus Battle Console, Daylight Studio, Synthwave Outrun and Star Trek LCARS.	Onze palettes : les piles Magpie plus Battle Console, Daylight Studio, Synthwave Outrun et Star Trek LCARS.
+	Enter: open the selected card or folder	Entrée : ouvrir la carte ou le dossier sélectionné
+	Escape: back to the library	Échap : retour à la bibliothèque
+	External tools are invoked, never linked:	Les outils externes sont invoqués, jamais liés :
+	Folder	Dossier
+	Get started	Démarrer
+	H: half-page mode, top then bottom with 12 percent overlap	H : mode demi-page, haut puis bas, avec 12 pour cent de chevauchement
+	HANDOVER.md: what the next agent must know	HANDOVER.md : ce que l'agent suivant doit savoir
+	HANDOVER.md: what the next agent must know.	HANDOVER.md : ce que l'agent suivant doit savoir.
+	HELP.md: this Help Center as a file.	HELP.md : ce centre d'aide sous forme de fichier.
+	Home / End: first and last page	Début / Fin : première et dernière page
+	It indexes folders you choose into catalogue.db under its own data home, shows covers and metadata, opens comics, photos and video in built-in viewers (video via ffmpeg-sidecar), plays music in the audio bar, opens EPUB and text-based PDF in the text reader, and hands MOBI and similar formats to the OS reader. Plex, Jellyfin, Calibre and Immich supply read-only enrichment.	Il indexe les dossiers que vous choisissez dans catalogue.db, sous son propre dossier de données, montre couvertures et métadonnées, ouvre bandes dessinées, photos et vidéo dans des visionneuses intégrées (vidéo via ffmpeg-sidecar), joue la musique dans la barre audio, ouvre EPUB et PDF textuel dans le lecteur, et confie MOBI et formats proches au lecteur du système. Plex, Jellyfin, Calibre et Immich fournissent un enrichissement en lecture seule.
+	It never writes into your library folders. Scans, caches, manifests and enrichment rows live in MagpieCraft's home only.	Il n'écrit jamais dans vos dossiers de bibliothèque. Analyses, caches, manifestes et lignes d'enrichissement vivent seulement dans le dossier de MagpieCraft.
+	Items	Éléments
+	Journals: what was applied; undo reverses journalled renames. Deletes go to quarantine, not the recycle bin.	Journaux : ce qui a été appliqué ; annuler inverse les renommages journalisés. Les suppressions vont en quarantaine, pas à la corbeille.
+	LCARS uses amber borders, bracket frames and an animated warp grid; Battle Console defaults to robot circuit gears.	LCARS utilise des bordures ambre, des cadres en crochets et une grille de distorsion animée ; Battle Console utilise par défaut des engrenages de circuit robot.
+	Left sidebar (Ctrl+B): your drives and folder tree. Single click opens a folder and selects it.	Barre latérale gauche (Ctrl+B) : vos lecteurs et l'arbre des dossiers. Un clic ouvre un dossier et le sélectionne.
+	Libraries	Bibliothèques
+	Libraries page: folders, volumes, Continue reading, search with / or the search row. Single click selects, double-click or Enter opens.	Page Bibliothèques : dossiers, volumes, Continuer la lecture, recherche avec / ou la ligne de recherche. Un clic sélectionne, double-clic ou Entrée ouvre.
+	Local subtitle generation with a Rust engine, no cloud service.	Génération locale de sous-titres avec un moteur Rust, sans service cloud.
+	MagpieCraft is MIT OR Apache-2.0.	MagpieCraft est MIT OR Apache-2.0.
+	MagpieCraft is a desktop catalogue and reader for comics, manga, magazines, film, music, books and photos you already store on your disks.	MagpieCraft est un catalogue et un lecteur de bureau pour bandes dessinées, manga, magazines, films, musique, livres et photos que vous stockez déjà sur vos disques.
+	Mature-flagged libraries are hidden from the grid, search and exports until Settings shows them. That is a filter, not a lock.	Les bibliothèques marquées adulte sont masquées de la grille, de la recherche et des exports jusqu'à ce que les Réglages les affichent. C'est un filtre, pas un verrou.
+	Not a bulk fix-every-path database scrubber: missing files are tracked on the dashboard; the Renames page is for uncertain names and planned renames you approve.	Pas un nettoyeur massif de chemins : les fichiers manquants sont suivis sur le tableau de bord ; la page Renommages sert aux noms incertains et aux plans que vous approuvez.
+	Not a downloader, torrenter, stream ripper, or DRM stripper.	Pas un téléchargeur, un client torrent, un extracteur de flux, ni un outil de retrait DRM.
+	Not a streaming server or a full styled-subtitle engine (in-app video shows plain-text soft subs only). Video decode is ffmpeg via ffmpeg-sidecar (subprocess).	Pas un serveur de streaming ni un moteur complet de sous-titres stylés (la vidéo intégrée n'affiche que des sous-titres texte). Le décodage vidéo est ffmpeg via ffmpeg-sidecar (sous-processus).
+	Optional harvest copies facts and poster JPEGs read-only from Plex, Jellyfin and Calibre. Chat and MCP can search and inspect that catalogue. Nothing here downloads from the internet.	La récolte optionnelle copie faits et JPEG d'affiche en lecture seule depuis Plex, Jellyfin et Calibre. Le chat et MCP peuvent chercher et inspecter ce catalogue. Rien ici ne télécharge depuis Internet.
+	Pages	Pages
+	Pitfalls and safety	Pièges et sécurité
+	Planned	Prévu
+	Plans: batch renames waiting for you to read the diff and press Apply.	Plans : renommages groupés en attente que vous lisiez le diff et appuyiez sur Appliquer.
+	Playback: photos and films open in-app (ffmpeg on PATH; timeline, track picks, soft subs). Tracks use the audio bar. EPUB and text PDF in-app; other ebooks use the system handler. Resume positions live in catalogue.db.	Lecture : photos et films s'ouvrent dans l'app (ffmpeg sur le PATH ; chronologie, choix de pistes, sous-titres texte). Les pistes utilisent la barre audio. EPUB et PDF textuel dans l'app ; les autres livres utilisent le programme du système. Les positions de reprise vivent dans catalogue.db.
+	Portmanteau tools: media_catalog, media_search, media_read, media_transform, media_health, media_curate, plus magpie_skill_read.	Outils portemanteau : media_catalog, media_search, media_read, media_transform, media_health, media_curate, plus magpie_skill_read.
+	Project files	Fichiers du projet
+	R: right-to-left reading for this item	R : lecture de droite à gauche pour cet élément
+	Reader canvas, Fit: page: wheel turns pages; Ctrl + wheel zooms the window	Canevas du lecteur, Ajuster : page : la molette tourne les pages ; Ctrl + molette zoome la fenêtre
+	Reader canvas, Fit: width: wheel pans vertically; Ctrl + wheel zooms the page (0.5x-3x)	Canevas du lecteur, Ajuster : largeur : la molette déplace verticalement ; Ctrl + molette zoome la page (0.5x-3x)
+	Reader: CBZ and ZIP pages, CBR through 7-Zip, PDF through PdfCraft, ComicInfo metadata, spreads, half-page and right-to-left.	Lecteur : pages CBZ et ZIP, CBR via 7-Zip, PDF via PdfCraft, métadonnées ComicInfo, doubles pages, demi-page et droite à gauche.
+	Reader: arrows, Space and Shift+Space turn pages. H half page, T two pages, R right to left, Home and End jump.	Lecteur : flèches, Espace et Maj+Espace tournent les pages. H demi-page, T deux pages, R droite à gauche, Début et Fin sautent.
+	Removed or unplugged files are kept as missing, so progress is never lost. Plug the drive back and scan again.	Les fichiers retirés ou débranchés restent marqués manquants, pour ne pas perdre la progression. Rebranchez le lecteur et analysez à nouveau.
+	Removing a library drops its index rows. The files stay on disk, but rescan the folder to get them back.	Retirer une bibliothèque supprime ses lignes d'index. Les fichiers restent sur le disque, mais il faut réanalyser le dossier pour les retrouver.
+	Rename, move and convert plans show a diff first and write a journal. Deletes go to quarantine, and Undo reverses the journal.	Les plans de renommage, déplacement et conversion montrent d'abord un diff et écrivent un journal. Les suppressions vont en quarantaine, et Annuler inverse le journal.
+	Renames: Review lists uncertain names, Plans holds diffs to apply, Journals records what was applied.	Renommages : Revue liste les noms incertains, Plans garde les diffs à appliquer, Journaux enregistre ce qui a été appliqué.
+	Renames: film and TV naming presets, rename plans with diff, journal and undo, quarantine instead of delete, review queue.	Renommages : préréglages de noms film et série, plans avec diff, journal et annulation, quarantaine au lieu de supprimer, file de revue.
+	Right rail: Chat and Metadata tabs (Ctrl+J, Ctrl+I). Metadata shows whatever is selected.	Rail droit : onglets Chat et Métadonnées (Ctrl+J, Ctrl+I). Métadonnées montre la sélection.
+	SMART drive health: dashboard auto-checks disks, free space, and growth since the last snapshot.	Santé SMART des lecteurs : le tableau de bord vérifie disques, espace libre et croissance depuis le dernier instantané.
+	Scan is incremental: unchanged files are skipped by path, size and time. Full rescan re-reads everything and takes longer.	L'analyse est incrémentale : les fichiers inchangés sont ignorés selon chemin, taille et heure. La réanalyse complète relit tout et dure plus longtemps.
+	Settings: card frame (clean flat, drop shadow, neon, Baroque double, LCARS bracket) and backdrop (metal, carbon, sparkle club, starfield warp, robot circuit, damask).	Réglages : cadre de carte (plat, ombre, néon, double baroque, crochet LCARS) et fond (métal, carbone, club scintillant, distorsion stellaire, circuit robot, damas).
+	Settings: libraries, media drives with AI-assisted proposals, reading preferences, skins, zoom, LLM provider and chat (plus a separate classifier pair that defaults to chat).	Réglages : bibliothèques, lecteurs média avec propositions assistées, préférences de lecture, habillages, zoom, fournisseur LLM et chat (plus une paire classificateur qui suit le chat par défaut).
+	Single click: select (metadata panel shows it); double-click: open	Un clic : sélectionner (le panneau métadonnées l'affiche) ; double-clic : ouvrir
+	Skill texts are MCP resources too: resources/list shows every skill:// URI, resources/read returns the body.	Les textes de skills sont aussi des ressources MCP : resources/list montre chaque URI skill://, resources/read renvoie le corps.
+	Skills	Skills
+	Statistics: totals plus per-library items, pages and bytes.	Statistiques : totaux plus éléments, pages et octets par bibliothèque.
+	Subtitles: list, shift, convert, extract and locally generate (whisperx/whisper) sidecar files next to your films.	Sous-titres : lister, décaler, convertir, extraire et générer localement (whisperx/whisper) des fichiers à côté de vos films.
+	T: two-page spread, the cover alone	T : double page, la couverture seule
+	The search row searches the whole collection. The filter above the grid narrows the folder you are in.	La ligne de recherche couvre toute la collection. Le filtre au-dessus de la grille resserre le dossier courant.
+	Tips and tricks	Astuces
+	To review: filenames the parser flagged as low confidence. Fix the file or add ComicInfo.xml, then rescan.	À revoir : noms de fichiers que l'analyseur a marqués peu sûrs. Corrigez le fichier ou ajoutez ComicInfo.xml, puis réanalysez.
+	Undecided: an OPDS listener for e-readers. It would be the only network port in the product, so it stays undecided until the rest is solid.	Non tranché : un écouteur OPDS pour liseuses. Ce serait le seul port réseau du produit, donc cela reste non tranché tant que le reste n'est pas solide.
+	Usage	Utilisation
+	Verify: BLAKE3 manifests, duplicate and near-duplicate grouping, verification schedule, backup status and verified copies.	Vérifier : manifestes BLAKE3, regroupement des doublons et quasi-doublons, calendrier de vérification, état des sauvegardes et copies vérifiées.
+	Video uses the in-app viewer (ffmpeg-sidecar). Music uses the in-app audio bar. Resume positions for film and tracks live in catalogue.db.	La vidéo utilise la visionneuse intégrée (ffmpeg-sidecar). La musique utilise la barre audio intégrée. Les positions de reprise des films et pistes vivent dans catalogue.db.
+	docs/ARCHITECTURE.md: crates and the command bus	docs/ARCHITECTURE.md : crates et le bus de commandes
+	docs/ARCHITECTURE.md: crates, command bus, schema, scanning contract.	docs/ARCHITECTURE.md : crates, bus de commandes, schéma, contrat d'analyse.
+	docs/CONFIGURATION.md: settings and environment.	docs/CONFIGURATION.md : réglages et environnement.
+	docs/FEATURE_MATRIX.md: implemented, partial, and planned	docs/FEATURE_MATRIX.md : implémenté, partiel et prévu
+	docs/FEATURE_MATRIX.md: what is implemented, partial, and planned.	docs/FEATURE_MATRIX.md : ce qui est implémenté, partiel et prévu.
+	docs/READER_PARITY.md: how the reader matches the prototype	docs/READER_PARITY.md : comment le lecteur correspond au prototype
+	docs/READER_PARITY.md: reader behaviour and deliberate differences.	docs/READER_PARITY.md : comportement du lecteur et différences voulues.
+	docs/TOOLS.md: CLI and MCP reference.	docs/TOOLS.md : référence CLI et MCP.
+	docs/TOOLS.md: CLI and MCP tool reference	docs/TOOLS.md : référence des outils CLI et MCP
+	ffprobe (FFmpeg project), 7-Zip (Igor Pavlov), PdfCraft.	ffprobe (projet FFmpeg), 7-Zip (Igor Pavlov), PdfCraft.
+	library_remove needs confirm=true and drops index rows only. The files are untouched.	library_remove exige confirm=true et ne supprime que des lignes d'index. Les fichiers ne sont pas touchés.
+	magpiecraft duplicates / manifest-write / manifest-verify / verify-status / verify-run / backup-status: the verify verbs.	magpiecraft duplicates / manifest-write / manifest-verify / verify-status / verify-run / backup-status : les verbes de vérification.
+	magpiecraft libraries / scan / browse / search / stats: the catalogue verbs.	magpiecraft libraries / scan / browse / search / stats : les verbes du catalogue.
+	magpiecraft mcp speaks MCP over stdio: tools/list, then tools/call.	magpiecraft mcp parle MCP sur stdio : tools/list, puis tools/call.
+	magpiecraft review / plan-rename / apply-plan / journals / undo: the organise verbs.	magpiecraft review / plan-rename / apply-plan / journals / undo : les verbes d'organisation.
+	magpiecraft status --json: version, home, counts, external tools.	magpiecraft status --json : version, dossier, comptes, outils externes.
+	{n} skills ship inside the app and double as the chat preprompt: one source for agents, the chat model and you.	{n} skills sont livrés dans l'app et servent aussi de préprompt du chat : une seule source pour les agents, le modèle et vous.
