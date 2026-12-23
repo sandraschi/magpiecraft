@@ -45,6 +45,6 @@ Comics and manga are **not** Calibre’s job in MagpieCraft; use comic libraries
 
 ## Related
 
-- [Plex](PLEX.md) / [Jellyfin](JELLYFIN.md) — video and audio enrichment
-- [docs/IMMICH.md](IMMICH.md) — photos (read-only harvest)
+- [Plex](PLEX.md) / [Jellyfin](JELLYFIN.md) - video and audio enrichment
+- [docs/IMMICH.md](IMMICH.md) - photos (read-only harvest)
 - Agent skill: `skills/magpiecraft-ebooks/SKILL.md`

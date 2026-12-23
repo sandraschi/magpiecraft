@@ -279,7 +279,7 @@ pub fn print(command: &str, value: &Value) {
                 .and_then(Value::as_array)
                 .is_none_or(|a| a.is_empty())
             {
-                println!("  (empty — run harvest first)");
+                println!("  (empty - run harvest first)");
             }
         }
         "search" => {

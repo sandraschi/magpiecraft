@@ -41,6 +41,6 @@ The desktop **Getting started** flow and `media_onboard` `apps` list Jellyfin wi
 
 ## Related
 
-- [Plex](PLEX.md) — local DB + poster bundles on Windows
+- [Plex](PLEX.md) - local DB + poster bundles on Windows
 - [INSTALL.md](../INSTALL.md)
 - [docs/TOOLS.md](TOOLS.md)

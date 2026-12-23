@@ -36,7 +36,7 @@ Path matching is by **file path** (and normalised variants), the same idea as Je
 
 ## Related
 
-- [Jellyfin](JELLYFIN.md) — HTTP API harvest when Plex DB is absent
-- [Calibre](CALIBRE.md) — ebooks
-- [INSTALL.md](../INSTALL.md) — env vars and troubleshooting
-- [docs/TOOLS.md](TOOLS.md) — `harvest`, `poster-sweep`, `media_onboard`
+- [Jellyfin](JELLYFIN.md) - HTTP API harvest when Plex DB is absent
+- [Calibre](CALIBRE.md) - ebooks
+- [INSTALL.md](../INSTALL.md) - env vars and troubleshooting
+- [docs/TOOLS.md](TOOLS.md) - `harvest`, `poster-sweep`, `media_onboard`
