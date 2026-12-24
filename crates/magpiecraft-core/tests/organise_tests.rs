@@ -22,7 +22,8 @@ fn tmp(name: &str) -> PathBuf {
             .unwrap_or(0)
     ));
     std::fs::create_dir_all(&p).unwrap();
-    p
+    // The long form the catalogue stores: TEMP is an 8.3 path on CI runners.
+    magpiecraft_core::paths::normalize_media_path(&p)
 }
 
 fn png(w: u32, h: u32) -> Vec<u8> {
