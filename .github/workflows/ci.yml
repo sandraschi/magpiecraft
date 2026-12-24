@@ -43,7 +43,7 @@ jobs:
         run: |
           $env:MAGPIECRAFT_HOME = "${{ runner.temp }}\magpiecraft-ci"
           cargo build -q -p magpiecraft-mcp
-
+          $exe = ".\target\debug\magpiecraft-mcp.exe"
           $lines = @(
             '{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2024-11-05"}}',
             '{"jsonrpc":"2.0","id":2,"method":"tools/list"}',
