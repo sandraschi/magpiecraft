@@ -2,6 +2,28 @@
 
 All notable changes to MagpieCraft. Newest first. Dates are the day the work landed.
 
+## 0.14.0 - 2026-12-24
+
+Changes since v0.13.1 (commit subjects, newest first):
+
+- test(core): integration fixtures use the long temp path too
+- test(core): give the Plex fixture the long path the catalogue stores
+- i18n: fill every locale catalog to match the English source
+- Pin craft-biz to tag v0.3.0 instead of a ../craft-biz path
+- docs(help): HELP.md gets the seven Help Center sections
+- feat(fonts): install system and CJK faces; glyphs must be drawable
+- i18n(de): real umlauts, the bundled font draws them
+- refactor(i18n): move onto craft-i18n for CLDR plurals and formatting
+- refactor(i18n): use the shared craft-i18n-tsv engine
+- i18n: remaining chrome migration, locale picker and plural tree counts
+- i18n: Help bodies and dialogs through t(), 100 en rows plus ASCII German
+- i18n: migrate chrome to English-as-key tl!, auto locale picker, plural tree counts, BOM-tolerant parse
+- i18n: menu, tree, dialog, inspector, onboard catalog rows
+- i18n: English-as-key UI migration, auto locale picker, plural tree counts
+- i18n: sys-locale lockfile, locale setting accepts auto
+- i18n: StudioCraft TSV catalogs, 7 locales, fallback, plurals, fmt, system locale
+- dashboard hero wraps buttons when squeezed, taller with explainer lines, KPI stripe no longer covers text
+
 ## 0.13.1 - 2026-12-10
 
 - Classical filename analysis (opus, movement, conductor, soloist, orchestras) and MusicBrainz per-track CD lookup; tree leaf bullet and spill fixes; docs sync.
