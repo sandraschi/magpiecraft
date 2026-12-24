@@ -42,7 +42,8 @@ jobs:
         shell: pwsh
         run: |
           $env:MAGPIECRAFT_HOME = "${{ runner.temp }}\magpiecraft-ci"
-          $exe = "target\debug\magpiecraft-mcp.exe"
+          cargo build -q -p magpiecraft-mcp
+
           $lines = @(
             '{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2024-11-05"}}',
             '{"jsonrpc":"2.0","id":2,"method":"tools/list"}',
@@ -50,4 +51,4 @@ jobs:
           )
           $out = $lines | & $exe mcp
           if ($out.Count -ne 3) { throw "expected 3 JSON-RPC replies, got $($out.Count)" }
-          if ($out -notmatch '"tools"') { throw "tools/list returned no tools" }
+          if (-not ($out[1] -match '"tools":\[')) { throw "tools/list returned no tools" }
