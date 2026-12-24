@@ -1122,6 +1122,9 @@ mod tests {
         std::fs::create_dir_all(&videos).unwrap();
         let film = videos.join("ep01.mkv");
         std::fs::write(&film, b"not a real video").unwrap();
+        // The catalogue stores canonical roots. On a CI runner TEMP is an 8.3
+        // path (RUNNER~1), so the Plex row has to carry the long form too.
+        let film = crate::paths::normalize_media_path(&film);
         let mut c = catalog();
         let lib = c
             .add_library("Vids", videos.to_str().unwrap(), "video", false, None)
