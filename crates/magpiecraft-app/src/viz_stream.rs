@@ -118,7 +118,12 @@ impl VizStream {
                 match listener.accept() {
                     Ok((mut stream, _)) => {
                         let path = path_t.lock().map(|g| g.clone()).unwrap_or_default();
-                        let _ = handle_client(&mut stream, &path);
+                        // One thread per connection, not joined: sending to a paused player
+                        // waits until it reads on or goes away, and must hold up neither
+                        // other requests nor the end of the server.
+                        thread::spawn(move || {
+                            let _ = handle_client(&mut stream, &path);
+                        });
                     }
                     Err(e) if e.kind() == std::io::ErrorKind::WouldBlock => {
                         thread::sleep(Duration::from_millis(40));
@@ -209,6 +214,12 @@ fn respond_text(
 }
 
 fn handle_client(stream: &mut TcpStream, path: &Path) -> Result<(), String> {
+    // Windows and macOS hand the listener's non-blocking mode on to the connection: a late
+    // request was dropped, and audio stopped as soon as the player's buffer was full.
+    stream.set_nonblocking(false).map_err(|e| e.to_string())?;
+    stream
+        .set_read_timeout(Some(Duration::from_secs(5)))
+        .map_err(|e| e.to_string())?;
     let mut buf = [0u8; 2048];
     let n = stream.read(&mut buf).map_err(|e| e.to_string())?;
     let req = std::str::from_utf8(&buf[..n]).unwrap_or("");
@@ -449,6 +460,64 @@ mod tests {
         assert!(text.contains("200 OK"));
         assert!(text.contains("prism-waves"));
         assert!(text.contains("cosmic-bloom"));
+    }
+
+    /// A server for a made-up file of `len` bytes in its own folder, and a connection to it.
+    fn serve_bytes(name: &str, len: usize) -> (VizStream, TcpStream) {
+        let dir = std::env::temp_dir().join(format!("magpie-viz-{name}-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let path = dir.join("tone.wav");
+        std::fs::write(&path, vec![7u8; len]).unwrap();
+        let srv = VizStream::serve(path).unwrap();
+        let stream = TcpStream::connect(("127.0.0.1", srv.port())).unwrap();
+        stream
+            .set_read_timeout(Some(Duration::from_secs(10)))
+            .unwrap();
+        (srv, stream)
+    }
+
+    #[test]
+    fn a_request_that_arrives_after_the_connection_is_answered() {
+        let (_srv, mut stream) = serve_bytes("late", 8);
+        thread::sleep(Duration::from_millis(200));
+        let mut out = Vec::new();
+        let done = stream
+            .write_all(b"GET /visualizer HTTP/1.1\r\nHost: localhost\r\n\r\n")
+            .and_then(|()| stream.read_to_end(&mut out));
+        assert!(done.is_ok(), "{done:?}");
+        assert!(String::from_utf8_lossy(&out).contains("200 OK"));
+    }
+
+    #[test]
+    fn a_paused_listener_gets_the_whole_file_and_blocks_nobody() {
+        // More than the socket buffers hold, so sending has to wait for the reader.
+        let len = 24 * 1024 * 1024;
+        let (srv, mut paused) = serve_bytes("paused", len);
+        paused
+            .write_all(b"GET /now-playing HTTP/1.1\r\nHost: localhost\r\n\r\n")
+            .unwrap();
+        thread::sleep(Duration::from_millis(300));
+
+        let mut page = TcpStream::connect(("127.0.0.1", srv.port())).unwrap();
+        page.set_read_timeout(Some(Duration::from_secs(5))).unwrap();
+        page.write_all(b"GET /visualizer HTTP/1.1\r\nHost: localhost\r\n\r\n")
+            .unwrap();
+        let mut out = Vec::new();
+        page.read_to_end(&mut out).unwrap();
+        assert!(String::from_utf8_lossy(&out).contains("200 OK"));
+
+        // Closing the server must not wait for the paused listener either.
+        let started = std::time::Instant::now();
+        drop(srv);
+        assert!(started.elapsed() < Duration::from_secs(2));
+
+        let mut all = Vec::new();
+        paused.read_to_end(&mut all).unwrap();
+        let head = all.windows(4).position(|w| w == b"\r\n\r\n").unwrap() + 4;
+        assert_eq!(all.len() - head, len);
+        let _ = std::fs::remove_dir_all(
+            std::env::temp_dir().join(format!("magpie-viz-paused-{}", std::process::id())),
+        );
     }
 
     #[test]

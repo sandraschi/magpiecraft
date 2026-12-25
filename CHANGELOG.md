@@ -2,6 +2,12 @@
 
 All notable changes to MagpieCraft. Newest first. Dates are the day the work landed.
 
+## Unreleased
+
+- fix(app): the browser visualizer gets the whole track. Sending stopped as soon as the player's
+  buffer was full, and a request that arrived a moment after its connection was dropped (Windows
+  and macOS). A paused player no longer holds up other requests.
+
 ## 0.14.0 - 2026-12-24
 
 Changes since v0.13.1 (commit subjects, newest first):
