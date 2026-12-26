@@ -31,7 +31,8 @@ function Invoke-Capture {
         Name         = $Name
         WaitSeconds  = $WaitSeconds
         HideRail     = $true
-        ExpandTree   = $true
+        Width        = 1650
+        Height       = 980
     }
     if ($Key) { $args.Key = $Key }
     if ($Page) { $args.Page = $Page }
@@ -61,6 +62,9 @@ function Set-RailClosed {
     [System.IO.File]::WriteAllText($path, $text)
 }
 
+# A real Plex library on this machine must not end up in the pictures.
+$env:MAGPIECRAFT_PLEX_HOME = Join-Path $repo 'data\no-plex'
+
 Write-Output '--- demo media (four libraries) ---'
 & (Join-Path $repo 'scripts\make-demo-libraries.ps1')
 $mediaRoot = Join-Path $repo 'data\demo-media'
@@ -71,6 +75,7 @@ Reset-Home $demoHome
 & $Mcp --home $demoHome library-add 'Demo Audio' (Join-Path $mediaRoot 'audio') --kind audio 2>&1 | Out-Null
 & $Mcp --home $demoHome library-add 'Demo Photos' (Join-Path $mediaRoot 'photos') --kind photo 2>&1 | Out-Null
 & $Mcp --home $demoHome scan 2>&1 | Out-Null
+& $Mcp --home $demoHome poster-sweep --limit 0 2>&1 | Out-Null
 & $Mcp --home $demoHome plan-rename --preset auto 2>&1 | Out-Null
 Set-RailClosed $demoHome
 

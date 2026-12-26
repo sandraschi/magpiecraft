@@ -36,16 +36,16 @@ function New-DemoVideo {
     param([string]$Dir)
     New-Item -ItemType Directory -Force -Path $Dir | Out-Null
     $clips = @(
-        @{ Name = 'Steamboat Willie (1928).mkv'; Hue = 45 },
-        @{ Name = 'Moby-Dick - horizon plate.mkv'; Hue = 200 },
-        @{ Name = 'Thimble Theatre - title.mkv'; Hue = 12 }
+        @{ Name = 'Steamboat Willie (1928).mkv'; Hue = 45; Scale = 3 },
+        @{ Name = 'Moby-Dick - horizon plate.mkv'; Hue = 200; Scale = 0.4 },
+        @{ Name = 'Thimble Theatre - title.mkv'; Hue = 320; Scale = 0.05 }
     )
     foreach ($clip in $clips) {
         $out = Join-Path $Dir $clip.Name
         $hue = $clip.Hue
         $vf = "hue=h=${hue}:s=1,scale=640:360"
         Invoke-Ffmpeg @(
-            '-y', '-f', 'lavfi', '-i', 'testsrc=size=640x360:rate=12',
+            '-y', '-f', 'lavfi', '-i', ("mandelbrot=size=640x360:rate=12:start_scale={0}" -f $clip.Scale),
             '-f', 'lavfi', '-i', 'sine=frequency=660:duration=2', '-t', '2',
             '-vf', $vf, '-c:v', 'libx264', '-preset', 'ultrafast', '-crf', '30',
             '-c:a', 'aac', '-b:a', '64k', $out
@@ -69,6 +69,11 @@ function New-DemoAudio {
         )
         if (-not (Test-Path $out)) { throw "ffmpeg failed: $out" }
     }
+    # Album art, picked up as a sidecar poster.
+    Invoke-Ffmpeg @(
+        '-y', '-f', 'lavfi', '-i', 'mandelbrot=size=600x600:start_scale=0.012',
+        '-vf', 'hue=h=270', '-frames:v', '1', (Join-Path $Dir 'folder.jpg')
+    )
 }
 
 function New-Photo {
@@ -87,15 +92,24 @@ function New-Photo {
     $brush = New-Object System.Drawing.Drawing2D.LinearGradientBrush($rect, $A, $B, 35.0)
     $g.FillRectangle($brush, $rect)
     $brush.Dispose()
-    $font = New-Object System.Drawing.Font('Segoe UI', 36, [System.Drawing.FontStyle]::Bold)
-    $shadow = New-Object System.Drawing.SolidBrush([System.Drawing.Color]::FromArgb(140, 0, 0, 0))
-    $white = New-Object System.Drawing.SolidBrush([System.Drawing.Color]::White)
-    $g.DrawString($Caption, $font, $shadow, 24, $H - 80)
-    $g.DrawString('synthetic demo', $font, $white, 24, $H - 130)
-    $g.DrawString('(public-domain title)', $font, $white, 24, 40)
-    $font.Dispose()
-    $shadow.Dispose()
-    $white.Dispose()
+    # A sun and three ranges of hills, darker towards the front.
+    $sun = New-Object System.Drawing.SolidBrush([System.Drawing.Color]::FromArgb(230, 255, 244, 214))
+    $g.FillEllipse($sun, [int]($W * 0.52), [int]($H * 0.18), 150, 150)
+    $sun.Dispose()
+    $seed = $Caption.Length
+    foreach ($range in 1..3) {
+        $points = New-Object 'System.Collections.Generic.List[System.Drawing.PointF]'
+        $points.Add((New-Object System.Drawing.PointF(0, $H)))
+        for ($x = 0; $x -le $W; $x += 16) {
+            $wave = [Math]::Sin($x / (150 - 25 * $range) + $seed * $range) + 0.5 * [Math]::Sin($x / 61 + $seed)
+            $points.Add((New-Object System.Drawing.PointF($x, ($H * (0.42 + 0.15 * $range) + 42 * $wave))))
+        }
+        $points.Add((New-Object System.Drawing.PointF($W, $H)))
+        $k = 0.75 - 0.2 * $range
+        $hill = New-Object System.Drawing.SolidBrush([System.Drawing.Color]::FromArgb(255, [int]($A.R * $k), [int]($A.G * $k), [int]($A.B * $k)))
+        $g.FillPolygon($hill, $points.ToArray())
+        $hill.Dispose()
+    }
     $g.Dispose()
     $bmp.Save($Path, [System.Drawing.Imaging.ImageFormat]::Png)
     $bmp.Dispose()
