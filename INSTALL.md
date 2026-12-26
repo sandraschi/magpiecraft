@@ -1,6 +1,7 @@
 # Install MagpieCraft
 
-Two binaries, no runtime dependencies. Windows, Linux and macOS build from the same workspace; the
+Two binaries, no required runtime dependencies. Only Windows is built and tested automatically; Linux and
+macOS are untested, although nothing in the workspace is meant to be Windows only. The
 desktop app renders through `wgpu`, so it needs a working GPU driver like any other native app.
 
 ## 0. Download (Windows)
@@ -8,8 +9,10 @@ desktop app renders through `wgpu`, so it needs a working GPU driver like any ot
 Pre-built executables for each release:
 [github.com/sandraschi/magpiecraft/releases](https://github.com/sandraschi/magpiecraft/releases)
 
-- `magpiecraft-{version}.exe` - desktop app (library grid and reader)
-- `magpiecraft-mcp-{version}.exe` - CLI and MCP stdio server
+- `magpiecraft-{version}-setup.exe` - installer for the app (no admin rights, Start menu entry, uninstaller)
+- `magpiecraft-{version}-windows-x64-portable.zip` - the same without installing
+- `magpiecraft.exe` - desktop app (library grid and reader)
+- `magpiecraft-mcp.exe` - CLI and MCP stdio server
 
 The files are **not code-signed**. Windows SmartScreen may block the first run; choose **More info**,
 then **Run anyway**. Place both exes on your PATH or use full paths in shortcuts and MCP config.
@@ -34,7 +37,8 @@ Outputs:
 
 ## 2. Add your libraries
 
-A library is a folder. MagpieCraft never writes into it.
+A library is a folder. Scanning only reads it. Files in it change only through a plan you apply; a subtitle
+or a converted copy you ask for is saved beside its film unless you name another place.
 
 ```powershell
 # name, root, kind (comics, manga, magazines, video, audio, ebook, photo, other)
@@ -42,7 +46,7 @@ A library is a folder. MagpieCraft never writes into it.
 .\target\release\magpiecraft-mcp.exe library-add Manga  "L:\Multimedia Files\Manga"  --kind manga
 
 # mature libraries are hidden everywhere until you allow them
-.\target\release\magpiecraft-mcp.exe library-add "Comics - Porn" "L:\Multimedia Files\Comics - Porn" --kind comics --mature
+.\target\release\magpiecraft-mcp.exe library-add "Comics - Adult" "L:\Multimedia Files\Comics - Adult" --kind comics --mature
 ```
 
 Then index:
@@ -90,13 +94,15 @@ No arguments beyond `mcp`, no ports, no tokens. Restart the host. The server log
 
 ## 5. Optional external tools
 
-MagpieCraft works without any of them; the features that need one say `not_configured`.
+MagpieCraft works without any of them; the features that need one say `not_configured`. The app downloads
+nothing by itself: if ffmpeg is missing, the video viewer offers a download button. (Version 0.14.0 still fetched
+ffmpeg at the start without asking.)
 
 | Tool | Used for | Discovery |
 |---|---|---|
 | `ffprobe` | Codec, resolution and stream details | `MAGPIECRAFT_FFPROBE`, then `PATH` |
-| `7z` | CBR/RAR extraction (Tier 2) | `MAGPIECRAFT_7Z`, then `PATH`, then `C:\Program Files\7-Zip\7z.exe` |
-| `pdfcraft-cli` | PDF page count and rendering (Tier 2) | `MAGPIECRAFT_PDFCRAFT`, then `PATH`, then `C:\Program Files\PdfCraft\pdfcraft-cli.exe` |
+| `7z` | CBR, RAR, CB7 and 7Z pages | `MAGPIECRAFT_7Z`, then `PATH`, then `C:\Program Files\7-Zip\7z.exe` |
+| `pdfcraft-cli` | PDF page count and rendering | `MAGPIECRAFT_PDFCRAFT`, then `PATH`, then `C:\Program Files\PdfCraft\pdfcraft-cli.exe` |
 | `ffmpeg` | Poster frame grab when Plex and sidecars have no art | `MAGPIECRAFT_FFMPEG`, then `PATH` |
 | `curl` | Jellyfin metadata harvest (HTTP GET only) | `PATH` |
 
@@ -138,8 +144,9 @@ time; delete `catalogue.db` to start over (you lose reading progress and overrid
 
 ## Uninstall
 
-Delete the two binaries and the data directory. Nothing is registered anywhere else, and no library
-folder was modified, so there is nothing else to undo.
+Installed with the setup program: use its uninstaller, then delete the data directory. Portable: delete the two
+binaries and the data directory. Library folders keep whatever plans you applied; undo those first if you
+want the old names back.
 
 ## Troubleshooting
 
@@ -147,7 +154,7 @@ folder was modified, so there is nothing else to undo.
 |---|---|
 | `no libraries yet` | Add a library first; `library-add` with a root that does not exist is rejected |
 | Covers show "no cover" | The first page cannot be decoded (CBR/RAR, PDF, AVIF, or a corrupt page); the item is still listed |
-| `not readable: 7-Zip extraction is Tier 2` | CBR/RAR page reading is not built yet; the archive is indexed |
+| A CBR or RAR is listed but does not open | 7-Zip was not found; install it or set `MAGPIECRAFT_7Z` |
 | Scan skips a library | Its root is unreachable (unplugged drive). The index and reading progress are kept |
 | `status` says a tool is missing | Install it, or set the `MAGPIECRAFT_*` variable |
 | MCP client shows no tools | The client must start `magpiecraft-mcp.exe mcp` (with the `mcp` argument), stdout must be clean |

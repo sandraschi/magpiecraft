@@ -128,7 +128,8 @@ MCP server: `magpiecraft-mcp mcp` speaks MCP over stdio (`tools/list`, then
 - Removing a library drops its index rows. The files stay on disk, but rescan
   the folder to get them back.
 - Rename, move and convert plans show a diff first and write a journal.
-- MagpieCraft never writes into your library folders except through a plan you applied; the
+- MagpieCraft writes into your library folders only through a plan you applied, or when you ask for a
+  subtitle file, which is saved beside the film unless you name another place; for plans the
   journal can undo it, and quarantine replaces deleting.
 - Harvest from Plex, Jellyfin, Calibre and Immich only reads; it never writes into those apps.
 - Chat with a cloud model sends your question and catalogue details to that provider; a local

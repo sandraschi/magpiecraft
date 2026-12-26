@@ -7,7 +7,8 @@ generated inside a test.
 
 ## Metadata providers
 
-No provider is called in Tier 1. The facts below are recorded now so Tier 2 cannot quietly break them.
+Of the providers below only MusicBrainz is called today. The other rows are recorded now so later work cannot
+quietly break their terms.
 
 | Provider | Terms and limits | Key | Where it is used |
 |---|---|---|---|
@@ -49,8 +50,7 @@ licence. Their absence is reported as `not_configured`, never as an error that b
 
 ## RAR
 
-CBR/RAR reading is not built. When it is, the decision from the licence report applies: shell out to
-7-Zip (a separate program, licence-clean for us) unless a crate with an acceptable licence is approved.
+CBR/RAR reading shells out to 7-Zip (a separate program, licence-clean for us), as the licence report decided.
 No unrar source is vendored.
 
 ## Fonts and UI

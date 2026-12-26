@@ -33,7 +33,7 @@ Binding product tiers and decisions: [PRD.md](PRD.md) and fleet `mcp-central-doc
 | Subtitles: list sidecars and embedded tracks | Implemented | `subs <key>` shows sidecars with their cue count and the embedded streams ffprobe reports |
 | Subtitles: shift and convert (SRT/VTT) | Implemented | Pure text: `subs-shift --by <seconds>`, `subs-convert --to srt\|vtt`. New file only, never overwrites; ASS shift/convert via ffmpeg first |
 | Subtitles: extract an embedded track | Implemented | `subs-extract --stream N --out file` through ffmpeg |
-| Subtitles: local generation | Planned | Whisper-class on the GPU; the fleet rule is a Rust engine (whisper-rs or speechcraft), never Python |
+| Subtitles: local generation | Partial | `subs-generate` runs an installed whisperx or whisper; a built-in Rust engine (whisper-rs or speechcraft) is planned |
 | Near-duplicate detection | Implemented | Images by perceptual hash (dHash, 10 of 64 bits); videos by title, year, episode marker and Part/CD suffix. The report says which is which |
 | Verified backup copy | Implemented | `backup-plan --to <root>` copies what is missing, checksums every copy against its source, never overwrites, and undo removes only the copies |
 | ffmpeg presets: remux, MP4 compat, loudness, strip metadata | Implemented | Planned per item with `plan-convert`, encoded on apply, output verified, undo deletes it |
@@ -93,10 +93,11 @@ Binding product tiers and decisions: [PRD.md](PRD.md) and fleet `mcp-central-doc
 | Metadata enrichment: MusicBrainz CD lookup for classical tracks | Implemented | `cd-identify` per track (one request per second, fleet user agent); releases come back as CD candidates, the pick is stored as `musicbrainz` enrichment and shown in the inspector |
 | Browse: cards vs list, sort, filter, enrichment filters (year/series/tags), export TSV | Implemented | Preferences in settings; enrichment filter bar appears in enriched libraries |
 | Linked libav / libmpv, styled ASS layout / burn-in, in-viewer transcoding, streaming server | Not built | Video decode stays subprocess ffmpeg; soft plain-text subs only |
-| Ctrl + wheel zoom; seven curated skins, Baroque Velvet trade dress by default | Implemented |
+| Ctrl + wheel zoom; eleven skins, Baroque Velvet trade dress by default | Implemented |
 | Per-kind accent colours, card shadows, procedural backdrops | Implemented |
 | CLI with `--json` | Implemented |
 | MCP stdio server with tool calls, skill resources, and a redacted LLM surface | Implemented |
 | OPDS server, static site export | Planned (Tier 2/3) |
-| Versioned release exes on GitHub (`magpiecraft-0.12.0.exe`, `magpiecraft-mcp-0.12.0.exe`) | Implemented |
-| Installer, .mcpb bundle | Planned (release tier) |
+| Release exes, installer and portable zip on GitHub | Implemented |
+| Interface languages: English and German in the picker; fr, es, ja, ko, zh catalogs exist but are not offered yet | Partial |
+| .mcpb bundle | Planned (release tier) |

@@ -4,6 +4,14 @@ All notable changes to MagpieCraft. Newest first. Dates are the day the work lan
 
 ## Unreleased
 
+- fix(app): the app no longer downloads ffmpeg by itself. It used to fetch about 120 MB at the start when
+  ffmpeg was missing; now the video viewer offers a button.
+- fix(app): video, music and photo libraries show their covers on the Libraries page instead of
+  "cover unavailable".
+- fix(app): the buttons in the top bar and above the library tree no longer cover each other in a
+  narrow window.
+- fix(tools): videos shorter than five seconds get a poster.
+- docs: README rewritten, pictures retaken, outdated statements corrected.
 - fix(app): the browser visualizer gets the whole track. Sending stopped as soon as the player's
   buffer was full, and a request that arrived a moment after its connection was dropped (Windows
   and macOS). A paused player no longer holds up other requests.

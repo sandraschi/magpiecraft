@@ -59,8 +59,9 @@ pwsh -File scripts/capture-readme-screenshots.ps1
 ```
 
 That builds `data/demo-media/` (comics, video, audio, photos), registers four libraries in one
-home, sets `right_open: false` and `left_open: true`, and passes `--expand-tree` so the left
-sidebar shows every demo library expanded.
+home, and sets `right_open: false` and `left_open: true`: pictures show a closed chat/metadata rail and an
+open library tree. It hides a real Plex library from the run. Titles are public domain and every byte is
+generated on the machine, so nothing is scanned or downloaded.
 
 Individual captures:
 
