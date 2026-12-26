@@ -65,6 +65,10 @@ Report test counts as measured from `cargo test --workspace`, never estimated.
   home. Scanning is read-only. There is a test for this.
 - **Mature libraries** are flagged, hidden by default, excluded from search and exports, and never used
   as screenshots.
+- **Screenshots only from the demo libraries.** Every committed or published picture (docs, manuals,
+  releases, proof of a feature) is taken with `scripts/capture-readme-screenshots.ps1`, or by hand with
+  `MAGPIECRAFT_HOME` and `MAGPIECRAFT_PLEX_HOME` set to demo folders. Never the owner's real catalogue: no
+  real folder names, counts, covers, stills or photos. Everything in `docs/screenshots` goes into the manual.
 - **Metadata** only from embedded data, the user's files, openly licensed dumps and official APIs
   under their terms: MusicBrainz at most 1 request per second with a real user agent, TMDB with
   attribution and per-user keys, no key shipped. Synthetic fixtures only, never copyrighted media.

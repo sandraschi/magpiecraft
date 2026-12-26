@@ -31,7 +31,7 @@ This is the number the PRD's "100,000-file synthetic scan benchmark" asks for.
 ## First scan of the real collection
 
 The reference collection (`L:\Multimedia Files`, 13 libraries, 661 GiB), scanned once with the release
-build on 2026-11-24:
+build on 2026-11-24 (some folder names are changed here):
 
 | Library | Items | Pages | Size | First scan |
 |---|---:|---:|---:|---:|
@@ -44,10 +44,10 @@ build on 2026-11-24:
 | Comics - Newspaper | 805 | 1,543 | 14.5 GiB | 9 s |
 | Manga | 2,874 | 337,878 | 151.9 GiB | 996 s |
 | Manga - Nihongo | 5,709 | 1,050,808 | 375.1 GiB | 2,661 s |
-| Manga - TG | 393 | 29,823 | 6.2 GiB | 45 s |
-| Manga - TG Nihongo | 181 | 31,284 | 11.7 GiB | 79 s |
-| Manga - Sukebe (mature) | 54 | 8,057 | 6.0 GiB | 38 s |
-| Comics - Porn (mature) | 12 | 549 | 313 MiB | 2 s |
+| Manga - Genre | 393 | 29,823 | 6.2 GiB | 45 s |
+| Manga - Genre Nihongo | 181 | 31,284 | 11.7 GiB | 79 s |
+| Manga - Adult (mature) | 54 | 8,057 | 6.0 GiB | 38 s |
+| Comics - Adult (mature) | 12 | 549 | 313 MiB | 2 s |
 | **Total** | **12,761** | **1,554,955** | **661 GiB** | **70.6 min** |
 
 Where the time goes: the two manga libraries alone hold about 1.4 million loose page images in folders,
@@ -100,7 +100,7 @@ The same collection, scanning the libraries the first pass did not know how to i
 | Video | video | 17,399 | **7.8 s** |
 | Written Word (a Calibre library) | ebook | 14,320 | **11.1 s** |
 | Anime - Movies | video | 1 | 6 ms |
-| 4k video downloader | video | 12 | 11 ms |
+| Video - Clips | video | 12 | 11 ms |
 
 No archive is opened for these: a video, a track or a book is one stat call and one row. The catalogue
 went from 12,761 items to **44,493 items, 5.0 TiB**, with 1,696,651 pages (all of them comics and manga).
