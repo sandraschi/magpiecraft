@@ -1055,6 +1055,12 @@ fn cover(
         return response;
     }
     if covers.failed(key) {
+        // The libraries overview does not know the kind, so a film, track or
+        // photo reaches the page renderer. Try the poster pipeline before
+        // giving up.
+        if !posters.failed(key) {
+            posters.request(key);
+        }
         ui.painter().text(
             rect.center(),
             egui::Align2::CENTER_CENTER,

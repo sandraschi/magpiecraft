@@ -398,7 +398,7 @@
 	HELP.md: this Help Center as a file.	HELP.md: dieses Hilfezentrum als Datei.
 	Home / End: first and last page	Pos1 / Ende: erste und letzte Seite
 	It indexes folders you choose into catalogue.db under its own data home, shows covers and metadata, opens comics, photos and video in built-in viewers (video via ffmpeg-sidecar), plays music in the audio bar, opens EPUB and text-based PDF in the text reader, and hands MOBI and similar formats to the OS reader. Plex, Jellyfin, Calibre and Immich supply read-only enrichment.	Er indiziert Ordner deiner Wahl nach catalogue.db im eigenen Datenordner, zeigt Cover und Metadaten, öffnet Comics, Fotos und Video in eingebauten Betrachtern (Video über ffmpeg-sidecar), spielt Musik in der Audioleiste, öffnet EPUB und textbasiertes PDF im Textleser und reicht MOBI und ähnliche Formate an den Systemleser weiter. Plex, Jellyfin, Calibre und Immich liefern reine Lese-Anreicherung.
-	It never writes into your library folders. Scans, caches, manifests and enrichment rows live in MagpieCraft's home only.	Er schreibt nie in deine Bibliotheksordner. Scans, Caches, Manifeste und Anreicherungen leben nur im MagpieCraft-Ordner.
+	Scanning only reads your library folders. Files there change only through a plan you apply, or when you ask for a new subtitle or converted copy. Caches, manifests and enrichment rows live in MagpieCraft's home.	Das Scannen liest deine Bibliotheksordner nur. Dateien dort ändern sich nur durch einen Plan, den du anwendest, oder wenn du neue Untertitel oder eine konvertierte Kopie verlangst. Caches, Manifeste und Anreicherungen liegen im MagpieCraft-Ordner.
 	Items	Einträge
 	Journals: what was applied; undo reverses journalled renames. Deletes go to quarantine, not the recycle bin.	Journale: was angewendet wurde; Rückgängig kehrt journalierte Umbenennungen um. Löschungen landen in Quarantäne, nicht im Papierkorb.
 	LCARS uses amber borders, bracket frames and an animated warp grid; Battle Console defaults to robot circuit gears.	LCARS nutzt bernsteinfarbene Rahmen, Klammerrahmen und ein animiertes Warp-Gitter; Battle Console nutzt standardmäßig Roboterzahnräder.
@@ -412,7 +412,7 @@
 	Not a bulk fix-every-path database scrubber: missing files are tracked on the dashboard; the Renames page is for uncertain names and planned renames you approve.	Kein Massen-Datenbankbereiniger: fehlende Dateien stehen auf dem Dashboard; die Seite Umbenennungen ist für unsichere Namen und geplante Umbenennungen, die du freigibst.
 	Not a downloader, torrenter, stream ripper, or DRM stripper.	Kein Downloader, Torrent-, Stream-Ripper oder DRM-Entferner.
 	Not a streaming server or a full styled-subtitle engine (in-app video shows plain-text soft subs only). Video decode is ffmpeg via ffmpeg-sidecar (subprocess).	Kein Streaming-Server und keine volle Styled-Subtitle-Engine (In-App-Video zeigt nur Klartext-Untertitel). Videodekodierung ist ffmpeg über ffmpeg-sidecar (Unterprozess).
-	Optional harvest copies facts and poster JPEGs read-only from Plex, Jellyfin and Calibre. Chat and MCP can search and inspect that catalogue. Nothing here downloads from the internet.	Optionales Harvest kopiert Fakten und Poster-JPEGs nur lesend von Plex, Jellyfin und Calibre. Chat und MCP können diesen Katalog durchsuchen und prüfen. Nichts hier lädt aus dem Internet.
+	Optional harvest copies facts and poster JPEGs read-only from Plex, Jellyfin and Calibre. Chat and MCP can search and inspect that catalogue. Media is never downloaded.	Optionales Harvest kopiert Fakten und Poster-JPEGs nur lesend von Plex, Jellyfin und Calibre. Chat und MCP können diesen Katalog durchsuchen und prüfen. Medien werden nie heruntergeladen.
 	Pages	Seiten
 	Pitfalls and safety	Fallen und Sicherheit
 	Planned	Geplant
@@ -479,3 +479,8 @@
 	Copy root path	Wurzelpfad kopieren
 	Show missing items only	Nur fehlende Einträge zeigen
 	mature	mature
+	Playing video needs ffmpeg, and it was not found on this computer.	Zum Abspielen von Videos wird ffmpeg benötigt; es wurde auf diesem Computer nicht gefunden.
+	The ffmpeg download failed: {err}	Der ffmpeg-Download ist fehlgeschlagen: {err}
+	Downloading ffmpeg...	ffmpeg wird heruntergeladen...
+	Install it yourself, or let MagpieCraft download a build (about 120 MB from gyan.dev on Windows) into its own program folder.	Installiere es selbst oder lass MagpieCraft eine Version herunterladen (unter Windows etwa 120 MB von gyan.dev), in den eigenen Programmordner.
+	Download ffmpeg	ffmpeg herunterladen

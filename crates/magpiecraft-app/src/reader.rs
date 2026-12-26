@@ -18,6 +18,8 @@ use std::sync::mpsc::{channel, Receiver, Sender};
 pub enum Action {
     Back,
     ToggleFullscreen,
+    /// Video viewer only: ffmpeg was fetched, open the film again.
+    FfmpegReady,
     None,
 }
 

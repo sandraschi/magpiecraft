@@ -349,6 +349,9 @@ pub struct VideoView {
     controls_visible: bool,
     /// While dragging the timeline; None follows `position_secs`.
     scrub_secs: Option<f64>,
+    /// ffmpeg is missing: offer to fetch it.
+    offer_ffmpeg: bool,
+    ffmpeg_rx: Option<mpsc::Receiver<Result<(), String>>>,
 }
 
 impl VideoView {
@@ -384,12 +387,16 @@ impl VideoView {
         let ffmpeg = match tools.ffmpeg.clone() {
             Some(p) => p,
             None => {
-                return error_view(
+                let mut view = error_view(
                     key,
                     item.title,
-                    "video viewer needs ffmpeg on PATH or MAGPIECRAFT_FFMPEG (same as poster frames)"
-                        .to_string(),
+                    tl!(
+                        loc,
+                        "Playing video needs ffmpeg, and it was not found on this computer."
+                    ),
                 );
+                view.offer_ffmpeg = true;
+                return view;
             }
         };
 
@@ -455,6 +462,8 @@ impl VideoView {
             escape_requested: false,
             controls_visible: true,
             scrub_secs: None,
+            offer_ffmpeg: false,
+            ffmpeg_rx: None,
         };
         view.sync_audio();
         view
@@ -541,6 +550,44 @@ impl VideoView {
         }
     }
 
+    /// Draws the offer. True once ffmpeg has arrived.
+    fn offer_ffmpeg_download(
+        &mut self,
+        ui: &mut egui::Ui,
+        loc: magpiecraft_core::i18n::Lang,
+    ) -> bool {
+        match self.ffmpeg_rx.as_ref().map(|rx| rx.try_recv()) {
+            Some(Ok(Ok(()))) => {
+                self.ffmpeg_rx = None;
+                return true;
+            }
+            Some(Ok(Err(e))) => {
+                self.ffmpeg_rx = None;
+                self.error =
+                    Some(tlf!(loc, "The ffmpeg download failed: {err}", "err" => e.as_str()));
+            }
+            Some(Err(mpsc::TryRecvError::Disconnected)) => self.ffmpeg_rx = None,
+            Some(Err(mpsc::TryRecvError::Empty)) => {
+                ui.horizontal(|ui| {
+                    ui.spinner();
+                    ui.label(tl!(loc, "Downloading ffmpeg..."));
+                });
+                ui.ctx()
+                    .request_repaint_after(std::time::Duration::from_millis(250));
+                return false;
+            }
+            None => {}
+        }
+        ui.label(tl!(
+            loc,
+            "Install it yourself, or let MagpieCraft download a build (about 120 MB from gyan.dev on Windows) into its own program folder."
+        ));
+        if ui.button(tl!(loc, "Download ffmpeg")).clicked() {
+            self.ffmpeg_rx = Some(crate::ffmpeg_setup::download());
+        }
+        false
+    }
+
     pub fn show(
         &mut self,
         ui: &mut egui::Ui,
@@ -605,6 +652,9 @@ impl VideoView {
 
             if let Some(err) = &self.error {
                 ui.label(egui::RichText::new(err).color(palette.accent));
+                if self.offer_ffmpeg && self.offer_ffmpeg_download(ui, loc) {
+                    action = Action::FfmpegReady;
+                }
             } else {
                 let bar_reserve = if show_chrome { TRANSPORT_BAR_H } else { 0.0 };
                 let inner = egui::Rect::from_min_max(
@@ -942,6 +992,8 @@ fn error_view(key: &str, title: String, message: String) -> VideoView {
         escape_requested: false,
         controls_visible: true,
         scrub_secs: None,
+        offer_ffmpeg: false,
+        ffmpeg_rx: None,
     }
 }
 

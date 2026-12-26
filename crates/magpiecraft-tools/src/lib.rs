@@ -999,7 +999,7 @@ pub fn transcribe(
 
 /// Grab one JPEG frame from a video with ffmpeg, for a poster when no
 /// artwork exists anywhere else. The seek defaults to 10 percent in,
-/// clamped to 5..600 seconds, with one retry near the start when the file
+/// clamped to 5..600 seconds, then 30 seconds, then the very first frame when the file
 /// is shorter than the first seek.
 pub fn video_frame(
     tool: &Toolchain,
@@ -1016,7 +1016,7 @@ pub fn video_frame(
             std::fs::create_dir_all(dir).map_err(|e| ToolError::Io(e.to_string()))?;
         }
     }
-    let mut seeks = vec![30.0];
+    let mut seeks = vec![30.0, 0.0];
     if let Some(info) = tool
         .ffprobe
         .as_ref()
@@ -1363,5 +1363,26 @@ mod tests {
             &[],
         );
         assert!(found.is_none());
+    }
+
+    #[test]
+    fn a_clip_shorter_than_the_first_seek_still_gives_a_frame() {
+        let tool = Toolchain::detect();
+        let Some(ffmpeg) = tool.ffmpeg.as_ref() else {
+            return;
+        };
+        let dir = std::env::temp_dir().join(format!("magpie-short-clip-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let clip = dir.join("short.mkv");
+        let made = std::process::Command::new(ffmpeg)
+            .args(["-y", "-loglevel", "error", "-f", "lavfi", "-i"])
+            .arg("testsrc=duration=2:size=320x240:rate=5")
+            .arg(&clip)
+            .status()
+            .unwrap();
+        assert!(made.success());
+        let frame = video_frame(&tool, &clip, &dir.join("frame.jpg"), 60).unwrap();
+        assert!(frame.is_file());
+        std::fs::remove_dir_all(&dir).unwrap();
     }
 }

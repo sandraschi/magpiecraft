@@ -344,7 +344,7 @@ pub fn run(
     start_page: &str,
     expand_tree: bool,
 ) -> Result<(), String> {
-    crate::ffmpeg_setup::ensure_ffmpeg_ffprobe();
+    magpiecraft_tools::augment_path_for_media_tools();
     let mut catalog = Catalog::open(paths).map_err(|e| e.to_string())?;
     catalog.set_tools(magpiecraft_tools::Toolchain::detect());
     let options = eframe::NativeOptions {
@@ -2132,7 +2132,7 @@ impl MagpieApp {
                 let response = ui.add(
                     egui::TextEdit::singleline(&mut self.search_query)
                         .id_salt("global-search")
-                        .desired_width(280.0)
+                        .desired_width((ui.available_width() - 90.0).clamp(60.0, 280.0))
                         .hint_text(tl!(loc, "Search whole collection (/)")),
                 );
                 if self.focus_search_next {
@@ -3329,7 +3329,7 @@ impl MagpieApp {
             ));
             ui.label(
                 egui::RichText::new(
-                    "MagpieCraft never writes into a library. Covers, caches and manifests live here.",
+                    "Scanning never writes into a library. Covers, caches and manifests live here.",
                 )
                 .color(theme::dim_text(ui)),
             );
@@ -5251,8 +5251,8 @@ impl MagpieApp {
             loc, &[
                 "MagpieCraft is a desktop catalogue and reader for comics, manga, magazines, film, music, books and photos you already store on your disks.",
                 "It indexes folders you choose into catalogue.db under its own data home, shows covers and metadata, opens comics, photos and video in built-in viewers (video via ffmpeg-sidecar), plays music in the audio bar, opens EPUB and text-based PDF in the text reader, and hands MOBI and similar formats to the OS reader. Plex, Jellyfin, Calibre and Immich supply read-only enrichment.",
-                "Optional harvest copies facts and poster JPEGs read-only from Plex, Jellyfin and Calibre. Chat and MCP can search and inspect that catalogue. Nothing here downloads from the internet.",
-                "It never writes into your library folders. Scans, caches, manifests and enrichment rows live in MagpieCraft's home only.",
+                "Optional harvest copies facts and poster JPEGs read-only from Plex, Jellyfin and Calibre. Chat and MCP can search and inspect that catalogue. Media is never downloaded.",
+                "Scanning only reads your library folders. Files there change only through a plan you apply, or when you ask for a new subtitle or converted copy. Caches, manifests and enrichment rows live in MagpieCraft's home.",
             ],
         );
         self.help_card(
@@ -6254,7 +6254,7 @@ impl eframe::App for MagpieApp {
                                 Action::ToggleFullscreen => {
                                     actions.push(Act::ToggleFullscreen);
                                 }
-                                Action::None => {}
+                                Action::None | Action::FfmpegReady => {}
                             }
                         } else {
                             ui.label("No item is open.");
@@ -6286,7 +6286,7 @@ impl eframe::App for MagpieApp {
                                 Action::ToggleFullscreen => {
                                     actions.push(Act::ToggleFullscreen);
                                 }
-                                Action::None => {}
+                                Action::None | Action::FfmpegReady => {}
                             }
                         } else {
                             ui.label(tl!(loc, "No photo is open."));
@@ -6303,6 +6303,7 @@ impl eframe::App for MagpieApp {
                     }
                     Page::Video => {
                         let mut back = false;
+                        let mut ffmpeg_ready = false;
                         let viewport = ui.max_rect();
                         let loc = self.locale();
                         if let Some(video) = self.video.as_mut() {
@@ -6311,6 +6312,7 @@ impl eframe::App for MagpieApp {
                                 Action::ToggleFullscreen => {
                                     actions.push(Act::ToggleFullscreen);
                                 }
+                                Action::FfmpegReady => ffmpeg_ready = true,
                                 Action::None => {}
                             }
                         } else {
@@ -6325,6 +6327,12 @@ impl eframe::App for MagpieApp {
                             }
                             self.page = Page::Browse;
                             self.video = None;
+                        } else if ffmpeg_ready {
+                            self.catalog
+                                .set_tools(magpiecraft_tools::Toolchain::detect());
+                            if let Some(key) = self.video.as_ref().map(|v| v.key().to_string()) {
+                                self.open_video(&key);
+                            }
                         }
                     }
                     Page::Ebook => {
@@ -6337,7 +6345,7 @@ impl eframe::App for MagpieApp {
                                 Action::ToggleFullscreen => {
                                     actions.push(Act::ToggleFullscreen);
                                 }
-                                Action::None => {}
+                                Action::None | Action::FfmpegReady => {}
                             }
                         } else {
                             ui.label(tl!(loc, "No book is open."));

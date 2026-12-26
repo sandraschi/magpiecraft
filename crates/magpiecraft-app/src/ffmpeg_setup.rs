@@ -1,16 +1,16 @@
-//! Ensure ffmpeg and ffprobe exist: augment PATH, then download a Windows bundle
-//! next to the executable when still missing (ffmpeg-sidecar / gyan.dev essentials).
+//! Fetch ffmpeg and ffprobe, only when the person asks for it.
+//!
+//! The app never downloads anything by itself. The video viewer offers a button when
+//! ffmpeg is missing; pressing it unpacks a build next to the executable.
 
-use magpiecraft_tools::{augment_path_for_media_tools, Toolchain};
+use std::sync::mpsc::{self, Receiver};
 
-/// Called once before opening the catalogue so video, audio seek bars, and posters work.
-pub fn ensure_ffmpeg_ffprobe() {
-    augment_path_for_media_tools();
-    let tools = Toolchain::detect();
-    if tools.ffmpeg.is_some() && tools.ffprobe.is_some() {
-        return;
-    }
-    if let Err(e) = ffmpeg_sidecar::download::auto_download() {
-        eprintln!("[magpiecraft] ffmpeg/ffprobe setup: {e}");
-    }
+/// Start the download on a worker thread. The receiver gets one message.
+pub fn download() -> Receiver<Result<(), String>> {
+    let (tx, rx) = mpsc::channel();
+    std::thread::spawn(move || {
+        let done = ffmpeg_sidecar::download::auto_download().map_err(|e| e.to_string());
+        let _ = tx.send(done);
+    });
+    rx
 }

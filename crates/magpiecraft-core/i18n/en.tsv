@@ -414,7 +414,7 @@
 	HELP.md: this Help Center as a file.	HELP.md: this Help Center as a file.
 	Home / End: first and last page	Home / End: first and last page
 	It indexes folders you choose into catalogue.db under its own data home, shows covers and metadata, opens comics, photos and video in built-in viewers (video via ffmpeg-sidecar), plays music in the audio bar, opens EPUB and text-based PDF in the text reader, and hands MOBI and similar formats to the OS reader. Plex, Jellyfin, Calibre and Immich supply read-only enrichment.	It indexes folders you choose into catalogue.db under its own data home, shows covers and metadata, opens comics, photos and video in built-in viewers (video via ffmpeg-sidecar), plays music in the audio bar, opens EPUB and text-based PDF in the text reader, and hands MOBI and similar formats to the OS reader. Plex, Jellyfin, Calibre and Immich supply read-only enrichment.
-	It never writes into your library folders. Scans, caches, manifests and enrichment rows live in MagpieCraft's home only.	It never writes into your library folders. Scans, caches, manifests and enrichment rows live in MagpieCraft's home only.
+	Scanning only reads your library folders. Files there change only through a plan you apply, or when you ask for a new subtitle or converted copy. Caches, manifests and enrichment rows live in MagpieCraft's home.	Scanning only reads your library folders. Files there change only through a plan you apply, or when you ask for a new subtitle or converted copy. Caches, manifests and enrichment rows live in MagpieCraft's home.
 	Items	Items
 	Journals: what was applied; undo reverses journalled renames. Deletes go to quarantine, not the recycle bin.	Journals: what was applied; undo reverses journalled renames. Deletes go to quarantine, not the recycle bin.
 	LCARS uses amber borders, bracket frames and an animated warp grid; Battle Console defaults to robot circuit gears.	LCARS uses amber borders, bracket frames and an animated warp grid; Battle Console defaults to robot circuit gears.
@@ -428,7 +428,7 @@
 	Not a bulk fix-every-path database scrubber: missing files are tracked on the dashboard; the Renames page is for uncertain names and planned renames you approve.	Not a bulk fix-every-path database scrubber: missing files are tracked on the dashboard; the Renames page is for uncertain names and planned renames you approve.
 	Not a downloader, torrenter, stream ripper, or DRM stripper.	Not a downloader, torrenter, stream ripper, or DRM stripper.
 	Not a streaming server or a full styled-subtitle engine (in-app video shows plain-text soft subs only). Video decode is ffmpeg via ffmpeg-sidecar (subprocess).	Not a streaming server or a full styled-subtitle engine (in-app video shows plain-text soft subs only). Video decode is ffmpeg via ffmpeg-sidecar (subprocess).
-	Optional harvest copies facts and poster JPEGs read-only from Plex, Jellyfin and Calibre. Chat and MCP can search and inspect that catalogue. Nothing here downloads from the internet.	Optional harvest copies facts and poster JPEGs read-only from Plex, Jellyfin and Calibre. Chat and MCP can search and inspect that catalogue. Nothing here downloads from the internet.
+	Optional harvest copies facts and poster JPEGs read-only from Plex, Jellyfin and Calibre. Chat and MCP can search and inspect that catalogue. Media is never downloaded.	Optional harvest copies facts and poster JPEGs read-only from Plex, Jellyfin and Calibre. Chat and MCP can search and inspect that catalogue. Media is never downloaded.
 	Pages	Pages
 	Pitfalls and safety	Pitfalls and safety
 	Planned	Planned
@@ -481,3 +481,8 @@
 	magpiecraft review / plan-rename / apply-plan / journals / undo: the organise verbs.	magpiecraft review / plan-rename / apply-plan / journals / undo: the organise verbs.
 	magpiecraft status --json: version, home, counts, external tools.	magpiecraft status --json: version, home, counts, external tools.
 	{n} skills ship inside the app and double as the chat preprompt: one source for agents, the chat model and you.	{n} skills ship inside the app and double as the chat preprompt: one source for agents, the chat model and you.
+	Playing video needs ffmpeg, and it was not found on this computer.	Playing video needs ffmpeg, and it was not found on this computer.
+	The ffmpeg download failed: {err}	The ffmpeg download failed: {err}
+	Downloading ffmpeg...	Downloading ffmpeg...
+	Install it yourself, or let MagpieCraft download a build (about 120 MB from gyan.dev on Windows) into its own program folder.	Install it yourself, or let MagpieCraft download a build (about 120 MB from gyan.dev on Windows) into its own program folder.
+	Download ffmpeg	Download ffmpeg

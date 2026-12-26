@@ -114,8 +114,12 @@ pub fn top_bar_row(
                 .color(palette.text),
         );
         ui.add_space(16.0);
-        middle(ui);
-        ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), right);
+        // The right-hand buttons are placed first, so the middle only gets the
+        // room that is left and never ends up underneath them.
+        ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+            right(ui);
+            ui.with_layout(egui::Layout::left_to_right(egui::Align::Center), middle);
+        });
     });
 }
 

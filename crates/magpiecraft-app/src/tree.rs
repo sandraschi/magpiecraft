@@ -187,27 +187,27 @@ pub fn show_tree(
         }
     }
 
-    ui.horizontal(|ui| {
+    // Wrapped, so a narrow panel or a longer translation starts a new line
+    // instead of drawing the buttons over the heading.
+    ui.horizontal_wrapped(|ui| {
         ui.label(egui::RichText::new(tl!(loc, "Library")).strong());
-        ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-            if ui.small_button(tl!(loc, "Collapse all")).clicked() {
-                tree.expanded.clear();
-                for drive in &drives {
-                    tree.expanded.insert(format!("drive:{drive}"), false);
-                }
-                tree.kids.clear();
-            }
-            if ui.small_button(tl!(loc, "Expand all")).clicked() {
-                for drive in &drives {
-                    tree.expanded.insert(format!("drive:{drive}"), true);
-                    if let Some(libs) = groups.get(drive) {
-                        for lib in libs {
-                            tree.expanded.insert(lib.key.clone(), true);
-                        }
+        if ui.small_button(tl!(loc, "Expand all")).clicked() {
+            for drive in &drives {
+                tree.expanded.insert(format!("drive:{drive}"), true);
+                if let Some(libs) = groups.get(drive) {
+                    for lib in libs {
+                        tree.expanded.insert(lib.key.clone(), true);
                     }
                 }
             }
-        });
+        }
+        if ui.small_button(tl!(loc, "Collapse all")).clicked() {
+            tree.expanded.clear();
+            for drive in &drives {
+                tree.expanded.insert(format!("drive:{drive}"), false);
+            }
+            tree.kids.clear();
+        }
     });
     let libs_word = tln!(loc, "{n} library", "{n} libraries", libraries.len() as i64);
     let drives_word = tln!(loc, "{n} drive", "{n} drives", drives.len() as i64);
