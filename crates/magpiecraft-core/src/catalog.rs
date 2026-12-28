@@ -89,11 +89,12 @@ impl Catalog {
         let mut store = Store::open(&paths.db_file())?;
         Self::repair_library_roots(&mut store)?;
         let settings = load_settings(&paths);
+        let tools = Toolchain::detect_with(Some(&paths.tools_dir()));
         Ok(Catalog {
             paths,
             settings,
             store,
-            tools: Toolchain::detect(),
+            tools,
             player_override: None,
         })
     }

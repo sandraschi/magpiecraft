@@ -68,6 +68,11 @@ impl Paths {
         self.home.join("cache")
     }
 
+    /// Helper programs the app downloaded because the person asked for them.
+    pub fn tools_dir(&self) -> PathBuf {
+        self.home().join("tools")
+    }
+
     pub fn covers_dir(&self) -> PathBuf {
         self.cache_dir().join("covers")
     }

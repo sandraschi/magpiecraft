@@ -345,8 +345,7 @@ pub fn run(
     expand_tree: bool,
 ) -> Result<(), String> {
     magpiecraft_tools::augment_path_for_media_tools();
-    let mut catalog = Catalog::open(paths).map_err(|e| e.to_string())?;
-    catalog.set_tools(magpiecraft_tools::Toolchain::detect());
+    let catalog = Catalog::open(paths).map_err(|e| e.to_string())?;
     let options = eframe::NativeOptions {
         viewport: egui::ViewportBuilder::default()
             .with_inner_size([1280.0, 860.0])
@@ -6328,8 +6327,11 @@ impl eframe::App for MagpieApp {
                             self.page = Page::Browse;
                             self.video = None;
                         } else if ffmpeg_ready {
+                            let own_dir = self.catalog.paths().tools_dir();
                             self.catalog
-                                .set_tools(magpiecraft_tools::Toolchain::detect());
+                                .set_tools(magpiecraft_tools::Toolchain::detect_with(Some(
+                                    &own_dir,
+                                )));
                             if let Some(key) = self.video.as_ref().map(|v| v.key().to_string()) {
                                 self.open_video(&key);
                             }

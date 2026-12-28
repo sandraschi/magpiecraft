@@ -118,6 +118,7 @@ fn play_from(
         start_secs = start_secs.max(0.0);
 
         let mut ff = FfmpegCommand::new_with_path(ffmpeg);
+        ff.create_no_window();
         if start_secs > 0.01 {
             ff.seek(format!("{start_secs:.3}"));
         }
@@ -351,6 +352,8 @@ pub struct VideoView {
     scrub_secs: Option<f64>,
     /// ffmpeg is missing: offer to fetch it.
     offer_ffmpeg: bool,
+    /// Where the downloaded ffmpeg goes.
+    ffmpeg_dir: PathBuf,
     ffmpeg_rx: Option<mpsc::Receiver<Result<(), String>>>,
 }
 
@@ -396,6 +399,7 @@ impl VideoView {
                     ),
                 );
                 view.offer_ffmpeg = true;
+                view.ffmpeg_dir = catalog.paths().tools_dir();
                 return view;
             }
         };
@@ -463,6 +467,7 @@ impl VideoView {
             controls_visible: true,
             scrub_secs: None,
             offer_ffmpeg: false,
+            ffmpeg_dir: PathBuf::new(),
             ffmpeg_rx: None,
         };
         view.sync_audio();
@@ -580,10 +585,10 @@ impl VideoView {
         }
         ui.label(tl!(
             loc,
-            "Install it yourself, or let MagpieCraft download a build (about 120 MB from gyan.dev on Windows) into its own program folder."
+            "Install it yourself, or let MagpieCraft download a build (about 120 MB from gyan.dev on Windows) into its own data folder."
         ));
         if ui.button(tl!(loc, "Download ffmpeg")).clicked() {
-            self.ffmpeg_rx = Some(crate::ffmpeg_setup::download());
+            self.ffmpeg_rx = Some(crate::ffmpeg_setup::download(self.ffmpeg_dir.clone()));
         }
         false
     }
@@ -993,6 +998,7 @@ fn error_view(key: &str, title: String, message: String) -> VideoView {
         controls_visible: true,
         scrub_secs: None,
         offer_ffmpeg: false,
+        ffmpeg_dir: PathBuf::new(),
         ffmpeg_rx: None,
     }
 }

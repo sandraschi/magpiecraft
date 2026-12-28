@@ -482,5 +482,5 @@
 	Playing video needs ffmpeg, and it was not found on this computer.	Zum Abspielen von Videos wird ffmpeg benötigt; es wurde auf diesem Computer nicht gefunden.
 	The ffmpeg download failed: {err}	Der ffmpeg-Download ist fehlgeschlagen: {err}
 	Downloading ffmpeg...	ffmpeg wird heruntergeladen...
-	Install it yourself, or let MagpieCraft download a build (about 120 MB from gyan.dev on Windows) into its own program folder.	Installiere es selbst oder lass MagpieCraft eine Version herunterladen (unter Windows etwa 120 MB von gyan.dev), in den eigenen Programmordner.
+	Install it yourself, or let MagpieCraft download a build (about 120 MB from gyan.dev on Windows) into its own data folder.	Installiere es selbst oder lass MagpieCraft eine Version herunterladen (unter Windows etwa 120 MB von gyan.dev), in den eigenen Datenordner.
 	Download ffmpeg	ffmpeg herunterladen

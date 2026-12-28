@@ -484,5 +484,5 @@
 	Playing video needs ffmpeg, and it was not found on this computer.	Playing video needs ffmpeg, and it was not found on this computer.
 	The ffmpeg download failed: {err}	The ffmpeg download failed: {err}
 	Downloading ffmpeg...	Downloading ffmpeg...
-	Install it yourself, or let MagpieCraft download a build (about 120 MB from gyan.dev on Windows) into its own program folder.	Install it yourself, or let MagpieCraft download a build (about 120 MB from gyan.dev on Windows) into its own program folder.
+	Install it yourself, or let MagpieCraft download a build (about 120 MB from gyan.dev on Windows) into its own data folder.	Install it yourself, or let MagpieCraft download a build (about 120 MB from gyan.dev on Windows) into its own data folder.
 	Download ffmpeg	Download ffmpeg
