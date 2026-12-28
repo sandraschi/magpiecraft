@@ -157,6 +157,18 @@ enum Cmd {
     Harvest { source: String },
     /// Enrichment row counts and last harvest runs.
     HarvestStatus,
+    /// Query a Plex Media Server read-only (sections, items, recent, search).
+    PlexSource {
+        /// Action: sections, items, recent, or search.
+        #[arg(default_value = "sections")]
+        action: String,
+        /// Section key (for `items`).
+        #[arg(long)]
+        section: Option<String>,
+        /// Search query (for `search`).
+        #[arg(long)]
+        query: Option<String>,
+    },
     /// Missing on disk and unopened containers.
     LibraryProblems {
         #[arg(long, default_value_t = 200)]
@@ -747,6 +759,18 @@ fn build(cmd: &Cmd, json_mode: bool) -> Result<(&'static str, Command), String> 
             (c.id(), c)
         }
         Cmd::HarvestStatus => (Command::HarvestStatus.id(), Command::HarvestStatus),
+        Cmd::PlexSource {
+            action,
+            section,
+            query,
+        } => {
+            let c = Command::PlexSource {
+                action: action.clone(),
+                section: section.clone(),
+                query: query.clone(),
+            };
+            (c.id(), c)
+        }
         Cmd::LibraryProblems { limit } => {
             let c = Command::LibraryProblems { limit: *limit };
             (c.id(), c)

@@ -127,6 +127,12 @@ pub enum Command {
         source: String,
     },
     HarvestStatus,
+    /// Read-only Plex Media Server source query (sections, items, recent, search).
+    PlexSource {
+        action: String,
+        section: Option<String>,
+        query: Option<String>,
+    },
     Duplicates {
         library: Option<String>,
         limit: usize,
@@ -348,6 +354,7 @@ impl Command {
             Command::ExportBrowseTsv { .. } => "browse.export_tsv",
             Command::Harvest { .. } => "harvest",
             Command::HarvestStatus => "harvest.status",
+            Command::PlexSource { .. } => "plex.source",
             Command::LibraryProblems { .. } => "library.problems",
             Command::Duplicates { .. } => "duplicates",
             Command::Hash { .. } => "hash",
@@ -633,6 +640,11 @@ fn run(catalog: &mut Catalog, cmd: Command) -> MagpieResult<Value> {
         }
         Command::Harvest { source } => to_value(catalog.harvest(&source)?),
         Command::HarvestStatus => to_value(catalog.harvest_status()?),
+        Command::PlexSource {
+            action,
+            section,
+            query,
+        } => catalog.plex_source(&action, section.as_deref(), query.as_deref()),
         Command::LibraryProblems { limit } => {
             let limit = if limit == 0 { 200 } else { limit };
             to_value(catalog.library_problems(limit)?)

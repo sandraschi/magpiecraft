@@ -90,7 +90,41 @@ pub(crate) fn http_get_with_header(
     header: Option<(&str, &str)>,
     secs: u64,
 ) -> ToolResult<String> {
-    curl_request(url, header, None, secs)
+    curl_request(url, header, None, false, secs)
+}
+
+/// Read-only GET requesting JSON (`Accept: application/json`), with an optional auth header.
+pub fn http_get_json_with_header(
+    url: &str,
+    header: Option<(&str, &str)>,
+    secs: u64,
+) -> ToolResult<String> {
+    curl_request(url, header, None, true, secs)
+}
+
+/// Default Plex Media Server URL (`MAGPIECRAFT_PLEX_URL`, default `http://127.0.0.1:32400`).
+pub fn plex_server_url() -> String {
+    std::env::var("MAGPIECRAFT_PLEX_URL")
+        .ok()
+        .map(|s| s.trim().to_string())
+        .filter(|s| !s.is_empty())
+        .unwrap_or_else(|| "http://127.0.0.1:32400".to_string())
+        .trim_end_matches('/')
+        .to_string()
+}
+
+/// Optional Plex token (`MAGPIECRAFT_PLEX_TOKEN` or `PLEX_TOKEN`). Never logged.
+pub fn plex_server_token() -> Option<String> {
+    std::env::var("MAGPIECRAFT_PLEX_TOKEN")
+        .ok()
+        .map(|s| s.trim().to_string())
+        .filter(|s| !s.is_empty())
+        .or_else(|| {
+            std::env::var("PLEX_TOKEN")
+                .ok()
+                .map(|s| s.trim().to_string())
+                .filter(|s| !s.is_empty())
+        })
 }
 
 /// POST a JSON body (used for Immich's read-only `search/metadata` query).
@@ -100,13 +134,14 @@ pub(crate) fn http_post_json(
     body: &str,
     secs: u64,
 ) -> ToolResult<String> {
-    curl_request(url, header, Some(body), secs)
+    curl_request(url, header, Some(body), true, secs)
 }
 
 fn curl_request(
     url: &str,
     header: Option<(&str, &str)>,
     json_body: Option<&str>,
+    accept_json: bool,
     secs: u64,
 ) -> ToolResult<String> {
     let curl = which("curl").ok_or_else(|| ToolError::Missing("curl".to_string()))?;
@@ -116,15 +151,11 @@ fn curl_request(
     if let Some(auth) = auth.as_deref() {
         args.extend(["-H", auth]);
     }
+    if accept_json {
+        args.extend(["-H", "Accept: application/json"]);
+    }
     if let Some(body) = json_body {
-        args.extend([
-            "-H",
-            "Content-Type: application/json",
-            "-H",
-            "Accept: application/json",
-            "--data-raw",
-            body,
-        ]);
+        args.extend(["-H", "Content-Type: application/json", "--data-raw", body]);
     }
     args.push(url);
     run_timeout(&curl, &args, secs.saturating_add(5))

@@ -43,7 +43,8 @@ pub fn tools() -> Value {
                 "operation": ops(&[
                     "status", "libraries", "browse", "browse_pillar", "stats", "poster_stats", "browse_export_tsv",
                     "library_problems", "scan", "series", "continue",
-                    "library_add", "library_remove", "settings", "settings_set", "sources", "tools"
+                    "library_add", "library_remove", "settings", "settings_set", "sources", "tools",
+                    "plex_source"
                 ]),
                 "key": { "type": "string", "description": "Folder key for browse or browse_export_tsv scope" },
                 "pillar": { "type": "string", "description": "browse_pillar: video, audio, pictures or text" },
@@ -383,6 +384,11 @@ pub fn to_command(name: &str, args: &Value) -> Result<Command, String> {
             "status" => Command::Status,
             "tools" => Command::Tools,
             "sources" => Command::Sources,
+            "plex_source" | "plex.source" => Command::PlexSource {
+                action: opt_str(args, "action").unwrap_or_else(|| "sections".to_string()),
+                section: opt_str(args, "section"),
+                query: opt_str(args, "query"),
+            },
             "libraries" => Command::Libraries,
             "browse" => Command::Browse {
                 key: opt_str(args, "key"),
