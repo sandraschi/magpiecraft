@@ -343,6 +343,19 @@ pub fn to_command(name: &str, args: &Value) -> Result<Command, String> {
             _ => Err(format!("unknown tool: {name}")),
         };
     }
+    if !matches!(
+        normalised.as_str(),
+        "media_onboard"
+            | "media_posters"
+            | "media_catalog"
+            | "media_search"
+            | "media_read"
+            | "media_health"
+            | "media_transform"
+            | "media_curate"
+    ) {
+        return Err(format!("unknown tool: {name}"));
+    }
     let operation = req_str(args, "operation")?;
     let op = operation.to_ascii_lowercase();
     let cmd = match normalised.as_str() {
@@ -813,5 +826,14 @@ mod tests {
         assert_eq!(good["isError"], json!(false));
         let text = good["content"][0]["text"].as_str().unwrap();
         assert!(text.contains("\"app\":\"magpiecraft\""), "{text}");
+    }
+
+    #[test]
+    fn unknown_tool_reports_unknown_tool_not_missing_operation() {
+        let err = to_command("does_not_exist", &json!({})).unwrap_err();
+        assert!(
+            err.contains("unknown tool: does_not_exist"),
+            "unexpected error: {err}"
+        );
     }
 }

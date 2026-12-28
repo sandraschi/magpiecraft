@@ -74,14 +74,14 @@ Exit codes: `0` success, `1` the command reported an error, `2` the arguments di
 Examples:
 
 ```powershell
-magpiecraft-mcp library-add French "L:\Multimedia Files\Comics - French" --kind comics
-magpiecraft-mcp scan French
-magpiecraft-mcp browse "lib:1|Tardi"
-magpiecraft-mcp pages "lib:1|Loustal/Loustal v01 Jolie Mer De Chine.cbz"
-magpiecraft-mcp progress "lib:1|Loustal/Loustal v01 Jolie Mer De Chine.cbz" --set 5
-magpiecraft-mcp search tardi --limit 5 --json
-magpiecraft-mcp manifest-write French
-magpiecraft-mcp manifest-verify French
+magpiecraft-mcp library-add Comics "D:\Media\Comics" --kind comics
+magpiecraft-mcp scan Comics
+magpiecraft-mcp browse "lib:1|Harbour Tales"
+magpiecraft-mcp pages "lib:1|Harbour Tales/Harbour Tales v01.cbz"
+magpiecraft-mcp progress "lib:1|Harbour Tales/Harbour Tales v01.cbz" --set 5
+magpiecraft-mcp search harbour --limit 5 --json
+magpiecraft-mcp manifest-write Comics
+magpiecraft-mcp manifest-verify Comics
 magpiecraft-mcp inspect "D:\video\example.mkv"
 ```
 

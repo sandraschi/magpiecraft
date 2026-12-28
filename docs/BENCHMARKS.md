@@ -80,7 +80,7 @@ That is a one-off per item: the count is stored, and the next incremental scan s
 
 ## Reading a page from a CBR
 
-Measured on a 2-page extraction of a real 60 MB CBR (`Tardi - #02 Le Der des Ders.cbr`):
+Measured on a 2-page extraction of a 60 MB CBR sample archive:
 
 | Step | Time |
 |---|---|

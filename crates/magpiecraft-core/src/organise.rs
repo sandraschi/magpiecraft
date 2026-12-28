@@ -691,6 +691,27 @@ fn plan_id() -> String {
     format!("{stamp}-{nanos:09}")
 }
 
+/// Extract a four-digit parenthesised year such as `(2020)` from a filename so
+/// comic/manga rename presets preserve it instead of dropping it.
+fn extract_paren_year(name: &str) -> Option<i32> {
+    let bytes = name.as_bytes();
+    for i in 0..bytes.len().saturating_sub(5) {
+        if bytes[i] == b'(' && bytes[i + 5] == b')' {
+            let digits = &bytes[i + 1..i + 5];
+            if digits.iter().all(|b| b.is_ascii_digit()) {
+                if let Ok(text) = std::str::from_utf8(digits) {
+                    if let Ok(year) = text.parse::<i32>() {
+                        if (1900..=2099).contains(&year) {
+                            return Some(year);
+                        }
+                    }
+                }
+            }
+        }
+    }
+    None
+}
+
 fn naming_input(row: &ItemRow) -> NamingInput {
     // The subtitle lives in the file name, not in the catalogue, so parse it here.
     let parsed = magpiecraft_comics::parse_volume_name(&row.name);
@@ -706,7 +727,7 @@ fn naming_input(row: &ItemRow) -> NamingInput {
         series: row.series_title.clone(),
         volume: row.volume.clone(),
         subtitle: parsed.subtitle,
-        year: None,
+        year: extract_paren_year(&row.name),
         edition: None,
         is_folder: row.container == "image_folder",
         series_hint,
@@ -1237,6 +1258,7 @@ impl Catalog {
         self.save_plan(&plan)?;
         Ok(json!({
             "ok": true,
+            "operations": plan.ops.len(),
             "plans": vec![plan_summary(&plan)],
             "note": "the file is moved into quarantine, not deleted; undo restores it",
         }))
@@ -1989,5 +2011,27 @@ mod tests {
             "no separators: {target}"
         );
         assert!(target.starts_with("__"), "dots collapsed: {target}");
+    }
+
+    #[test]
+    fn comic_rename_preserves_parenthesised_year() {
+        assert_eq!(
+            extract_paren_year("Harbour Tales v01 (2020).cbz"),
+            Some(2020)
+        );
+        assert_eq!(extract_paren_year("Harbour Tales v01.cbz"), None);
+        let mut case = input(
+            "Harbour Tales/Harbour Tales v01 (2020).cbz",
+            "Harbour Tales v01 (2020)",
+            Some("Harbour Tales"),
+            Some("1"),
+            None,
+        );
+        case.year = extract_paren_year("Harbour Tales v01 (2020).cbz");
+        assert_eq!(
+            target_for(&case, NamingPreset::Comics),
+            None,
+            "already named with year should not propose dropping (2020)"
+        );
     }
 }

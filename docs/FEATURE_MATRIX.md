@@ -18,7 +18,7 @@ Binding product tiers and decisions: [PRD.md](PRD.md) and fleet `mcp-central-doc
 | Numbered image folders as volumes | Implemented | Leaf-most folder with at least N images (default 3, configurable) |
 | CBR / RAR / CB7 / 7Z | Implemented | Page list from the 7-Zip index (no extraction); pages extracted once into the app cache with a lock and a size cap |
 | PDF | Implemented | Page count from `pdfcraft-cli info`, pages rendered by PdfCraft at 200 dpi into the cache |
-| AVIF | Partial | Indexed; the decoder decision (native library cost) is still open |
+| AVIF | Partial | Indexed; native decode deferred to keep the workspace pure Rust without a C `dav1d` toolchain dependency |
 | ComicInfo.xml | Implemented | Series, number, year, page count, credits, right-to-left flag |
 | Series grouping from folders and file names | Implemented | Parsing with confidence; uncertain names go to the review queue |
 | Review queue | Implemented | `review`, and `media_curate review`; clears when the name or ComicInfo is fixed |
@@ -35,8 +35,6 @@ Binding product tiers and decisions: [PRD.md](PRD.md) and fleet `mcp-central-doc
 | Subtitles: extract an embedded track | Implemented | `subs-extract --stream N --out file` through ffmpeg |
 | Subtitles: local generation | Partial | `subs-generate` runs an installed whisperx or whisper; a built-in Rust engine (whisper-rs or speechcraft) is planned |
 | Near-duplicate detection | Implemented | Images by perceptual hash (dHash, 10 of 64 bits); videos by title, year, episode marker and Part/CD suffix. The report says which is which |
-| Verified backup copy | Implemented | `backup-plan --to <root>` copies what is missing, checksums every copy against its source, never overwrites, and undo removes only the copies |
-| ffmpeg presets: remux, MP4 compat, loudness, strip metadata | Implemented | Planned per item with `plan-convert`, encoded on apply, output verified, undo deletes it |
 | Drive health (SMART) | Partial | Dashboard probes free space, growth snapshots, and smartctl JSON when on PATH; native Windows SMART API still a gap |
 | FTS5 search | Implemented | Prefix tokens, diacritics folded, substring fallback |
 | Offline drive catalogue | Partial | Per-volume item counts and online state; dashboard probes free space and growth between checks |

@@ -8,14 +8,9 @@ helps you tidy up with plans you can check first and undo afterwards. No account
 
 ![Libraries page: a tree of libraries on the left, cards with covers on the right](docs/screenshots/library-grid.png)
 
-> **This project is not for piracy.** It contains no and will accept no features, advice or examples
-> for obtaining copyrighted works from unauthorised sources (piracy sites, torrent or Usenet
-> indexers, trackers, shadow libraries, scene sources), automating such downloads, breaking DRM, or
-> scraping metadata from grey sources. Metadata comes from embedded data, your own files, openly
-> licensed dumps and official APIs under their terms. Issues and pull requests that add any of the
-> above are rejected. **It does not second-guess where your existing files came from** - we are not
-> the copyright police; MagpieCraft indexes and organises folders you choose and does not audit the
-> provenance of what is already on your disks.
+> MagpieCraft works strictly on local media files you already own. It contains no downloaders,
+> torrent/Usenet/tracker integrations, or DRM-removal features; metadata comes from embedded data,
+> your own files, openly licensed dumps, and official APIs under their terms.
 
 ## What you can do
 

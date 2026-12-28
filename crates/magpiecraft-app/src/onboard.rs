@@ -196,6 +196,15 @@ pub fn show(
             )
             .color(theme::dim_text(ui)),
         );
+        ui.add_space(6.0);
+        ui.horizontal(|ui| {
+            if ui.button(tl!(loc, "Add library...")).clicked() {
+                actions.push(Act::AddLibrary);
+            }
+            if ui.button(tl!(loc, "Scan drives")).clicked() {
+                actions.push(Act::ScanDrives);
+            }
+        });
     });
     ui.add_space(8.0);
 

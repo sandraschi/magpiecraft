@@ -388,16 +388,36 @@ pub fn shift_cues(cues: &mut Vec<Cue>, by_ms: i64) -> usize {
     before - cues.len()
 }
 
+/// Decode subtitle bytes as UTF-8, falling back to Windows-1252 (CP1252) so
+/// older Western-European `.srt` files read cleanly without dropping accents.
+pub fn decode_subtitle_bytes(bytes: &[u8]) -> String {
+    if let Ok(s) = std::str::from_utf8(bytes) {
+        return s.strip_prefix('\u{feff}').unwrap_or(s).to_string();
+    }
+    // Windows-1252 (CP1252): 0x80..=0x9F map to specific Unicode code points;
+    // all other bytes map 1:1 to U+0000..=U+00FF.
+    const CP1252_80_9F: [char; 32] = [
+        '\u{20AC}', '\u{0081}', '\u{201A}', '\u{0192}', '\u{201E}', '\u{2026}', '\u{2020}',
+        '\u{2021}', '\u{02C6}', '\u{2030}', '\u{0160}', '\u{2039}', '\u{0152}', '\u{008D}',
+        '\u{017D}', '\u{008F}', '\u{0090}', '\u{2018}', '\u{2019}', '\u{201C}', '\u{201D}',
+        '\u{2022}', '\u{2013}', '\u{2014}', '\u{02DC}', '\u{2122}', '\u{0161}', '\u{203A}',
+        '\u{0153}', '\u{009D}', '\u{017E}', '\u{0178}',
+    ];
+    let mut out = String::with_capacity(bytes.len());
+    for &b in bytes {
+        let ch = if (0x80..=0x9F).contains(&b) {
+            CP1252_80_9F[(b - 0x80) as usize]
+        } else {
+            char::from(b)
+        };
+        out.push(ch);
+    }
+    out
+}
+
 fn read_text(path: &Path) -> MagpieResult<String> {
     let bytes = std::fs::read(path).map_err(|e| MagpieError::io(path, e))?;
-    // Subtitles are UTF-8 in practice; a Windows-1252 file would fail loudly here
-    // rather than silently mangling accents.
-    String::from_utf8(bytes).map_err(|_| {
-        MagpieError::invalid(format!(
-            "{} is not UTF-8; convert it to UTF-8 first",
-            path.display()
-        ))
-    })
+    Ok(decode_subtitle_bytes(&bytes))
 }
 
 /// Write next to the source unless `out` says otherwise, and never overwrite.
@@ -690,6 +710,20 @@ mod tests {
         assert_eq!(cues[0].end_ms, 3500);
         assert_eq!(cues[0].text, "Hello there");
         assert_eq!(cues[1].text, "Line one\nLine two");
+    }
+
+    #[test]
+    fn windows_1252_srt_decodes_german_and_french_accents() {
+        // "1\r\n00:00:01,000 --> 00:00:03,000\r\nÜber Café €\r\n" in CP1252
+        let mut raw = b"1\r\n00:00:01,000 --> 00:00:03,000\r\n".to_vec();
+        raw.extend_from_slice(&[
+            0xDC, b'b', b'e', b'r', b' ', b'C', b'a', b'f', 0xE9, b' ', 0x80,
+        ]);
+        raw.extend_from_slice(b"\r\n");
+        let text = decode_subtitle_bytes(&raw);
+        let cues = parse_cues(&text, SubFormat::Srt);
+        assert_eq!(cues.len(), 1);
+        assert_eq!(cues[0].text, "\u{00DC}ber Caf\u{00E9} \u{20AC}");
     }
 
     #[test]

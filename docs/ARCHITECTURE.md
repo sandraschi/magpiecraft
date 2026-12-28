@@ -92,7 +92,7 @@ Three deliberate choices:
 - Page lists are not stored. A page list is cheap to rebuild from the archive's central directory, and
   storing 20 million page names for 100,000 items would dwarf the catalogue.
 - FTS5 for prefix search, `LIKE` for substring search. `mode: auto` tries FTS first and falls back, so
-  typing `loustal` and typing `ousta` both find the volume.
+  typing `harbour` and typing `rbou` both find the volume.
 
 ## Scanning contract
 
