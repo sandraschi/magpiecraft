@@ -2,8 +2,9 @@
 
 All notable changes to MagpieCraft. Newest first. Dates are the day the work landed.
 
-## Unreleased
+## 0.14.1 - 2026-12-28
 
+- docs: new owner's manual with a drawn cover; it now prints its chapters in full and includes the help.
 - fix(app): the app no longer downloads ffmpeg by itself. It used to fetch about 120 MB at the start when
   ffmpeg was missing; now the video viewer offers a button.
 - fix(app): video, music and photo libraries show their covers on the Libraries page instead of

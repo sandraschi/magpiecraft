@@ -83,7 +83,7 @@ Claude Desktop (`%APPDATA%\Claude\claude_desktop_config.json`) or any stdio MCP 
 {
   "mcpServers": {
     "magpiecraft": {
-      "command": "D:/Dev/repos/magpiecraft/target/release/magpiecraft-mcp.exe",
+      "command": "C:/Users/YOU/AppData/Local/Programs/MagpieCraft/magpiecraft-mcp.exe",
       "args": ["mcp"]
     }
   }
@@ -95,8 +95,8 @@ No arguments beyond `mcp`, no ports, no tokens. Restart the host. The server log
 ## 5. Optional external tools
 
 MagpieCraft works without any of them; the features that need one say `not_configured`. The app downloads
-nothing by itself: if ffmpeg is missing, the video viewer offers a download button. (Version 0.14.0 still fetched
-ffmpeg at the start without asking.)
+nothing by itself: if ffmpeg is missing, the video viewer offers a download button. (Up to version
+0.14.0 it fetched ffmpeg at the start without asking.)
 
 | Tool | Used for | Discovery |
 |---|---|---|
