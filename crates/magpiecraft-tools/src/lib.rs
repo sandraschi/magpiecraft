@@ -201,11 +201,18 @@ pub fn resolve_ffprobe(tool: &Toolchain) -> Option<PathBuf> {
 
 impl Toolchain {
     pub fn detect() -> Self {
+        Self::detect_with(None)
+    }
+
+    /// Like `detect`, and looks last for ffmpeg in `own_dir`, where the app
+    /// puts the copy it downloads.
+    pub fn detect_with(own_dir: Option<&Path>) -> Self {
         augment_path_for_media_tools();
         #[cfg(windows)]
-        let win_dirs = windows_ffmpeg_search_dirs();
+        let mut win_dirs = windows_ffmpeg_search_dirs();
         #[cfg(not(windows))]
-        let win_dirs: Vec<PathBuf> = Vec::new();
+        let mut win_dirs: Vec<PathBuf> = Vec::new();
+        win_dirs.extend(own_dir.map(Path::to_path_buf));
 
         let ffmpeg = find_tool(ENV_FFMPEG, &["ffmpeg"], &[])
             .or_else(|| tool_beside_current_exe("ffmpeg"))
@@ -290,7 +297,9 @@ impl Toolchain {
     }
 }
 
-fn command_for(path: &Path) -> Command {
+/// A command that never opens a console window. The desktop app has no console
+/// of its own, so every helper program must be started through this.
+pub fn command_for(path: impl AsRef<std::ffi::OsStr>) -> Command {
     let mut cmd = Command::new(path);
     #[cfg(windows)]
     {
@@ -587,8 +596,8 @@ pub fn launch(player: &Player, path: &Path, start_secs: Option<u64>) -> ToolResu
     #[cfg(windows)]
     {
         use std::os::windows::process::CommandExt;
-        // A new process group, so the player survives MagpieCraft exiting.
-        cmd.creation_flags(0x0000_0200);
+        // A new process group, so the player survives MagpieCraft exiting; no console window.
+        cmd.creation_flags(0x0800_0200);
     }
     cmd.spawn()
         .map(|_| ())
@@ -610,7 +619,7 @@ pub fn open_url(url: &str) -> ToolResult<()> {
             .arg(url)
             .stdout(std::process::Stdio::null())
             .stderr(std::process::Stdio::null())
-            .creation_flags(0x0000_0200)
+            .creation_flags(0x0800_0200)
             .spawn()
             .map(|_| ())
             .map_err(|e| ToolError::Failed("start".to_string(), e.to_string()))
@@ -657,7 +666,7 @@ pub fn format_secs(secs: u64) -> String {
 /// as zero. Needs no smartctl and no admin rights for the base data.
 pub fn storage_layout() -> ToolResult<serde_json::Value> {
     const SCRIPT: &str = "$disks = Get-PhysicalDisk | ForEach-Object { $d = $_; $c = $null; try { $c = Get-StorageReliabilityCounter -PhysicalDisk $d -ErrorAction Stop } catch {}; [pscustomobject]@{ id = $d.DeviceId; name = $d.FriendlyName; media = $d.MediaType.ToString(); size = $d.Size; health = $d.HealthStatus.ToString(); status = $d.OperationalStatus.ToString(); wear = $c.Wear; temp = $c.Temperature; temp_max = $c.TemperatureMax; read_err = $c.ReadErrorsTotal; write_err = $c.WriteErrorsTotal; hours = $c.PowerOnHours } }; $vols = Get-Volume | Where-Object { $_.DriveLetter } | ForEach-Object { $p = Get-Partition -DriveLetter $_.DriveLetter -ErrorAction SilentlyContinue | Select-Object -First 1; [pscustomobject]@{ letter = $_.DriveLetter.ToString(); label = $_.FileSystemLabel; size = $_.Size; free = $_.SizeRemaining; disk = if ($p) { $p.DiskNumber } else { $null } } }; @{ disks = @($disks); volumes = @($vols) } | ConvertTo-Json -Depth 4 -Compress";
-    let mut child = Command::new("powershell.exe")
+    let mut child = command_for("powershell.exe")
         .args(["-NoProfile", "-Command", SCRIPT])
         .stdout(std::process::Stdio::piped())
         .stderr(std::process::Stdio::piped())

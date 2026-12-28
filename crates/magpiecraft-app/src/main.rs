@@ -1,3 +1,5 @@
+// No console window beside the app when it is started from the Start menu.
+#![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 //! MagpieCraft desktop app (L3, egui).
 //!
 //! Calls the L1 engine in-process: no sidecar, no localhost port, no JSON-RPC

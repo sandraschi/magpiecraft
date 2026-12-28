@@ -680,7 +680,7 @@ pub struct QuickVolume {
 /// onboarding: the probe is capped well below the full SMART timeout.
 pub fn volume_layout() -> ToolResult<Vec<QuickVolume>> {
     const SCRIPT: &str = "Get-Volume | Where-Object { $_.DriveLetter } | ForEach-Object { [pscustomobject]@{ letter = $_.DriveLetter.ToString(); label = $_.FileSystemLabel; size = $_.Size; free = $_.SizeRemaining } } | ConvertTo-Json -Compress";
-    let mut child = std::process::Command::new("powershell.exe")
+    let mut child = crate::command_for("powershell.exe")
         .args(["-NoProfile", "-Command", SCRIPT])
         .stdout(std::process::Stdio::piped())
         .stderr(std::process::Stdio::piped())

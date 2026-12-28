@@ -2,6 +2,14 @@
 
 All notable changes to MagpieCraft. Newest first. Dates are the day the work landed.
 
+## Unreleased
+
+- fix(release): the programs start on a Windows without the Visual C++ runtime. Up to 0.14.1 they needed
+  `VCRUNTIME140.dll` and did not start on a fresh Windows.
+- fix(app): no black console window opens beside the app, and none flash up when it runs a helper.
+- fix(app): the ffmpeg you download from the video viewer goes into the data folder, without the unused player.
+  Before, it stayed in the program folder after uninstalling.
+
 ## 0.14.1 - 2026-12-28
 
 - docs: new owner's manual with a drawn cover; it now prints its chapters in full and includes the help.

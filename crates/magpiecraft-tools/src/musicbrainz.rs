@@ -271,7 +271,7 @@ pub fn search_recordings(work: &str, artist: Option<&str>) -> ToolResult<Vec<MbC
         base = base_url(),
         q = percent_encode(&query)
     );
-    let out = std::process::Command::new("curl.exe")
+    let out = crate::command_for("curl.exe")
         .args([
             "-sS",
             &url,
@@ -303,7 +303,7 @@ pub fn search_recordings(work: &str, artist: Option<&str>) -> ToolResult<Vec<MbC
             // One patient retry: the tier usually clears within seconds, and
             // an explicit lookup may wait where a bulk sweep never would.
             throttle();
-            let retry = std::process::Command::new("curl.exe")
+            let retry = crate::command_for("curl.exe")
                 .args([
                     "-sS",
                     &url,

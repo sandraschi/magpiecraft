@@ -362,7 +362,7 @@ pub struct DiscoveredModel {
 /// Run curl and split the trailing HTTP status line off stdout.
 /// `connect_timeout_s` caps the stall before a server is called offline.
 fn curl_get(url: &str, connect_timeout_s: u64, max_time_s: u64) -> Result<(i64, String), LlmError> {
-    let out = std::process::Command::new("curl.exe")
+    let out = magpiecraft_tools::command_for("curl.exe")
         .args([
             "-sS",
             "-X",
@@ -1120,7 +1120,7 @@ pub fn chat(
     .map_err(|e| LlmError::Unreachable {
         detail: format!("cannot stage request: {e}"),
     })?;
-    let mut child = std::process::Command::new("curl.exe");
+    let mut child = magpiecraft_tools::command_for("curl.exe");
     child
         .arg("-sS")
         .arg("-X")
@@ -1230,7 +1230,7 @@ impl From<LlmError> for crate::MagpieError {
 // ---------------------------------------------------------------------------
 
 fn ollama_post(endpoint: &str, payload: &serde_json::Value) -> Result<(), LlmError> {
-    let out = std::process::Command::new("curl.exe")
+    let out = magpiecraft_tools::command_for("curl.exe")
         .args([
             "-sS",
             "-X",

@@ -1574,7 +1574,7 @@ fn run_encode(
         std::fs::create_dir_all(dir).map_err(|e| format!("{}: {e}", dir.display()))?;
     }
     let args = crate::presets::encode_args(preset, from, to);
-    let output = std::process::Command::new(exe)
+    let output = magpiecraft_tools::command_for(exe)
         .arg("-y")
         .arg("-loglevel")
         .arg("error")
