@@ -1743,6 +1743,23 @@ impl Store {
         Ok(rows)
     }
 
+    /// `(series_title, volume)` pairs for non-missing items (used for collection gap analysis).
+    pub fn series_volumes(&self) -> StoreResult<Vec<(String, String)>> {
+        let mut st = self
+            .conn
+            .prepare(
+                "SELECT series_title, volume FROM items
+                 WHERE missing = 0 AND series_title IS NOT NULL AND volume IS NOT NULL",
+            )
+            .map_err(StoreError::sqlite)?;
+        let rows = st
+            .query_map([], |r| Ok((r.get::<_, String>(0)?, r.get::<_, String>(1)?)))
+            .map_err(StoreError::sqlite)?
+            .collect::<Result<Vec<_>, _>>()
+            .map_err(StoreError::sqlite)?;
+        Ok(rows)
+    }
+
     /// One row per harvest pass; the columns map one to one onto arguments.
     #[allow(clippy::too_many_arguments)]
     pub fn record_harvest_run(

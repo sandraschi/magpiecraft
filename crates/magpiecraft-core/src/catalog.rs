@@ -1691,6 +1691,7 @@ impl Catalog {
         let last = self.store.last_scan(None)?;
         let (by_decade, by_language) =
             enrichment_breakdowns(&self.store.all_enrichment_payloads().unwrap_or_default());
+        let series_gaps = compute_series_gaps(&self.store.series_volumes().unwrap_or_default());
         Ok(StatsView {
             libraries: raw.libraries,
             items: raw.items,
@@ -1728,6 +1729,7 @@ impl Catalog {
             drives,
             by_decade,
             by_language,
+            series_gaps,
             last_scan_ms: last.as_ref().map(|s| s.ms),
             last_scan_at: last.and_then(|s| s.finished_at),
         })
@@ -2238,8 +2240,11 @@ pub fn volume_of(root: &str) -> String {
     }
 }
 
+/// Sorted `(label, count)` breakdown buckets for decades and languages.
+pub type CountBuckets = Vec<(String, usize)>;
+
 /// Compute decade and language counts from harvested enrichment JSON payloads.
-pub fn enrichment_breakdowns(payloads: &[String]) -> (Vec<(String, usize)>, Vec<(String, usize)>) {
+pub fn enrichment_breakdowns(payloads: &[String]) -> (CountBuckets, CountBuckets) {
     let mut decades: std::collections::BTreeMap<String, usize> = std::collections::BTreeMap::new();
     let mut languages: std::collections::BTreeMap<String, usize> =
         std::collections::BTreeMap::new();
@@ -2273,6 +2278,51 @@ pub fn enrichment_breakdowns(payloads: &[String]) -> (Vec<(String, usize)>, Vec<
     (dec_vec, lang_vec)
 }
 
+/// Detect missing volume numbers inside numbered series (1..=max, capped at 500 to
+/// avoid false positives on years or catalog IDs).
+pub fn compute_series_gaps(pairs: &[(String, String)]) -> Vec<crate::model::SeriesGapView> {
+    let mut by_series: std::collections::BTreeMap<String, std::collections::BTreeSet<u32>> =
+        std::collections::BTreeMap::new();
+    for (series, vol) in pairs {
+        let name = series.trim();
+        if name.is_empty() {
+            continue;
+        }
+        let digits: String = vol
+            .trim()
+            .trim_start_matches(['v', 'V', '#'])
+            .chars()
+            .take_while(char::is_ascii_digit)
+            .collect();
+        if let Ok(n) = digits.parse::<u32>() {
+            if (1..=500).contains(&n) {
+                by_series.entry(name.to_string()).or_default().insert(n);
+            }
+        }
+    }
+    let mut out = Vec::new();
+    for (series, nums) in by_series {
+        if nums.len() < 2 {
+            continue;
+        }
+        let max_vol = nums.iter().copied().max().unwrap_or(0);
+        if max_vol <= 1 || max_vol > 500 {
+            continue;
+        }
+        let missing: Vec<u32> = (1..=max_vol).filter(|n| !nums.contains(n)).collect();
+        if !missing.is_empty() {
+            out.push(crate::model::SeriesGapView {
+                series,
+                have: nums.len(),
+                max_volume: max_vol,
+                missing,
+            });
+        }
+    }
+    out.sort_by(|a, b| b.have.cmp(&a.have).then_with(|| a.series.cmp(&b.series)));
+    out
+}
+
 #[cfg(test)]
 #[allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
 mod stats_breakdown_tests {
@@ -2292,5 +2342,23 @@ mod stats_breakdown_tests {
             vec![("1980s".to_string(), 2), ("2020s".to_string(), 1)]
         );
         assert_eq!(lang, vec![("en".to_string(), 2), ("de".to_string(), 1)]);
+    }
+
+    #[test]
+    fn series_gaps_find_missing_volumes_and_skip_complete_or_single() {
+        let pairs = vec![
+            ("Saga".to_string(), "1".to_string()),
+            ("Saga".to_string(), "v02".to_string()),
+            ("Saga".to_string(), "4".to_string()),
+            ("Complete".to_string(), "1".to_string()),
+            ("Complete".to_string(), "2".to_string()),
+            ("Single".to_string(), "3".to_string()),
+        ];
+        let gaps = compute_series_gaps(&pairs);
+        assert_eq!(gaps.len(), 1);
+        assert_eq!(gaps[0].series, "Saga");
+        assert_eq!(gaps[0].have, 3);
+        assert_eq!(gaps[0].max_volume, 4);
+        assert_eq!(gaps[0].missing, vec![3]);
     }
 }

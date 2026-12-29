@@ -431,6 +431,14 @@ pub struct KindStatsView {
     pub pages: i64,
 }
 
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct SeriesGapView {
+    pub series: String,
+    pub have: usize,
+    pub max_volume: u32,
+    pub missing: Vec<u32>,
+}
+
 #[derive(Debug, Clone, Default, Serialize, Deserialize)]
 pub struct StatsView {
     pub libraries: usize,
@@ -448,6 +456,8 @@ pub struct StatsView {
     pub by_decade: Vec<(String, usize)>,
     #[serde(default)]
     pub by_language: Vec<(String, usize)>,
+    #[serde(default)]
+    pub series_gaps: Vec<SeriesGapView>,
     pub last_scan_ms: Option<usize>,
     pub last_scan_at: Option<String>,
 }

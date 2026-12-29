@@ -2488,7 +2488,15 @@ impl MagpieApp {
                 self.save_settings();
                 ui.close();
             }
-            for (code, label) in [("en", "English"), ("de", "Deutsch")] {
+            for (code, label) in [
+                ("en", "English"),
+                ("de", "Deutsch"),
+                ("es", "Espanol"),
+                ("fr", "Francais"),
+                ("ja", "Japanese (ja)"),
+                ("ko", "Korean (ko)"),
+                ("zh", "Chinese (zh)"),
+            ] {
                 if ui.selectable_label(current == code, label).clicked() && current != code {
                     self.settings.locale = code.to_string();
                     self.save_settings();
@@ -3283,7 +3291,7 @@ impl MagpieApp {
                     .size(16.0)
                     .strong(),
             );
-            ui.horizontal(|ui| {
+            ui.horizontal_wrapped(|ui| {
                 let current = self.settings.locale.trim().to_ascii_lowercase();
                 if ui
                     .selectable_label(current == "auto", tl!(loc, "Auto (system)"))
@@ -3293,7 +3301,15 @@ impl MagpieApp {
                     self.settings.locale = "auto".to_string();
                     self.save_settings();
                 }
-                for (code, label) in [("en", "English"), ("de", "Deutsch")] {
+                for (code, label) in [
+                    ("en", "English"),
+                    ("de", "Deutsch"),
+                    ("es", "Espanol"),
+                    ("fr", "Francais"),
+                    ("ja", "Japanese (ja)"),
+                    ("ko", "Korean (ko)"),
+                    ("zh", "Chinese (zh)"),
+                ] {
                     let on = current == code;
                     if ui.selectable_label(on, label).clicked() && !on {
                         self.settings.locale = code.to_string();
@@ -4927,6 +4943,70 @@ impl MagpieApp {
                 ui.label(format!("last scan: {ms} ms"));
             }
         });
+        if !stats.by_decade.is_empty()
+            || !stats.by_language.is_empty()
+            || !stats.series_gaps.is_empty()
+        {
+            ui.add_space(8.0);
+            theme::card(ui, &palette, None, &self.decor(), |ui| {
+                if !stats.by_decade.is_empty() {
+                    ui.label(egui::RichText::new("Decades (from enrichment)").strong());
+                    let bits: Vec<String> = stats
+                        .by_decade
+                        .iter()
+                        .take(10)
+                        .map(|(d, n)| format!("{d}: {n}"))
+                        .collect();
+                    ui.label(
+                        egui::RichText::new(bits.join("  |  "))
+                            .size(12.0)
+                            .color(theme::dim_text(ui)),
+                    );
+                }
+                if !stats.by_language.is_empty() {
+                    ui.add_space(4.0);
+                    ui.label(egui::RichText::new("Languages (from enrichment)").strong());
+                    let bits: Vec<String> = stats
+                        .by_language
+                        .iter()
+                        .take(10)
+                        .map(|(l, n)| format!("{l}: {n}"))
+                        .collect();
+                    ui.label(
+                        egui::RichText::new(bits.join("  |  "))
+                            .size(12.0)
+                            .color(theme::dim_text(ui)),
+                    );
+                }
+                if !stats.series_gaps.is_empty() {
+                    ui.add_space(4.0);
+                    ui.label(
+                        egui::RichText::new(format!(
+                            "Series gaps ({} series with missing volumes)",
+                            stats.series_gaps.len()
+                        ))
+                        .strong(),
+                    );
+                    for gap in stats.series_gaps.iter().take(12) {
+                        let miss: Vec<String> =
+                            gap.missing.iter().take(8).map(u32::to_string).collect();
+                        let suffix = if gap.missing.len() > 8 { ", ..." } else { "" };
+                        ui.label(
+                            egui::RichText::new(format!(
+                                "{}: have {} (up to {}); missing {}{}",
+                                gap.series,
+                                gap.have,
+                                gap.max_volume,
+                                miss.join(", "),
+                                suffix
+                            ))
+                            .size(12.0)
+                            .color(theme::dim_text(ui)),
+                        );
+                    }
+                }
+            });
+        }
         ui.add_space(8.0);
         if let Some(lib_name) = self.remove_armed.clone() {
             theme::card(ui, &palette, Some(palette.accent), &self.decor(), |ui| {

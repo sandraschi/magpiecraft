@@ -1,0 +1,26 @@
+MagpieCraft
+Copyright (c) 2026 Sandra Schipal
+
+Licensed under either of:
+- Apache License, Version 2.0 (LICENSE-APACHE)
+- MIT license (LICENSE-MIT)
+at your option.
+
+Third-party notices and attributions:
+
+1. Symphonia audio decoders (symphonia-aac, symphonia-isomp4, symphonia-alac, via rodio):
+   Licensed under the Mozilla Public License 2.0 (MPL-2.0, file-level copyleft).
+   Source code for the exact pinned versions is available on crates.io and recorded in Cargo.lock.
+
+2. External tools (invoked as separate processes, never linked):
+   - FFmpeg / ffprobe (LGPL/GPL depending on the user's installed build)
+   - 7-Zip (LGPL, optional for CBR/RAR/CB7/7Z)
+   - PdfCraft CLI (optional for PDF page rendering)
+
+3. Metadata providers:
+   - MusicBrainz (CC0, rate-limited to 1 request/second with a real User-Agent)
+   - TMDB (when enabled with a per-user key): "This product uses the TMDB API but is not
+     endorsed or certified by TMDB."
+   - Open Library (CC0)
+
+Full details: docs/ATTRIBUTION.md

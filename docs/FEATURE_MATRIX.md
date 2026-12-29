@@ -40,7 +40,7 @@ Binding product tiers and decisions: [PRD.md](PRD.md) and fleet `mcp-central-doc
 | Offline drive catalogue | Partial | Per-volume item counts and online state; dashboard probes free space and growth between checks |
 | Technical inspection (ffprobe) | Implemented | Video and audio files; ffprobe is optional |
 | Broken-file detection | Partial | A corrupt archive reports an unreadable page list; decode checks are Tier 3 |
-| Statistics and reports | Partial | Sizes, pages, kinds, drives; decades, languages and gaps are Tier 3+ |
+| Statistics and reports | Implemented | Sizes, pages, kinds, drives, decades, languages, and numbered series gap analysis |
 | Physical items (shelf catalogue) | Planned | Tier 5 |
 
 ## B. Identify, tag and organise
@@ -97,5 +97,5 @@ Binding product tiers and decisions: [PRD.md](PRD.md) and fleet `mcp-central-doc
 | MCP stdio server with tool calls, skill resources, and a redacted LLM surface | Implemented |
 | OPDS server, static site export | Planned (Tier 2/3) |
 | Release exes, installer and portable zip on GitHub | Implemented |
-| Interface languages: English and German in the picker; fr, es, ja, ko, zh catalogs exist but are not offered yet | Partial |
+| Interface languages: English, German, Spanish, French, Japanese, Korean, Chinese in the picker | Implemented |
 | .mcpb bundle | Planned (release tier) |
