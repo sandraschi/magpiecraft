@@ -4,6 +4,9 @@ All notable changes to MagpieCraft. Newest first. Dates are the day the work lan
 
 ## Unreleased
 
+- fix(beta): Windows-1252 `.srt` subtitle decoding fallback; comic rename presets preserve `(YYYY)` years; `plan-quarantine` reports accurate operation count; MCP unknown tool returns `unknown tool` instead of missing `operation`; Getting Started places **Add library...** and **Scan drives** above the fold; scrubbed remaining sample names in `docs/TOOLS.md`, `docs/BENCHMARKS.md`, and `docs/ARCHITECTURE.md`, and aligned `docs/FEATURE_MATRIX.md` and `README.md`.
+- feat(plex): wired read-only Plex Media Server source adapter (`magpie-adapters::PlexLibrary`) into `magpiecraft-core`, CLI (`plex-source`), and MCP (`media_catalog` `plex_source`) supporting `sections`, `items`, `recent`, and `search`.
+- feat(hygiene, stats): added **Export TSV** and **Open folder** helpers to Library Hygiene problems, documented the AVIF indexed-only decision, and added `by_decade` and `by_language` breakdowns to `StatsView`.
 - fix(release): the programs start on a Windows without the Visual C++ runtime. Up to 0.14.1 they needed
   `VCRUNTIME140.dll` and did not start on a fresh Windows.
 - fix(app): no black console window opens beside the app, and none flash up when it runs a helper.

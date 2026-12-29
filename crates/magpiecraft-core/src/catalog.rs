@@ -1689,6 +1689,8 @@ impl Catalog {
             }
         }
         let last = self.store.last_scan(None)?;
+        let (by_decade, by_language) =
+            enrichment_breakdowns(&self.store.all_enrichment_payloads().unwrap_or_default());
         Ok(StatsView {
             libraries: raw.libraries,
             items: raw.items,
@@ -1724,9 +1726,39 @@ impl Catalog {
                 })
                 .collect(),
             drives,
+            by_decade,
+            by_language,
             last_scan_ms: last.as_ref().map(|s| s.ms),
             last_scan_at: last.and_then(|s| s.finished_at),
         })
+    }
+
+    /// Export a list of library hygiene problems to a TSV under `manifests/`.
+    pub fn export_library_problems_tsv(
+        &self,
+        problems: &[crate::model::LibraryProblem],
+    ) -> MagpieResult<PathBuf> {
+        if problems.is_empty() {
+            return Err(MagpieError::invalid("no problems to export"));
+        }
+        let dir = self.paths.manifests_dir();
+        std::fs::create_dir_all(&dir).map_err(|e| MagpieError::io(&dir, e))?;
+        let stamp = chrono::Utc::now().format("%Y%m%d-%H%M%S");
+        let path = dir.join(format!("library-problems-{stamp}.tsv"));
+        let mut lines = Vec::with_capacity(problems.len() + 1);
+        lines.push("issue\tlibrary\tkey\ttitle\tdetail".to_string());
+        for p in problems {
+            lines.push(format!(
+                "{}\t{}\t{}\t{}\t{}",
+                p.issue.replace('\t', " "),
+                p.library.replace('\t', " "),
+                p.key.replace('\t', " "),
+                p.title.replace('\t', " "),
+                p.detail.replace('\t', " "),
+            ));
+        }
+        std::fs::write(&path, lines.join("\n")).map_err(|e| MagpieError::io(&path, e))?;
+        Ok(path)
     }
 
     // ---------------------------------------------------------- duplicates
@@ -2203,5 +2235,62 @@ pub fn volume_of(root: &str) -> String {
         }
         Some(std::path::Component::Normal(n)) => n.to_string_lossy().to_string(),
         _ => root.to_string(),
+    }
+}
+
+/// Compute decade and language counts from harvested enrichment JSON payloads.
+pub fn enrichment_breakdowns(payloads: &[String]) -> (Vec<(String, usize)>, Vec<(String, usize)>) {
+    let mut decades: std::collections::BTreeMap<String, usize> = std::collections::BTreeMap::new();
+    let mut languages: std::collections::BTreeMap<String, usize> =
+        std::collections::BTreeMap::new();
+    for raw in payloads {
+        let Ok(p) = serde_json::from_str::<crate::enrichment::EnrichmentPayload>(raw) else {
+            continue;
+        };
+        let year = p.year.or_else(|| {
+            p.published
+                .as_deref()
+                .and_then(|s| s.get(..4))
+                .and_then(|y| y.parse::<i32>().ok())
+        });
+        if let Some(y) = year {
+            if (1900..=2099).contains(&y) {
+                let dec = format!("{}s", (y / 10) * 10);
+                *decades.entry(dec).or_insert(0) += 1;
+            }
+        }
+        if let Some(lang) = p.language.as_deref() {
+            let norm = lang.trim().to_ascii_lowercase();
+            if !norm.is_empty() {
+                *languages.entry(norm).or_insert(0) += 1;
+            }
+        }
+    }
+    let mut dec_vec: Vec<(String, usize)> = decades.into_iter().collect();
+    dec_vec.sort_by(|a, b| b.1.cmp(&a.1).then_with(|| a.0.cmp(&b.0)));
+    let mut lang_vec: Vec<(String, usize)> = languages.into_iter().collect();
+    lang_vec.sort_by(|a, b| b.1.cmp(&a.1).then_with(|| a.0.cmp(&b.0)));
+    (dec_vec, lang_vec)
+}
+
+#[cfg(test)]
+#[allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
+mod stats_breakdown_tests {
+    use super::*;
+
+    #[test]
+    fn enrichment_breakdowns_group_decades_and_languages() {
+        let payloads = vec![
+            r#"{"year":1984,"language":"EN"}"#.to_string(),
+            r#"{"published":"1989-02-01","language":"de"}"#.to_string(),
+            r#"{"year":2021,"language":"en"}"#.to_string(),
+            "not json".to_string(),
+        ];
+        let (dec, lang) = enrichment_breakdowns(&payloads);
+        assert_eq!(
+            dec,
+            vec![("1980s".to_string(), 2), ("2020s".to_string(), 1)]
+        );
+        assert_eq!(lang, vec![("en".to_string(), 2), ("de".to_string(), 1)]);
     }
 }

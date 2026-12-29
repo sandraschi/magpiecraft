@@ -159,6 +159,8 @@ pub(crate) enum Act {
     ExportLibraryTsv(i64),
     ArmRemoveLibrary(String),
     ClearProblemsFilter,
+    ExportProblemsTsv,
+    RevealItem(String),
     CancelScan,
     RemoveLibrary(String),
     HelpTab(HelpTab),
@@ -1807,6 +1809,37 @@ impl MagpieApp {
                 Act::ClearProblemsFilter => {
                     self.problems_library_filter = None;
                 }
+                Act::ExportProblemsTsv => {
+                    let filtered: Vec<_> = self
+                        .library_problems
+                        .problems
+                        .iter()
+                        .filter(|p| {
+                            self.problems_library_filter
+                                .as_deref()
+                                .is_none_or(|f| p.library == f)
+                        })
+                        .cloned()
+                        .collect();
+                    match self.catalog.export_library_problems_tsv(&filtered) {
+                        Ok(path) => {
+                            self.status = format!("Exported problems to {}", path.display());
+                        }
+                        Err(e) => {
+                            self.status = format!("Export failed: {e}");
+                        }
+                    }
+                }
+                Act::RevealItem(key) => match self.catalog.item_file(&key) {
+                    Ok(path) => {
+                        if let Err(e) = reveal_in_file_manager(&path) {
+                            self.status = format!("Open folder failed: {e}");
+                        }
+                    }
+                    Err(e) => {
+                        self.status = format!("Open folder failed: {e}");
+                    }
+                },
                 Act::CancelScan => self.cancel_scan(),
                 Act::RemoveLibrary(name) => self.remove_library(name),
                 Act::HelpTab(tab) => {
@@ -2751,6 +2784,9 @@ impl MagpieApp {
                 } else if ui.small_button(tl!(loc, "Renames")).clicked() {
                     actions.push(Act::GoOrganise);
                 }
+                if !rows.is_empty() && ui.small_button("Export TSV").clicked() {
+                    actions.push(Act::ExportProblemsTsv);
+                }
             });
             ui.label(
                 egui::RichText::new(
@@ -2772,16 +2808,21 @@ impl MagpieApp {
                         for p in rows.iter().take(80) {
                             let label =
                                 format!("[{}] {} - {} ({})", p.issue, p.title, p.library, p.detail);
-                            if ui
-                                .selectable_label(false, egui::RichText::new(label).small())
-                                .clicked()
-                            {
-                                actions.push(Act::FocusProblem {
-                                    key: p.key.clone(),
-                                    title: p.title.clone(),
-                                    subtitle: p.detail.clone(),
-                                });
-                            }
+                            ui.horizontal(|ui| {
+                                if ui
+                                    .selectable_label(false, egui::RichText::new(label).small())
+                                    .clicked()
+                                {
+                                    actions.push(Act::FocusProblem {
+                                        key: p.key.clone(),
+                                        title: p.title.clone(),
+                                        subtitle: p.detail.clone(),
+                                    });
+                                }
+                                if ui.small_button("Open folder").clicked() {
+                                    actions.push(Act::RevealItem(p.key.clone()));
+                                }
+                            });
                         }
                         if self.library_problems.truncated {
                             ui.label(
@@ -6607,6 +6648,32 @@ fn format_harvest_run_line(
         }
     }
     line
+}
+
+/// Open the file's parent folder in the OS file manager (selects the file when present).
+fn reveal_in_file_manager(path: &std::path::Path) -> Result<(), String> {
+    #[cfg(target_os = "windows")]
+    {
+        let mut cmd = std::process::Command::new("explorer.exe");
+        if path.exists() {
+            cmd.arg(format!("/select,{}", path.display()));
+        } else if let Some(parent) = path.parent() {
+            cmd.arg(parent);
+        } else {
+            return Err("no parent folder".to_string());
+        }
+        cmd.spawn().map_err(|e| e.to_string())?;
+        Ok(())
+    }
+    #[cfg(not(target_os = "windows"))]
+    {
+        let target = path.parent().unwrap_or(path);
+        std::process::Command::new("xdg-open")
+            .arg(target)
+            .spawn()
+            .map_err(|e| e.to_string())?;
+        Ok(())
+    }
 }
 
 pub(crate) fn human_bytes(n: i64) -> String {
