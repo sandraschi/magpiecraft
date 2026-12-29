@@ -1729,6 +1729,20 @@ impl Store {
         Ok(usize::try_from(n).unwrap_or(usize::MAX))
     }
 
+    /// Raw JSON payloads from `item_enrichment` for decade and language statistics.
+    pub fn all_enrichment_payloads(&self) -> StoreResult<Vec<String>> {
+        let mut st = self
+            .conn
+            .prepare("SELECT payload FROM item_enrichment")
+            .map_err(StoreError::sqlite)?;
+        let rows = st
+            .query_map([], |r| r.get::<_, String>(0))
+            .map_err(StoreError::sqlite)?
+            .collect::<Result<Vec<_>, _>>()
+            .map_err(StoreError::sqlite)?;
+        Ok(rows)
+    }
+
     /// One row per harvest pass; the columns map one to one onto arguments.
     #[allow(clippy::too_many_arguments)]
     pub fn record_harvest_run(

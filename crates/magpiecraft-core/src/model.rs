@@ -444,6 +444,10 @@ pub struct StatsView {
     /// Totals per media kind: the catalogue is not a comics index.
     pub per_kind: Vec<KindStatsView>,
     pub drives: Vec<DriveView>,
+    #[serde(default)]
+    pub by_decade: Vec<(String, usize)>,
+    #[serde(default)]
+    pub by_language: Vec<(String, usize)>,
     pub last_scan_ms: Option<usize>,
     pub last_scan_at: Option<String>,
 }

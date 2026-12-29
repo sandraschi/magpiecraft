@@ -2081,6 +2081,7 @@ dependencies = [
  "chrono",
  "craft-i18n",
  "image",
+ "magpie-adapters",
  "magpiecraft-comics",
  "magpiecraft-health",
  "magpiecraft-scan",
