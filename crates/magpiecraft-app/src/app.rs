@@ -6734,9 +6734,12 @@ fn format_harvest_run_line(
 fn reveal_in_file_manager(path: &std::path::Path) -> Result<(), String> {
     #[cfg(target_os = "windows")]
     {
+        use std::os::windows::process::CommandExt;
         let mut cmd = std::process::Command::new("explorer.exe");
         if path.exists() {
-            cmd.arg(format!("/select,{}", path.display()));
+            // Explorer wants the quotes around the path only, and backslashes.
+            let file = path.display().to_string().replace('/', "\\");
+            cmd.raw_arg(format!("/select,\"{file}\""));
         } else if let Some(parent) = path.parent() {
             cmd.arg(parent);
         } else {

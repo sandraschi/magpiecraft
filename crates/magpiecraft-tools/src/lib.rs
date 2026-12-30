@@ -82,6 +82,7 @@ pub fn augment_path_for_media_tools() {
     }
 }
 
+#[cfg(windows)]
 fn windows_ffmpeg_search_dirs() -> Vec<PathBuf> {
     let mut dirs = vec![PathBuf::from(r"C:\Program Files\ffmpeg\bin")];
     if let Ok(user) = std::env::var("USERPROFILE") {
@@ -300,6 +301,7 @@ impl Toolchain {
 /// A command that never opens a console window. The desktop app has no console
 /// of its own, so every helper program must be started through this.
 pub fn command_for(path: impl AsRef<std::ffi::OsStr>) -> Command {
+    #[cfg_attr(not(windows), allow(unused_mut))]
     let mut cmd = Command::new(path);
     #[cfg(windows)]
     {
