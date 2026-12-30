@@ -14,6 +14,8 @@ All notable changes to MagpieCraft. Newest first. Dates are the day the work lan
 - fix(app): no black console window opens beside the app, and none flash up when it runs a helper.
 - fix(app): with a saved zoom below about 65 percent the app crashed at every start.
 - feat(app): Spanish, French, Japanese, Korean and Chinese can be chosen as the language; some texts are still English.
+- fix(app): the status line shows messages again, such as where an export went or why a folder did not open. They
+  were missing since December 6.
 - feat(stats): the statistics page lists numbered series with missing volumes.
 - feat(installer): asks you to close MagpieCraft when it is still running.
 - fix(app): the ffmpeg you download from the video viewer goes into the data folder, without the unused player.

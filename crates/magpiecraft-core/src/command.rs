@@ -809,7 +809,7 @@ fn run(catalog: &mut Catalog, cmd: Command) -> MagpieResult<Value> {
         Command::Undo { id, confirm } => catalog.undo(&id, confirm),
         Command::DriveHealth => drive_health_report(catalog),
         Command::AppInventory => Ok(catalog.apps_report()),
-        Command::QuickDisks => Ok(catalog.quick_disks()),
+        Command::QuickDisks => Ok(json!({ "volumes": magpiecraft_tools::apps::volume_layout()? })),
         Command::PosterImport { key } => {
             let home = catalog.plex_home();
             let plex = home
@@ -1112,8 +1112,9 @@ mod tests {
             assert!(ids.contains(&id.to_string()), "{ids:?}");
         }
         let disks = dispatch(&mut c, Command::QuickDisks);
-        assert_eq!(disks["ok"], json!(true));
-        assert!(disks["volumes"].as_array().is_some());
+        // The drive query is a Windows one; where it fails the answer says so.
+        assert!(disks["volumes"].is_array() || !cfg!(windows));
+        assert_eq!(disks["ok"], json!(disks["volumes"].is_array()));
     }
 
     #[test]

@@ -909,6 +909,7 @@ mod tests {
         assert!(report["ready"].as_u64().is_some());
     }
 
+    #[cfg(windows)]
     #[test]
     fn quick_disks_list_volumes() {
         let volumes = volume_layout().expect("volume probe works on Windows");

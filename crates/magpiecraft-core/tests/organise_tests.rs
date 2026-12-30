@@ -247,6 +247,7 @@ fn the_review_queue_only_lists_uncertain_names() {
     std::fs::remove_dir_all(&root).unwrap();
 }
 
+#[cfg(windows)] // the expected paths are Windows ones
 #[test]
 fn golden_plan_diff_for_a_known_library() {
     let (home, root) = fixture("golden");

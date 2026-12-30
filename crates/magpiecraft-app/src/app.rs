@@ -2710,6 +2710,14 @@ impl MagpieApp {
                 ui.separator();
                 ui.label(browse);
             }
+            if !self.status.is_empty() {
+                ui.separator();
+                // Cut to the window, the full text on hover.
+                ui.add(
+                    egui::Label::new(egui::RichText::new(&self.status).color(palette.accent))
+                        .truncate(),
+                );
+            }
         });
     }
 

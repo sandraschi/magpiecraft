@@ -410,6 +410,7 @@ mod tests {
         assert_eq!(meta.people, vec!["Benny".to_string()]);
     }
 
+    #[cfg(windows)] // the paths are Windows ones
     #[test]
     fn name_and_size_fallback_matches_only_when_unique() {
         let idx = index();

@@ -18,6 +18,7 @@ Your catalogue and settings stay as they are.
 ## New
 
 - **Library problems** can be saved as a table, and each one has an **Open folder** button.
+- **The line at the bottom shows messages again**, such as where an export went.
 - **Statistics** count decades and languages and list series with missing volumes.
 - **Languages:** Spanish, French, Japanese, Korean and Chinese can be chosen; some texts are still English.
 - **First start:** the buttons for adding a library are at the top of the welcome card.
