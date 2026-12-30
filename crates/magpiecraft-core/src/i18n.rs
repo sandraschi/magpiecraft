@@ -85,9 +85,8 @@ impl Lang {
     }
 }
 
-/// The catalogs, one entry per locale.
+/// The catalogs, one entry per locale. English is the source text and built in.
 static EMBEDDED: &craft_i18n::Embedded = &[
-    ("en", "", include_str!("../i18n/en.tsv")),
     ("de", "", include_str!("../i18n/de.tsv")),
     ("fr", "", include_str!("../i18n/fr.tsv")),
     ("es", "", include_str!("../i18n/es.tsv")),
@@ -96,8 +95,8 @@ static EMBEDDED: &craft_i18n::Embedded = &[
     ("zh", "", include_str!("../i18n/zh.tsv")),
 ];
 
-/// Locales the picker offers: those whose script the bundled font draws.
-pub static OFFERED: &[Lang] = &[Lang::En, Lang::De];
+/// Locales the picker offers. The engine ignores a catalog that is not listed here.
+pub static OFFERED: &[Lang] = &Lang::ALL;
 
 static ENGINE: LazyLock<craft_i18n::I18n> = LazyLock::new(|| {
     let offered: Vec<&str> = OFFERED.iter().map(|l| l.code()).collect();
@@ -168,7 +167,11 @@ mod tests {
     #[test]
     fn every_locale_resolves_and_missing_text_stays_english() {
         for lang in Lang::ALL {
-            assert!(!t(lang, "Scan all libraries").is_empty());
+            assert_eq!(
+                t(lang, "Scan all libraries") == "Scan all libraries",
+                lang == Lang::En,
+                "{lang:?}"
+            );
             assert_eq!(t(lang, "No such key anywhere"), "No such key anywhere");
         }
         assert_eq!(

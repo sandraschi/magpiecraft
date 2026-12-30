@@ -1165,6 +1165,11 @@ mod tests {
         out.textures_delta.clear();
         let font = egui::FontId::proportional(16.0);
         for lang in magpiecraft_core::i18n::offered() {
+            use magpiecraft_core::i18n::Lang;
+            // The Han, Kana and Hangul faces come from the operating system.
+            if matches!(lang, Lang::Ja | Lang::Ko | Lang::Zh) && !craft_fonts::cjk_available() {
+                continue;
+            }
             let sample = match lang {
                 magpiecraft_core::i18n::Lang::En
                 | magpiecraft_core::i18n::Lang::De

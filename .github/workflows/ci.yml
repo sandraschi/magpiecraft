@@ -59,10 +59,10 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      - name: Install system deps (audio, display, ffmpeg)
+      - name: Install system deps (audio, ffmpeg, CJK font)
         run: |
           sudo apt-get update
-          sudo apt-get install -y --no-install-recommends libasound2-dev pkg-config ffmpeg
+          sudo apt-get install -y --no-install-recommends libasound2-dev pkg-config ffmpeg fonts-noto-cjk
 
       - name: Toolchain
         uses: dtolnay/rust-toolchain@stable
