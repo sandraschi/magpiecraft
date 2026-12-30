@@ -227,7 +227,7 @@ pub struct Settings {
     /// defaults to full rather than to serde's 0.0 (which would mute).
     #[serde(default = "default_volume")]
     pub volume: f32,
-    /// UI language: `en` or `de`.
+    /// UI language: `auto`, `en`, `de`, `es`, `fr`, `ja`, `ko` or `zh`.
     #[serde(default = "default_locale")]
     pub locale: String,
     /// Card decor override (`drop-shadow`, `neon-glow`, `double-frame`). Empty
@@ -392,7 +392,7 @@ impl Settings {
         // old config file falls back to English, never to a guess.
         self.locale = match self.locale.trim().to_ascii_lowercase().as_str() {
             "auto" => "auto".to_string(),
-            "de" => "de".to_string(),
+            code @ ("de" | "es" | "fr" | "ja" | "ko" | "zh") => code.to_string(),
             _ => "en".to_string(),
         };
         self.card_decor = self.card_decor.trim().to_ascii_lowercase();
@@ -515,6 +515,25 @@ mod tests {
         assert!((load_settings(&paths).zoom - 1.5).abs() < f32::EPSILON);
         std::fs::write(paths.settings_file(), "{not json").unwrap();
         assert_eq!(load_settings(&paths), Settings::default(), "broken file");
+        std::fs::remove_dir_all(paths.home()).unwrap();
+    }
+
+    #[test]
+    fn every_language_of_the_picker_survives_saving() {
+        let paths = tmp_home("locale");
+        for code in ["auto", "en", "de", "es", "fr", "ja", "ko", "zh"] {
+            let s = Settings {
+                locale: code.to_string(),
+                ..Settings::default()
+            };
+            save_settings(&paths, &s).unwrap();
+            assert_eq!(load_settings(&paths).locale, code);
+        }
+        let unknown = Settings {
+            locale: "xx".to_string(),
+            ..Settings::default()
+        };
+        assert_eq!(unknown.sanitised().locale, "en");
         std::fs::remove_dir_all(paths.home()).unwrap();
     }
 

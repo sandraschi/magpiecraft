@@ -256,6 +256,9 @@ pub struct MagpieApp {
     status: String,
     skin: SkinId,
     zoom: f32,
+    /// The saved zoom is applied once the window has a size. Set earlier, egui scales
+    /// its 10000 point placeholder and the first frame is too big for the GPU.
+    zoom_pending: bool,
     /// Reader chromeless mode (F11): hides menu, search, status and side rails.
     reader_fullscreen: bool,
     dialog: Dialog,
@@ -398,7 +401,6 @@ impl MagpieApp {
             RightTab::Chat
         };
         theme::apply_visuals(&cc.egui_ctx, &skin.palette());
-        cc.egui_ctx.set_zoom_factor(zoom);
         let mut app = MagpieApp {
             settings,
             page: Page::Dashboard,
@@ -446,6 +448,7 @@ impl MagpieApp {
             status: String::new(),
             skin,
             zoom,
+            zoom_pending: true,
             reader_fullscreen: false,
             dialog: Dialog::None,
             palette_filter: String::new(),
@@ -6130,6 +6133,10 @@ impl eframe::App for MagpieApp {
 
     fn ui(&mut self, ui: &mut egui::Ui, _frame: &mut eframe::Frame) {
         let ctx = ui.ctx().clone();
+        if self.zoom_pending {
+            self.zoom_pending = false;
+            ctx.set_zoom_factor(self.zoom);
+        }
         let palette = self.palette();
         theme::apply_visuals(&ctx, &palette);
         let mut actions: Vec<Act> = Vec::new();

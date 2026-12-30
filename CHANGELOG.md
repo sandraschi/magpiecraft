@@ -12,6 +12,7 @@ All notable changes to MagpieCraft. Newest first. Dates are the day the work lan
 - fix(release): the programs start on a Windows without the Visual C++ runtime. Up to 0.14.1 they needed
   `VCRUNTIME140.dll` and did not start on a fresh Windows.
 - fix(app): no black console window opens beside the app, and none flash up when it runs a helper.
+- fix(app): with a saved zoom below about 65 percent the app crashed at every start.
 - feat(app): Spanish, French, Japanese, Korean and Chinese can be chosen as the language; some texts are still English.
 - feat(stats): the statistics page lists numbered series with missing volumes.
 - feat(installer): asks you to close MagpieCraft when it is still running.

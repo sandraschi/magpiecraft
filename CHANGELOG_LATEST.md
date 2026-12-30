@@ -11,6 +11,8 @@ Your catalogue and settings stay as they are.
 - **Uninstalling is complete.** The ffmpeg you can download in the video viewer stayed in the program folder. It
   now goes into the data folder.
 - **Older subtitles** in Windows encoding show their accents and umlauts.
+- **A small view no longer stops the app from starting.** With the zoom saved at about 60 percent it crashed at every
+  start.
 - **Renaming comics** keeps a year such as `(2020)` in the name.
 
 ## New
