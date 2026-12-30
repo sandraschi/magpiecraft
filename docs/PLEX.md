@@ -29,6 +29,22 @@ Path matching is by **file path** (and normalised variants), the same idea as Je
 
 4. Inspect merged fields on an item in the right-rail **Metadata** tab or `magpiecraft-mcp item <key>`.
 
+## Ask a running Plex server
+
+Command line and AI assistants only, not in the window. It reads and never writes:
+
+```powershell
+magpiecraft-mcp plex-source sections
+magpiecraft-mcp plex-source items --section 1
+magpiecraft-mcp plex-source recent
+magpiecraft-mcp plex-source search --query solaris
+```
+
+| Variable | Default |
+|---|---|
+| `MAGPIECRAFT_PLEX_URL` | `http://127.0.0.1:32400` |
+| `MAGPIECRAFT_PLEX_TOKEN` (or `PLEX_TOKEN`) | none; your server may ask for one |
+
 ## What we do not do
 
 - No Plex account login, no cloud API, no watch-state sync (planned separately).

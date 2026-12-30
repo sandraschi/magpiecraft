@@ -137,6 +137,7 @@ Default `%LOCALAPPDATA%\magpiecraft` on Windows, `$XDG_DATA_HOME/magpiecraft` or
 | `MAGPIECRAFT_CONFIG` | Not used: settings live in `settings.json` under the home |
 | `MAGPIECRAFT_FFPROBE`, `MAGPIECRAFT_7Z`, `MAGPIECRAFT_PDFCRAFT`, `MAGPIECRAFT_FFMPEG` | Explicit tool paths |
 | `MAGPIECRAFT_PLEX_HOME`, `MAGPIECRAFT_JELLYFIN_URL`, `MAGPIECRAFT_JELLYFIN_API_KEY` | Override Plex/Jellyfin discovery for harvest |
+| `MAGPIECRAFT_PLEX_URL`, `MAGPIECRAFT_PLEX_TOKEN` | Address (default `http://127.0.0.1:32400`) and token of a Plex server for `plex-source` |
 
 Contents: `catalogue.db` (includes `item_enrichment` and `harvest_runs` from schema 7), `settings.json`,
 `cache/covers`, `manifests`. Delete the cache folder at any

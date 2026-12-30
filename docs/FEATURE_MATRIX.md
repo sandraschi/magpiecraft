@@ -97,5 +97,5 @@ Binding product tiers and decisions: [PRD.md](PRD.md) and fleet `mcp-central-doc
 | MCP stdio server with tool calls, skill resources, and a redacted LLM surface | Implemented |
 | OPDS server, static site export | Planned (Tier 2/3) |
 | Release exes, installer and portable zip on GitHub | Implemented |
-| Interface languages: English, German, Spanish, French, Japanese, Korean, Chinese in the picker | Implemented |
+| Interface languages: English, German, Spanish, French, Japanese, Korean, Chinese in the picker; some texts are still English only | Partial |
 | .mcpb bundle | Planned (release tier) |

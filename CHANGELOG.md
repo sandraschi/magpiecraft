@@ -4,12 +4,17 @@ All notable changes to MagpieCraft. Newest first. Dates are the day the work lan
 
 ## Unreleased
 
+## 0.14.2 - 2026-12-30
+
 - fix(beta): Windows-1252 `.srt` subtitle decoding fallback; comic rename presets preserve `(YYYY)` years; `plan-quarantine` reports accurate operation count; MCP unknown tool returns `unknown tool` instead of missing `operation`; Getting Started places **Add library...** and **Scan drives** above the fold; scrubbed remaining sample names in `docs/TOOLS.md`, `docs/BENCHMARKS.md`, and `docs/ARCHITECTURE.md`, and aligned `docs/FEATURE_MATRIX.md` and `README.md`.
 - feat(plex): wired read-only Plex Media Server source adapter (`magpie-adapters::PlexLibrary`) into `magpiecraft-core`, CLI (`plex-source`), and MCP (`media_catalog` `plex_source`) supporting `sections`, `items`, `recent`, and `search`.
 - feat(hygiene, stats): added **Export TSV** and **Open folder** helpers to Library Hygiene problems, documented the AVIF indexed-only decision, and added `by_decade` and `by_language` breakdowns to `StatsView`.
 - fix(release): the programs start on a Windows without the Visual C++ runtime. Up to 0.14.1 they needed
   `VCRUNTIME140.dll` and did not start on a fresh Windows.
 - fix(app): no black console window opens beside the app, and none flash up when it runs a helper.
+- feat(app): Spanish, French, Japanese, Korean and Chinese can be chosen as the language; some texts are still English.
+- feat(stats): the statistics page lists numbered series with missing volumes.
+- feat(installer): asks you to close MagpieCraft when it is still running.
 - fix(app): the ffmpeg you download from the video viewer goes into the data folder, without the unused player.
   Before, it stayed in the program folder after uninstalling.
 
@@ -71,6 +76,8 @@ Changes since v0.12.1 (commit subjects, newest first):
 - Drain subprocess pipes while tools run.
 
 ## Unreleased
+
+## 0.14.2 - 2026-12-30
 
 Added:
 
@@ -445,5 +452,7 @@ Not in this version (see [docs/FEATURE_MATRIX.md](docs/FEATURE_MATRIX.md)): CBR/
 near-duplicates, backup planner, conversions, federated sources, the collection guide, installer.
 
 ## Unreleased
+
+## 0.14.2 - 2026-12-30
 
 Nothing yet.

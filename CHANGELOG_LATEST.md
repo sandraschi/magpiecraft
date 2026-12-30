@@ -1,25 +1,33 @@
-# MagpieCraft v0.14.1
+# MagpieCraft v0.14.2
 
-A repair release. Nothing changes in your catalogue or settings.
+Your catalogue and settings stay as they are.
 
 ## Fixed
 
-- **No download without asking.** If ffmpeg was missing, the app fetched about 120 MB at the start. Now the
-  video viewer offers a button, and nothing is downloaded until you press it.
-- **Covers on the Libraries page** for video, music and photo libraries. They used to say "cover unavailable".
-- **Narrow windows:** the buttons in the top bar and above the library tree no longer cover each other.
-- **Short videos** (under five seconds) get a poster.
-- **Music visualizer:** the browser gets the whole track, also after a pause.
+- **It starts on every Windows 11 PC.** 0.14.1 and older need a Microsoft runtime file (`VCRUNTIME140.dll`) that
+  a fresh Windows does not have, and stop with an error. 0.14.2 needs nothing extra. If an older version did not
+  start for you, install this one over it.
+- **No black console window** opens beside the app any more.
+- **Uninstalling is complete.** The ffmpeg you can download in the video viewer stayed in the program folder. It
+  now goes into the data folder.
+- **Older subtitles** in Windows encoding show their accents and umlauts.
+- **Renaming comics** keeps a year such as `(2020)` in the name.
 
-## New owner's manual
+## New
 
-A new drawn cover, the chapters printed in full, and the help included. Attached as PDF (print, A5) and EPUB
-(phone, tablet, e-reader).
+- **Library problems** can be saved as a table, and each one has an **Open folder** button.
+- **Statistics** count decades and languages and list series with missing volumes.
+- **Languages:** Spanish, French, Japanese, Korean and Chinese can be chosen; some texts are still English.
+- **First start:** the buttons for adding a library are at the top of the welcome card.
+- **Plex server:** the command line and AI assistants can ask a running Plex server for its libraries (read only).
+- The installer asks you to close MagpieCraft when it is still running.
 
 ## Install
 
-Windows 11: run `magpiecraft-0.14.1-setup.exe`. It needs no admin rights and adds a Start menu entry and an
+Windows 11: run `magpiecraft-0.14.2-setup.exe`. It needs no admin rights and adds a Start menu entry and an
 uninstaller. There is also a portable zip, and the plain `.exe` files. `SHA256SUMS.txt` lists the checksums of
 the programs. The files are not signed: if Windows shows a warning, choose "More info", then "Run anyway".
+
+The owner's manual is attached as PDF (print, A5) and EPUB (phone, tablet, e-reader).
 
 Full history: [CHANGELOG.md](https://github.com/sandraschi/magpiecraft/blob/main/CHANGELOG.md)
