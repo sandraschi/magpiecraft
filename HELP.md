@@ -75,7 +75,7 @@ is for uncertain filenames and rename plans you approve. Video and music never l
 In this window: Libraries page (folders, volumes, Continue reading, `/`
 search), Reader (arrows, Space, H, T, R, Home, End), Renames (Review, Plans,
 Journals), Settings (libraries, media drives with AI-assisted proposals, reading
-preferences, skins including DevCraft LCARS palettes, zoom, LLM provider and chat, plus a separate classifier
+preferences, skins including DevCraft palettes, zoom, LLM provider and chat, plus a separate classifier
 pair that defaults to the chat pair), Statistics (totals plus per-library items, pages, bytes).
 Left sidebar: drive and folder tree (Ctrl+B to hide). Right rail: Chat and Metadata
 tabs (Ctrl+J, Ctrl+I). Single-click selects for metadata; double-click or Enter opens.
@@ -118,7 +118,7 @@ MCP server: `magpiecraft-mcp mcp` speaks MCP over stdio (`tools/list`, then
 - Video viewer: Space play/pause, ←/→ seek 6 s, timeline slider in the transport
   bar, F11 fullscreen, ← top bar or Esc back to the library (saves resume).
 - Skins: Magpie palettes plus DevCraft imports (Battle Console, Daylight Studio,
-  Synthwave Outrun, Star Trek LCARS). Card frame styles include LCARS brackets
+  Synthwave Outrun, Starship Console). Card frame styles include pill brackets
   and neon glow; backdrops include starfield warp and sparkle club (animated).
 
 ## Common pitfalls and safety
@@ -150,7 +150,7 @@ Marked Planned in `docs/FEATURE_MATRIX.md` (as of 2026-12-13):
 ## Other crafts
 
 - **PdfCraft** renders PDF pages for the reader.
-- **DevCraft** skins (Battle Console, Daylight Studio, Synthwave Outrun, Star Trek LCARS) are
+- **DevCraft** skins (Battle Console, Daylight Studio, Synthwave Outrun, Starship Console) are
   available as palettes.
 - **ComicCraft** is the comics module inside MagpieCraft, not a separate app.
 - No catalogue data is exchanged with other crafts (as of 2026-12-13).

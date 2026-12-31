@@ -20,8 +20,8 @@ pub enum CardDecorStyle {
     NeonGlow,
     /// Baroque double frame: shadow plus an inner gold rule.
     DoubleFrame,
-    /// Star Trek LCARS left bar and top pill (DevCraft).
-    LcarsBracket,
+    /// Left bar and top pill (DevCraft).
+    PillBracket,
 }
 
 impl CardDecorStyle {
@@ -30,7 +30,7 @@ impl CardDecorStyle {
         Self::DropShadow,
         Self::NeonGlow,
         Self::DoubleFrame,
-        Self::LcarsBracket,
+        Self::PillBracket,
     ];
 
     pub fn id(self) -> &'static str {
@@ -39,7 +39,7 @@ impl CardDecorStyle {
             Self::DropShadow => "drop-shadow",
             Self::NeonGlow => "neon-glow",
             Self::DoubleFrame => "double-frame",
-            Self::LcarsBracket => "lcars-bracket",
+            Self::PillBracket => "pill-bracket",
         }
     }
 
@@ -49,7 +49,7 @@ impl CardDecorStyle {
             Self::DropShadow => "Bold drop shadow",
             Self::NeonGlow => "Neon outer glow",
             Self::DoubleFrame => "Baroque double frame",
-            Self::LcarsBracket => "LCARS Starfleet bracket",
+            Self::PillBracket => "Pill bracket",
         }
     }
 
@@ -60,7 +60,9 @@ impl CardDecorStyle {
             "drop-shadow" | "drop" | "shadow" => Some(Self::DropShadow),
             "neon-glow" | "neon" | "glow" => Some(Self::NeonGlow),
             "double-frame" | "double" | "baroque" | "frame" | "ornate" => Some(Self::DoubleFrame),
-            "lcars-bracket" | "lcars" | "starfleet" => Some(Self::LcarsBracket),
+            "pill-bracket" | "pill" | "lcars-bracket" | "lcars" | "starfleet" => {
+                Some(Self::PillBracket)
+            }
             _ => None,
         }
     }
@@ -81,7 +83,7 @@ pub enum BackdropStyle {
     CarbonWeave,
     /// Ambient club glow orbs (animated).
     SparkleClub,
-    /// LCARS grid plus warp streaks (animated).
+    /// Grid plus warp streaks (animated).
     StarfieldWarp,
     /// DevCraft robot PCB traces and gears (animated).
     RobotCircuit,
@@ -123,7 +125,7 @@ impl BackdropStyle {
             Self::BrushedMetal => "Brushed metal",
             Self::CarbonWeave => "Carbon weave",
             Self::SparkleClub => "Sparkle club",
-            Self::StarfieldWarp => "Starfield warp (LCARS)",
+            Self::StarfieldWarp => "Starfield warp",
             Self::RobotCircuit => "Robot circuit and gears",
         }
     }
@@ -167,7 +169,7 @@ pub enum SkinId {
     BattleConsole,
     DaylightStudio,
     SynthwaveOutrun,
-    LcarsStarfleet,
+    StarshipConsole,
 }
 
 impl SkinId {
@@ -182,7 +184,7 @@ impl SkinId {
         Self::BattleConsole,
         Self::DaylightStudio,
         Self::SynthwaveOutrun,
-        Self::LcarsStarfleet,
+        Self::StarshipConsole,
     ];
 
     pub fn id(self) -> &'static str {
@@ -197,7 +199,7 @@ impl SkinId {
             SkinId::BattleConsole => "battle-console",
             SkinId::DaylightStudio => "daylight-studio",
             SkinId::SynthwaveOutrun => "synthwave-outrun",
-            SkinId::LcarsStarfleet => "lcars-starfleet",
+            SkinId::StarshipConsole => "starship-console",
         }
     }
 
@@ -213,7 +215,7 @@ impl SkinId {
             SkinId::BattleConsole => "Battle Console",
             SkinId::DaylightStudio => "Daylight Studio",
             SkinId::SynthwaveOutrun => "Synthwave Outrun",
-            SkinId::LcarsStarfleet => "Star Trek LCARS",
+            SkinId::StarshipConsole => "Starship Console",
         }
     }
 
@@ -229,13 +231,13 @@ impl SkinId {
             SkinId::BattleConsole => "Electric cyan and crimson, DevCraft battle deck",
             SkinId::DaylightStudio => "High-contrast light studio, DevCraft default day",
             SkinId::SynthwaveOutrun => "Neon cyan and magenta sunset grid",
-            SkinId::LcarsStarfleet => "Amber and lavender LCARS, starfield backdrop",
+            SkinId::StarshipConsole => "Amber and lavender, starfield backdrop",
         }
     }
 
     pub fn recommended_decor(self) -> CardDecorStyle {
         match self {
-            Self::LcarsStarfleet => CardDecorStyle::LcarsBracket,
+            Self::StarshipConsole => CardDecorStyle::PillBracket,
             Self::BaroqueVelvet => CardDecorStyle::DoubleFrame,
             Self::NeonShelf | Self::SynthwaveOutrun => CardDecorStyle::NeonGlow,
             Self::DaylightStudio | Self::PaperLibrary => CardDecorStyle::Clean,
@@ -245,7 +247,7 @@ impl SkinId {
 
     pub fn recommended_backdrop(self) -> BackdropStyle {
         match self {
-            Self::LcarsStarfleet => BackdropStyle::StarfieldWarp,
+            Self::StarshipConsole => BackdropStyle::StarfieldWarp,
             Self::BaroqueVelvet => BackdropStyle::Damask,
             Self::NeonShelf | Self::SynthwaveOutrun => BackdropStyle::SparkleClub,
             Self::BattleConsole => BackdropStyle::RobotCircuit,
@@ -267,7 +269,9 @@ impl SkinId {
             "midnight-archive" | "midnight" | "archive" => Some(SkinId::MidnightArchive),
             "battle-console" | "battle" => Some(SkinId::BattleConsole),
             "synthwave-outrun" | "synthwave" | "outrun" => Some(SkinId::SynthwaveOutrun),
-            "lcars-starfleet" | "lcars" | "starfleet" => Some(SkinId::LcarsStarfleet),
+            "starship-console" | "starship" | "lcars-starfleet" | "lcars" | "starfleet" => {
+                Some(SkinId::StarshipConsole)
+            }
             _ => None,
         }
     }
@@ -474,7 +478,7 @@ impl SkinId {
                 decor: CardDecorStyle::NeonGlow,
                 backdrop: BackdropStyle::SparkleClub,
             },
-            SkinId::LcarsStarfleet => SkinPalette {
+            SkinId::StarshipConsole => SkinPalette {
                 is_light: false,
                 canvas: Color32::from_rgb(6, 6, 10),
                 card: Color32::from_rgb(20, 20, 28),
@@ -491,7 +495,7 @@ impl SkinId {
                 kind_ebook: Color32::from_rgb(102, 255, 153),
                 kind_photo: Color32::from_rgb(204, 153, 255),
                 kind_other: Color32::from_rgb(170, 170, 190),
-                decor: CardDecorStyle::LcarsBracket,
+                decor: CardDecorStyle::PillBracket,
                 backdrop: BackdropStyle::StarfieldWarp,
             },
         }
@@ -579,9 +583,31 @@ mod tests {
         assert_eq!(SkinId::parse("dark"), Some(SkinId::MagpieInk));
         assert_eq!(SkinId::parse("light"), Some(SkinId::DaylightStudio));
         assert_eq!(SkinId::parse("paper"), Some(SkinId::PaperLibrary));
-        assert_eq!(SkinId::parse("lcars"), Some(SkinId::LcarsStarfleet));
+        assert_eq!(SkinId::parse("lcars"), Some(SkinId::StarshipConsole));
+        // Settings saved before 0.14.3 hold the old ids.
+        assert_eq!(
+            SkinId::parse("lcars-starfleet"),
+            Some(SkinId::StarshipConsole)
+        );
+        assert_eq!(
+            CardDecorStyle::parse("lcars-bracket"),
+            Some(CardDecorStyle::PillBracket)
+        );
         assert_eq!(SkinId::parse("nope"), None);
         assert_eq!(SkinId::parse(""), None);
+    }
+
+    #[test]
+    fn every_skin_survives_a_restart() {
+        for skin in SkinId::ALL {
+            let saved = magpiecraft_core::config::Settings {
+                skin: skin.id().to_string(),
+                ..Default::default()
+            }
+            .sanitised();
+            assert_eq!(SkinId::parse(&saved.skin), Some(skin));
+            assert_eq!(saved.theme == "light", skin.palette().is_light, "{skin:?}");
+        }
     }
 
     #[test]

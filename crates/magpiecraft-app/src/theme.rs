@@ -170,7 +170,7 @@ pub fn card(
     add: impl FnOnce(&mut egui::Ui),
 ) -> egui::Response {
     let corner = match palette.decor {
-        CardDecorStyle::LcarsBracket => CornerRadius::same(14),
+        CardDecorStyle::PillBracket => CornerRadius::same(14),
         CardDecorStyle::DoubleFrame => CornerRadius::same(4),
         _ => CornerRadius::same(8),
     };
@@ -213,7 +213,7 @@ pub fn card(
                 68,
             ),
         },
-        CardDecorStyle::LcarsBracket => Shadow {
+        CardDecorStyle::PillBracket => Shadow {
             offset: [0, 0],
             blur: 12,
             spread: 1,
@@ -253,7 +253,7 @@ pub fn card(
             paint_ornate_double_border(painter, rect, palette)
         }
         CardDecorStyle::DoubleFrame => {}
-        CardDecorStyle::LcarsBracket => {
+        CardDecorStyle::PillBracket => {
             let bar_w = 6.0_f32;
             let left_bar = egui::Rect::from_min_max(
                 egui::pos2(rect.left() + 1.0, rect.top() + 8.0),
@@ -292,7 +292,7 @@ pub fn card(
 
 fn card_corner_radius(decor: CardDecorStyle) -> CornerRadius {
     match decor {
-        CardDecorStyle::LcarsBracket => CornerRadius::same(14),
+        CardDecorStyle::PillBracket => CornerRadius::same(14),
         CardDecorStyle::DoubleFrame => CornerRadius::same(4),
         _ => CornerRadius::same(8),
     }
@@ -403,7 +403,7 @@ pub fn paint_cover_chrome(
                 ),
             );
         }
-        CardDecorStyle::LcarsBracket => {
+        CardDecorStyle::PillBracket => {
             painter.rect_filled(
                 rect.expand(2.0),
                 CornerRadius::same(16),
@@ -428,7 +428,7 @@ pub fn paint_cover_chrome(
     );
     match palette.decor {
         CardDecorStyle::DoubleFrame => paint_ornate_double_border(painter, rect, palette),
-        CardDecorStyle::LcarsBracket => {
+        CardDecorStyle::PillBracket => {
             let bar_w = 5.5_f32;
             let left_bar = egui::Rect::from_min_max(
                 egui::pos2(rect.left() + 1.0, rect.top() + 8.0),

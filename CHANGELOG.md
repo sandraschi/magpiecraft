@@ -10,6 +10,12 @@ All notable changes to MagpieCraft. Newest first. Dates are the day the work lan
 
 - Copy and paste work with other programs. Before, copied text stayed inside MagpieCraft.
 - Japanese, Korean and Chinese text shows up properly. Before, it could appear as empty boxes.
+- Battle Console, Daylight Studio, Synthwave Outrun and Starship Console stay selected. Before, the app went back to
+  Baroque Velvet at the next start.
+
+### Changed
+
+- The space skin is now called "Starship Console" and its card frame "Pill bracket". They look the same.
 
 ## 0.14.2 - 2026-12-30
 

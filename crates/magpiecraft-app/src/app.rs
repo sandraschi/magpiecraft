@@ -3233,7 +3233,7 @@ impl MagpieApp {
             ui.label(
                 egui::RichText::new(tl!(
                     loc,
-                    "Seven curated palettes. Everything repaints at once."
+                    "Eleven curated palettes. Everything repaints at once."
                 ))
                 .color(theme::dim_text(ui)),
             );
@@ -5532,9 +5532,9 @@ impl MagpieApp {
             palette,
             &tl!(loc, "Skins (DevCraft parity)"),
             loc, &[
-                "Eleven palettes: Magpie stacks plus Battle Console, Daylight Studio, Synthwave Outrun and Star Trek LCARS.",
-                "Settings: card frame (clean flat, drop shadow, neon, Baroque double, LCARS bracket) and backdrop (metal, carbon, sparkle club, starfield warp, robot circuit, damask).",
-                "LCARS uses amber borders, bracket frames and an animated warp grid; Battle Console defaults to robot circuit gears.",
+                "Eleven palettes: Magpie stacks plus Battle Console, Daylight Studio, Synthwave Outrun and Starship Console.",
+                "Settings: card frame (clean flat, drop shadow, neon, Baroque double, pill bracket) and backdrop (metal, carbon, sparkle club, starfield warp, robot circuit, damask).",
+                "Starship Console uses amber borders, pill bracket frames and an animated warp grid; Battle Console defaults to robot circuit gears.",
                 "Browse cover thumbnails and help cards share the same skinned borders as the dashboard.",
             ],
         );

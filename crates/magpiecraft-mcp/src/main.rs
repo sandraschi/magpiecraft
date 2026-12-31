@@ -222,7 +222,7 @@ enum Cmd {
         imgdir_min_pages: Option<usize>,
         #[arg(long)]
         theme: Option<String>,
-        /// Skin id: baroque-velvet, magpie-ink, paper-library, neon-shelf, forest-stacks, sepia-desk or midnight-archive. Wins over --theme.
+        /// Skin id: baroque-velvet, magpie-ink, paper-library, neon-shelf, forest-stacks, sepia-desk, midnight-archive, battle-console, daylight-studio, synthwave-outrun or starship-console. Wins over --theme.
         #[arg(long)]
         skin: Option<String>,
         #[arg(long)]

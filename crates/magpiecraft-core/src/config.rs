@@ -104,7 +104,7 @@ impl Paths {
     }
 }
 
-/// The look of the app. One id, seven curated skins; the palettes themselves live
+/// The look of the app. One id, eleven curated skins; the palettes themselves live
 /// in the app crate, but the id and its lightness live here so settings, the CLI
 /// and MCP all agree on what names are legal.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -116,10 +116,14 @@ pub enum SkinId {
     ForestStacks,
     SepiaDesk,
     MidnightArchive,
+    BattleConsole,
+    DaylightStudio,
+    SynthwaveOutrun,
+    StarshipConsole,
 }
 
 impl SkinId {
-    pub const ALL: [Self; 7] = [
+    pub const ALL: [Self; 11] = [
         Self::BaroqueVelvet,
         Self::MagpieInk,
         Self::PaperLibrary,
@@ -127,6 +131,10 @@ impl SkinId {
         Self::ForestStacks,
         Self::SepiaDesk,
         Self::MidnightArchive,
+        Self::BattleConsole,
+        Self::DaylightStudio,
+        Self::SynthwaveOutrun,
+        Self::StarshipConsole,
     ];
 
     pub fn id(self) -> &'static str {
@@ -138,6 +146,10 @@ impl SkinId {
             SkinId::ForestStacks => "forest-stacks",
             SkinId::SepiaDesk => "sepia-desk",
             SkinId::MidnightArchive => "midnight-archive",
+            SkinId::BattleConsole => "battle-console",
+            SkinId::DaylightStudio => "daylight-studio",
+            SkinId::SynthwaveOutrun => "synthwave-outrun",
+            SkinId::StarshipConsole => "starship-console",
         }
     }
 
@@ -150,12 +162,22 @@ impl SkinId {
             "forest-stacks" | "forest" => Some(SkinId::ForestStacks),
             "sepia-desk" | "sepia" => Some(SkinId::SepiaDesk),
             "midnight-archive" | "midnight" | "archive" => Some(SkinId::MidnightArchive),
+            "battle-console" | "battle" => Some(SkinId::BattleConsole),
+            "daylight-studio" | "daylight" => Some(SkinId::DaylightStudio),
+            "synthwave-outrun" | "synthwave" | "outrun" => Some(SkinId::SynthwaveOutrun),
+            // The last three are the ids up to 0.14.2.
+            "starship-console" | "starship" | "lcars-starfleet" | "lcars" | "starfleet" => {
+                Some(SkinId::StarshipConsole)
+            }
             _ => None,
         }
     }
 
     pub fn is_light(self) -> bool {
-        matches!(self, SkinId::PaperLibrary | SkinId::SepiaDesk)
+        matches!(
+            self,
+            SkinId::PaperLibrary | SkinId::SepiaDesk | SkinId::DaylightStudio
+        )
     }
 
     pub fn fallback() -> Self {
