@@ -4,6 +4,13 @@ All notable changes to MagpieCraft. Newest first. Dates are the day the work lan
 
 ## Unreleased
 
+## 0.14.3 - 2026-12-31
+
+### Fixed
+
+- Copy and paste work with other programs. Before, copied text stayed inside MagpieCraft.
+- Japanese, Korean and Chinese text shows up properly. Before, it could appear as empty boxes.
+
 ## 0.14.2 - 2026-12-30
 
 - fix(beta): Windows-1252 `.srt` subtitle decoding fallback; comic rename presets preserve `(YYYY)` years; `plan-quarantine` reports accurate operation count; MCP unknown tool returns `unknown tool` instead of missing `operation`; Getting Started places **Add library...** and **Scan drives** above the fold; scrubbed remaining sample names in `docs/TOOLS.md`, `docs/BENCHMARKS.md`, and `docs/ARCHITECTURE.md`, and aligned `docs/FEATURE_MATRIX.md` and `README.md`.

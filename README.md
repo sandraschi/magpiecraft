@@ -4,7 +4,7 @@
 Point it at your folders and it lists what is there, shows covers, opens most of it right in the window, and
 helps you tidy up with plans you can check first and undo afterwards. No account, no telemetry.
 
-**[Download for Windows](https://github.com/sandraschi/magpiecraft/releases/download/v0.14.2/magpiecraft-0.14.2-setup.exe)** | [First steps](#first-steps) | [What works and what does not yet](#status)
+**[Download for Windows](https://github.com/sandraschi/magpiecraft/releases/download/v0.14.3/magpiecraft-0.14.3-setup.exe)** | [First steps](#first-steps) | [What works and what does not yet](#status)
 
 ![Libraries page: a tree of libraries on the left, cards with covers on the right](docs/screenshots/library-grid.png)
 
@@ -32,7 +32,7 @@ helps you tidy up with plans you can check first and undo afterwards. No account
 ## Install
 
 **Windows 11:** download
-[magpiecraft-0.14.2-setup.exe](https://github.com/sandraschi/magpiecraft/releases/download/v0.14.2/magpiecraft-0.14.2-setup.exe)
+[magpiecraft-0.14.3-setup.exe](https://github.com/sandraschi/magpiecraft/releases/download/v0.14.3/magpiecraft-0.14.3-setup.exe)
 and run it. It needs no admin rights and adds a Start menu entry and an uninstaller. The file is not signed, so
 Windows may show a warning: **More info**, then **Run anyway**.
 
@@ -103,7 +103,7 @@ model or a cloud provider you set up.
 
 ## Status
 
-Version 0.14.2, used by its author on Windows 11 with well over 100,000 items. Windows 10 is not tested. The full list is in
+Version 0.14.3, used by its author on Windows 11 with well over 100,000 items. Windows 10 is not tested. The full list is in
 [docs/FEATURE_MATRIX.md](docs/FEATURE_MATRIX.md).
 
 | Area | State |
