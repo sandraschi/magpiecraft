@@ -362,7 +362,7 @@
 	GLSL shader	GLSL 着色器
 	MilkDrop / butterchurn	MilkDrop / butterchurn
 	Keys 1-{max} switch scenes in the browser window. butterchurn-mcp: more scenes in Toolbox.	按键 1-{max} 在浏览器窗口中切换场景。butterchurn-mcp：工具箱中还有更多场景。
-	Seven curated palettes. Everything repaints at once.	七套精选配色。全部会一次重绘。
+	Eleven curated palettes. Everything repaints at once.	十一套精选配色。全部会一次重绘。
 	Auto (system)	自动（系统）
 	English	English
 	Deutsch	Deutsch
@@ -395,7 +395,7 @@
 	Ctrl+J: chat tab of the right rail	Ctrl+J：右侧栏的聊天页
 	Drive scan: one proposed library per level-2 folder (Settings).	驱动器扫描：每个二级文件夹提议一个媒体库（设置）。
 	Drives: dashboard auto-checks disks, free space, and growth; Stats shows the same report.	驱动器：仪表板自动检查磁盘、可用空间和增长；统计显示同一份报告。
-	Eleven palettes: Magpie stacks plus Battle Console, Daylight Studio, Synthwave Outrun and Star Trek LCARS.	十一套配色：Magpie 系列加上 Battle Console、Daylight Studio、Synthwave Outrun 和 Star Trek LCARS。
+	Eleven palettes: Magpie stacks plus Battle Console, Daylight Studio, Synthwave Outrun and Starship Console.	十一套配色：Magpie 系列加上 Battle Console、Daylight Studio、Synthwave Outrun 和 Starship Console。
 	Enter: open the selected card or folder	Enter：打开所选卡片或文件夹
 	Escape: back to the library	Escape：返回媒体库
 	External tools are invoked, never linked:	外部工具只被调用，从不链接：
@@ -410,7 +410,7 @@
 	It never writes into your library folders. Scans, caches, manifests and enrichment rows live in MagpieCraft's home only.	它从不写入您的媒体库文件夹。扫描、缓存、清单和充实行只存在于 MagpieCraft 的主目录。
 	Items	条目
 	Journals: what was applied; undo reverses journalled renames. Deletes go to quarantine, not the recycle bin.	日志：已应用的内容；撤销会回退已记录的重命名。删除进入隔离区，而不是回收站。
-	LCARS uses amber borders, bracket frames and an animated warp grid; Battle Console defaults to robot circuit gears.	LCARS 使用琥珀色边框、括号框和动画曲速网格；Battle Console 默认是机器人电路齿轮。
+	Starship Console uses amber borders, pill bracket frames and an animated warp grid; Battle Console defaults to robot circuit gears.	Starship Console 使用琥珀色边框、括号框和动画曲速网格；Battle Console 默认是机器人电路齿轮。
 	Left sidebar (Ctrl+B): your drives and folder tree. Single click opens a folder and selects it.	左侧栏（Ctrl+B）：您的驱动器和文件夹树。单击会打开并选中一个文件夹。
 	Libraries	媒体库
 	Libraries page: folders, volumes, Continue reading, search with / or the search row. Single click selects, double-click or Enter opens.	媒体库页面：文件夹、卷、继续阅读，用 / 或搜索行搜索。单击选择，双击或 Enter 打开。
@@ -442,7 +442,7 @@
 	Right rail: Chat and Metadata tabs (Ctrl+J, Ctrl+I). Metadata shows whatever is selected.	右侧栏：聊天和元数据页（Ctrl+J、Ctrl+I）。元数据显示当前所选内容。
 	SMART drive health: dashboard auto-checks disks, free space, and growth since the last snapshot.	SMART 驱动器健康：仪表板自动检查磁盘、可用空间以及自上次快照以来的增长。
 	Scan is incremental: unchanged files are skipped by path, size and time. Full rescan re-reads everything and takes longer.	扫描是增量的：未改动的文件按路径、大小和时间跳过。完全重新扫描会重读全部内容，耗时更长。
-	Settings: card frame (clean flat, drop shadow, neon, Baroque double, LCARS bracket) and backdrop (metal, carbon, sparkle club, starfield warp, robot circuit, damask).	设置：卡片框（平整、投影、霓虹、巴洛克双框、LCARS 括号）和背景（金属、碳纤维、闪光、星场曲速、机器人电路、锦缎）。
+	Settings: card frame (clean flat, drop shadow, neon, Baroque double, pill bracket) and backdrop (metal, carbon, sparkle club, starfield warp, robot circuit, damask).	设置：卡片框（平整、投影、霓虹、巴洛克双框、药丸形括号）和背景（金属、碳纤维、闪光、星场曲速、机器人电路、锦缎）。
 	Settings: libraries, media drives with AI-assisted proposals, reading preferences, skins, zoom, LLM provider and chat (plus a separate classifier pair that defaults to chat).	设置：媒体库、带辅助建议的媒体驱动器、阅读偏好、皮肤、缩放、LLM 提供方和聊天（另有一对分类器，默认跟随聊天）。
 	Single click: select (metadata panel shows it); double-click: open	单击：选择（元数据面板显示它）；双击：打开
 	Skill texts are MCP resources too: resources/list shows every skill:// URI, resources/read returns the body.	技能文本也是 MCP 资源：resources/list 列出每个 skill:// URI，resources/read 返回正文。

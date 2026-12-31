@@ -360,7 +360,7 @@
 	GLSL shader	GLSL-Shader
 	MilkDrop / butterchurn	MilkDrop / butterchurn
 	Keys 1-{max} switch scenes in the browser window. butterchurn-mcp: more scenes in Toolbox.	Tasten 1-{max} wechseln Szenen im Browserfenster. butterchurn-mcp: mehr Szenen in der Toolbox.
-	Seven curated palettes. Everything repaints at once.	Sieben kuratierte Paletten. Alles wird auf einmal neu gezeichnet.
+	Eleven curated palettes. Everything repaints at once.	Elf kuratierte Paletten. Alles wird auf einmal neu gezeichnet.
 	Auto (system)	Automatisch (System)
 	English	Englisch
 	Deutsch	Deutsch
@@ -386,7 +386,7 @@
 	Ctrl+J: chat tab of the right rail	Ctrl+J: Chat-Reiter der rechten Leiste
 	Drive scan: one proposed library per level-2 folder (Settings).	Laufwerksscan: ein vorgeschlagener Bibliotheksordner pro Level-2-Ordner (Einstellungen).
 	Drives: dashboard auto-checks disks, free space, and growth; Stats shows the same report.	Laufwerke: Dashboard prüft Platten, freien Platz und Wachstum automatisch; Statistiken zeigen denselben Bericht.
-	Eleven palettes: Magpie stacks plus Battle Console, Daylight Studio, Synthwave Outrun and Star Trek LCARS.	Elf Paletten: Magpie-Stapel plus Battle Console, Daylight Studio, Synthwave Outrun und Star Trek LCARS.
+	Eleven palettes: Magpie stacks plus Battle Console, Daylight Studio, Synthwave Outrun and Starship Console.	Elf Paletten: Magpie-Stapel plus Battle Console, Daylight Studio, Synthwave Outrun und Starship Console.
 	Enter: open the selected card or folder	Enter: gewählte Karte oder Ordner öffnen
 	Escape: back to the library	Escape: zurück zur Bibliothek
 	External tools are invoked, never linked:	Externe Werkzeuge werden aufgerufen, nie eingebunden:
@@ -401,7 +401,7 @@
 	Scanning only reads your library folders. Files there change only through a plan you apply, or when you ask for a new subtitle or converted copy. Caches, manifests and enrichment rows live in MagpieCraft's home.	Das Scannen liest deine Bibliotheksordner nur. Dateien dort ändern sich nur durch einen Plan, den du anwendest, oder wenn du neue Untertitel oder eine konvertierte Kopie verlangst. Caches, Manifeste und Anreicherungen liegen im MagpieCraft-Ordner.
 	Items	Einträge
 	Journals: what was applied; undo reverses journalled renames. Deletes go to quarantine, not the recycle bin.	Journale: was angewendet wurde; Rückgängig kehrt journalierte Umbenennungen um. Löschungen landen in Quarantäne, nicht im Papierkorb.
-	LCARS uses amber borders, bracket frames and an animated warp grid; Battle Console defaults to robot circuit gears.	LCARS nutzt bernsteinfarbene Rahmen, Klammerrahmen und ein animiertes Warp-Gitter; Battle Console nutzt standardmäßig Roboterzahnräder.
+	Starship Console uses amber borders, pill bracket frames and an animated warp grid; Battle Console defaults to robot circuit gears.	Starship Console nutzt bernsteinfarbene Rahmen, Pillenklammern und ein animiertes Warp-Gitter; Battle Console nutzt standardmäßig Roboterzahnräder.
 	Left sidebar (Ctrl+B): your drives and folder tree. Single click opens a folder and selects it.	Linke Seitenleiste (Ctrl+B): deine Laufwerke und Ordnerbäume. Ein Klick öffnet einen Ordner und wählt ihn.
 	Libraries	Bibliotheken
 	Libraries page: folders, volumes, Continue reading, search with / or the search row. Single click selects, double-click or Enter opens.	Bibliotheksseite: Ordner, Bände, Weiterlesen, Suche mit / oder der Suchzeile. Ein Klick wählt, Doppelklick oder Enter öffnet.
@@ -433,7 +433,7 @@
 	Right rail: Chat and Metadata tabs (Ctrl+J, Ctrl+I). Metadata shows whatever is selected.	Rechte Leiste: Chat- und Metadaten-Reiter (Ctrl+J, Ctrl+I). Metadaten zeigen die Auswahl.
 	SMART drive health: dashboard auto-checks disks, free space, and growth since the last snapshot.	SMART-Plattengesundheit: Dashboard prüft Platten, freien Platz und Wachstum seit dem letzten Schnappschuss automatisch.
 	Scan is incremental: unchanged files are skipped by path, size and time. Full rescan re-reads everything and takes longer.	Scan ist inkrementell: unveränderte Dateien werden nach Pfad, Größe und Zeit übersprungen. Voll-Rescan liest alles neu und dauert länger.
-	Settings: card frame (clean flat, drop shadow, neon, Baroque double, LCARS bracket) and backdrop (metal, carbon, sparkle club, starfield warp, robot circuit, damask).	Einstellungen: Kartenrahmen (flach klar, Schlagschatten, Neon, Barock doppelt, LCARS-Klammer) und Kulisse (Metall, Carbon, Sparkle-Club, Sternenwarp, Roboterzahnrad, Damast).
+	Settings: card frame (clean flat, drop shadow, neon, Baroque double, pill bracket) and backdrop (metal, carbon, sparkle club, starfield warp, robot circuit, damask).	Einstellungen: Kartenrahmen (flach klar, Schlagschatten, Neon, Barock doppelt, Pillenklammer) und Kulisse (Metall, Carbon, Sparkle-Club, Sternenwarp, Roboterzahnrad, Damast).
 	Settings: libraries, media drives with AI-assisted proposals, reading preferences, skins, zoom, LLM provider and chat (plus a separate classifier pair that defaults to chat).	Einstellungen: Bibliotheken, Medienlaufwerke mit KI-Vorschlägen, Leseeinstellungen, Skins, Zoom, LLM-Anbieter und Chat (plus ein separates Klassifikatorpaar, Standard ist Chat).
 	Single click: select (metadata panel shows it); double-click: open	Ein Klick: wählen (Metadaten zeigen es); Doppelklick: öffnen
 	Skill texts are MCP resources too: resources/list shows every skill:// URI, resources/read returns the body.	Skilltexte sind auch MCP-Ressourcen: resources/list zeigt jede skill://-URI, resources/read liefert den Inhalt.

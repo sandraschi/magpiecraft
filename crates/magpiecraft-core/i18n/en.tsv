@@ -368,7 +368,7 @@
 	GLSL shader	GLSL shader
 	MilkDrop / butterchurn	MilkDrop / butterchurn
 	Keys 1-{max} switch scenes in the browser window. butterchurn-mcp: more scenes in Toolbox.	Keys 1-{max} switch scenes in the browser window. butterchurn-mcp: more scenes in Toolbox.
-	Seven curated palettes. Everything repaints at once.	Seven curated palettes. Everything repaints at once.
+	Eleven curated palettes. Everything repaints at once.	Eleven curated palettes. Everything repaints at once.
 	Auto (system)	Auto (system)
 	English	English
 	Deutsch	Deutsch
@@ -402,7 +402,7 @@
 	Ctrl+J: chat tab of the right rail	Ctrl+J: chat tab of the right rail
 	Drive scan: one proposed library per level-2 folder (Settings).	Drive scan: one proposed library per level-2 folder (Settings).
 	Drives: dashboard auto-checks disks, free space, and growth; Stats shows the same report.	Drives: dashboard auto-checks disks, free space, and growth; Stats shows the same report.
-	Eleven palettes: Magpie stacks plus Battle Console, Daylight Studio, Synthwave Outrun and Star Trek LCARS.	Eleven palettes: Magpie stacks plus Battle Console, Daylight Studio, Synthwave Outrun and Star Trek LCARS.
+	Eleven palettes: Magpie stacks plus Battle Console, Daylight Studio, Synthwave Outrun and Starship Console.	Eleven palettes: Magpie stacks plus Battle Console, Daylight Studio, Synthwave Outrun and Starship Console.
 	Enter: open the selected card or folder	Enter: open the selected card or folder
 	Escape: back to the library	Escape: back to the library
 	External tools are invoked, never linked:	External tools are invoked, never linked:
@@ -417,7 +417,7 @@
 	Scanning only reads your library folders. Files there change only through a plan you apply, or when you ask for a new subtitle or converted copy. Caches, manifests and enrichment rows live in MagpieCraft's home.	Scanning only reads your library folders. Files there change only through a plan you apply, or when you ask for a new subtitle or converted copy. Caches, manifests and enrichment rows live in MagpieCraft's home.
 	Items	Items
 	Journals: what was applied; undo reverses journalled renames. Deletes go to quarantine, not the recycle bin.	Journals: what was applied; undo reverses journalled renames. Deletes go to quarantine, not the recycle bin.
-	LCARS uses amber borders, bracket frames and an animated warp grid; Battle Console defaults to robot circuit gears.	LCARS uses amber borders, bracket frames and an animated warp grid; Battle Console defaults to robot circuit gears.
+	Starship Console uses amber borders, pill bracket frames and an animated warp grid; Battle Console defaults to robot circuit gears.	Starship Console uses amber borders, pill bracket frames and an animated warp grid; Battle Console defaults to robot circuit gears.
 	Left sidebar (Ctrl+B): your drives and folder tree. Single click opens a folder and selects it.	Left sidebar (Ctrl+B): your drives and folder tree. Single click opens a folder and selects it.
 	Libraries	Libraries
 	Libraries page: folders, volumes, Continue reading, search with / or the search row. Single click selects, double-click or Enter opens.	Libraries page: folders, volumes, Continue reading, search with / or the search row. Single click selects, double-click or Enter opens.
@@ -449,7 +449,7 @@
 	Right rail: Chat and Metadata tabs (Ctrl+J, Ctrl+I). Metadata shows whatever is selected.	Right rail: Chat and Metadata tabs (Ctrl+J, Ctrl+I). Metadata shows whatever is selected.
 	SMART drive health: dashboard auto-checks disks, free space, and growth since the last snapshot.	SMART drive health: dashboard auto-checks disks, free space, and growth since the last snapshot.
 	Scan is incremental: unchanged files are skipped by path, size and time. Full rescan re-reads everything and takes longer.	Scan is incremental: unchanged files are skipped by path, size and time. Full rescan re-reads everything and takes longer.
-	Settings: card frame (clean flat, drop shadow, neon, Baroque double, LCARS bracket) and backdrop (metal, carbon, sparkle club, starfield warp, robot circuit, damask).	Settings: card frame (clean flat, drop shadow, neon, Baroque double, LCARS bracket) and backdrop (metal, carbon, sparkle club, starfield warp, robot circuit, damask).
+	Settings: card frame (clean flat, drop shadow, neon, Baroque double, pill bracket) and backdrop (metal, carbon, sparkle club, starfield warp, robot circuit, damask).	Settings: card frame (clean flat, drop shadow, neon, Baroque double, pill bracket) and backdrop (metal, carbon, sparkle club, starfield warp, robot circuit, damask).
 	Settings: libraries, media drives with AI-assisted proposals, reading preferences, skins, zoom, LLM provider and chat (plus a separate classifier pair that defaults to chat).	Settings: libraries, media drives with AI-assisted proposals, reading preferences, skins, zoom, LLM provider and chat (plus a separate classifier pair that defaults to chat).
 	Single click: select (metadata panel shows it); double-click: open	Single click: select (metadata panel shows it); double-click: open
 	Skill texts are MCP resources too: resources/list shows every skill:// URI, resources/read returns the body.	Skill texts are MCP resources too: resources/list shows every skill:// URI, resources/read returns the body.

@@ -362,7 +362,7 @@
 	GLSL shader	GLSL シェーダー
 	MilkDrop / butterchurn	MilkDrop / butterchurn
 	Keys 1-{max} switch scenes in the browser window. butterchurn-mcp: more scenes in Toolbox.	キー 1-{max} でブラウザ画面のシーンを切り替えます。butterchurn-mcp: Toolbox にさらにシーンがあります。
-	Seven curated palettes. Everything repaints at once.	厳選した7つのパレット。全体が一度に塗り替わります。
+	Eleven curated palettes. Everything repaints at once.	厳選した11のパレット。全体が一度に塗り替わります。
 	Auto (system)	自動 (システム)
 	English	English
 	Deutsch	Deutsch
@@ -395,7 +395,7 @@
 	Ctrl+J: chat tab of the right rail	Ctrl+J: 右レールのチャットタブ
 	Drive scan: one proposed library per level-2 folder (Settings).	ドライブスキャン: 第2階層フォルダーごとにライブラリを1つ提案 (設定)。
 	Drives: dashboard auto-checks disks, free space, and growth; Stats shows the same report.	ドライブ: ダッシュボードがディスク、空き容量、増加を自動確認。統計は同じ報告を表示します。
-	Eleven palettes: Magpie stacks plus Battle Console, Daylight Studio, Synthwave Outrun and Star Trek LCARS.	11のパレット: Magpie の積みに加え Battle Console、Daylight Studio、Synthwave Outrun、Star Trek LCARS。
+	Eleven palettes: Magpie stacks plus Battle Console, Daylight Studio, Synthwave Outrun and Starship Console.	11のパレット: Magpie の積みに加え Battle Console、Daylight Studio、Synthwave Outrun、Starship Console。
 	Enter: open the selected card or folder	Enter: 選択したカードまたはフォルダーを開く
 	Escape: back to the library	Escape: ライブラリに戻る
 	External tools are invoked, never linked:	外部ツールは呼び出しのみで、リンクはしません:
@@ -410,7 +410,7 @@
 	It never writes into your library folders. Scans, caches, manifests and enrichment rows live in MagpieCraft's home only.	ライブラリフォルダーには決して書き込みません。スキャン、キャッシュ、マニフェスト、補完行は MagpieCraft のホームだけにあります。
 	Items	項目
 	Journals: what was applied; undo reverses journalled renames. Deletes go to quarantine, not the recycle bin.	ジャーナル: 適用した内容。元に戻すと記録された名前変更を戻します。削除はごみ箱ではなく隔離へ。
-	LCARS uses amber borders, bracket frames and an animated warp grid; Battle Console defaults to robot circuit gears.	LCARS は琥珀色の枠、括弧フレーム、動くワープ格子。Battle Console の既定はロボット回路の歯車です。
+	Starship Console uses amber borders, pill bracket frames and an animated warp grid; Battle Console defaults to robot circuit gears.	Starship Console は琥珀色の枠、括弧フレーム、動くワープ格子。Battle Console の既定はロボット回路の歯車です。
 	Left sidebar (Ctrl+B): your drives and folder tree. Single click opens a folder and selects it.	左サイドバー (Ctrl+B): ドライブとフォルダーツリー。シングルクリックでフォルダーを開き選択します。
 	Libraries	ライブラリ
 	Libraries page: folders, volumes, Continue reading, search with / or the search row. Single click selects, double-click or Enter opens.	ライブラリページ: フォルダー、巻、続きから読む、/ または検索行。シングルクリックで選択、ダブルクリックまたは Enter で開きます。
@@ -442,7 +442,7 @@
 	Right rail: Chat and Metadata tabs (Ctrl+J, Ctrl+I). Metadata shows whatever is selected.	右レール: チャットとメタデータのタブ (Ctrl+J, Ctrl+I)。メタデータは選択中のものを表示します。
 	SMART drive health: dashboard auto-checks disks, free space, and growth since the last snapshot.	SMART のドライブ健全性: ダッシュボードがディスク、空き容量、前回スナップショットからの増加を自動確認します。
 	Scan is incremental: unchanged files are skipped by path, size and time. Full rescan re-reads everything and takes longer.	スキャンは増分です。未変更のファイルはパス、サイズ、時刻で飛ばします。完全再スキャンは全部読み直すので時間がかかります。
-	Settings: card frame (clean flat, drop shadow, neon, Baroque double, LCARS bracket) and backdrop (metal, carbon, sparkle club, starfield warp, robot circuit, damask).	設定: カード枠 (平ら、ドロップシャドウ、ネオン、バロック二重、LCARS 括弧) と背景 (金属、カーボン、スパークル、星のワープ、ロボット回路、ダマスク)。
+	Settings: card frame (clean flat, drop shadow, neon, Baroque double, pill bracket) and backdrop (metal, carbon, sparkle club, starfield warp, robot circuit, damask).	設定: カード枠 (平ら、ドロップシャドウ、ネオン、バロック二重、ピル型括弧) と背景 (金属、カーボン、スパークル、星のワープ、ロボット回路、ダマスク)。
 	Settings: libraries, media drives with AI-assisted proposals, reading preferences, skins, zoom, LLM provider and chat (plus a separate classifier pair that defaults to chat).	設定: ライブラリ、提案つきメディアドライブ、読書設定、スキン、ズーム、LLM 提供者とチャット (分類用の組は既定でチャットに従います)。
 	Single click: select (metadata panel shows it); double-click: open	シングルクリック: 選択 (メタデータパネルに表示)。ダブルクリック: 開く
 	Skill texts are MCP resources too: resources/list shows every skill:// URI, resources/read returns the body.	スキル文も MCP リソースです。resources/list が skill:// URI を列挙し、resources/read が本文を返します。

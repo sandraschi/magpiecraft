@@ -362,7 +362,7 @@
 	GLSL shader	GLSL 셰이더
 	MilkDrop / butterchurn	MilkDrop / butterchurn
 	Keys 1-{max} switch scenes in the browser window. butterchurn-mcp: more scenes in Toolbox.	키 1-{max} 가 브라우저 창의 장면을 바꿉니다. butterchurn-mcp: Toolbox 에 장면이 더 있습니다.
-	Seven curated palettes. Everything repaints at once.	고른 팔레트 일곱. 전체가 한 번에 다시 칠해집니다.
+	Eleven curated palettes. Everything repaints at once.	고른 팔레트 열하나. 전체가 한 번에 다시 칠해집니다.
 	Auto (system)	자동 (시스템)
 	English	English
 	Deutsch	Deutsch
@@ -395,7 +395,7 @@
 	Ctrl+J: chat tab of the right rail	Ctrl+J: 오른쪽 레일의 채팅 탭
 	Drive scan: one proposed library per level-2 folder (Settings).	드라이브 스캔: 2단계 폴더마다 라이브러리 하나 제안 (설정).
 	Drives: dashboard auto-checks disks, free space, and growth; Stats shows the same report.	드라이브: 대시보드가 디스크, 남은 공간, 증가를 자동 확인합니다. 통계가 같은 보고를 보여 줍니다.
-	Eleven palettes: Magpie stacks plus Battle Console, Daylight Studio, Synthwave Outrun and Star Trek LCARS.	팔레트 열하나: Magpie 더미에 Battle Console, Daylight Studio, Synthwave Outrun, Star Trek LCARS.
+	Eleven palettes: Magpie stacks plus Battle Console, Daylight Studio, Synthwave Outrun and Starship Console.	팔레트 열하나: Magpie 더미에 Battle Console, Daylight Studio, Synthwave Outrun, Starship Console.
 	Enter: open the selected card or folder	Enter: 선택한 카드나 폴더 열기
 	Escape: back to the library	Escape: 라이브러리로 돌아가기
 	External tools are invoked, never linked:	외부 도구는 호출만 하고 링크하지 않습니다:
@@ -410,7 +410,7 @@
 	It never writes into your library folders. Scans, caches, manifests and enrichment rows live in MagpieCraft's home only.	라이브러리 폴더에는 절대 쓰지 않습니다. 스캔, 캐시, 매니페스트, 보강 행은 MagpieCraft 홈에만 있습니다.
 	Items	항목
 	Journals: what was applied; undo reverses journalled renames. Deletes go to quarantine, not the recycle bin.	일지: 적용된 것. 실행 취소는 기록된 이름 변경을 되돌립니다. 삭제는 휴지통이 아니라 격리로 갑니다.
-	LCARS uses amber borders, bracket frames and an animated warp grid; Battle Console defaults to robot circuit gears.	LCARS 는 호박색 테두리, 괄호 프레임, 움직이는 워프 격자입니다. Battle Console 기본은 로봇 회로 톱니입니다.
+	Starship Console uses amber borders, pill bracket frames and an animated warp grid; Battle Console defaults to robot circuit gears.	Starship Console 는 호박색 테두리, 괄호 프레임, 움직이는 워프 격자입니다. Battle Console 기본은 로봇 회로 톱니입니다.
 	Left sidebar (Ctrl+B): your drives and folder tree. Single click opens a folder and selects it.	왼쪽 옆막대 (Ctrl+B): 드라이브와 폴더 트리. 한 번 누르면 폴더를 열고 선택합니다.
 	Libraries	라이브러리
 	Libraries page: folders, volumes, Continue reading, search with / or the search row. Single click selects, double-click or Enter opens.	라이브러리 페이지: 폴더, 권, 이어서 읽기, / 또는 검색 줄. 한 번 누르면 선택, 두 번 또는 Enter 로 엽니다.
@@ -442,7 +442,7 @@
 	Right rail: Chat and Metadata tabs (Ctrl+J, Ctrl+I). Metadata shows whatever is selected.	오른쪽 레일: 채팅과 메타데이터 탭 (Ctrl+J, Ctrl+I). 메타데이터는 선택한 것을 보여 줍니다.
 	SMART drive health: dashboard auto-checks disks, free space, and growth since the last snapshot.	SMART 드라이브 상태: 대시보드가 디스크, 남은 공간, 마지막 스냅샷 이후 증가를 자동 확인합니다.
 	Scan is incremental: unchanged files are skipped by path, size and time. Full rescan re-reads everything and takes longer.	스캔은 증분입니다. 변하지 않은 파일은 경로, 크기, 시각으로 건너뜁니다. 전체 재스캔은 모두 다시 읽어 더 오래 걸립니다.
-	Settings: card frame (clean flat, drop shadow, neon, Baroque double, LCARS bracket) and backdrop (metal, carbon, sparkle club, starfield warp, robot circuit, damask).	설정: 카드 틀 (평평, 그림자, 네온, 바로크 이중, LCARS 괄호) 과 배경 (금속, 카본, 스파클, 별 워프, 로봇 회로, 다마스크).
+	Settings: card frame (clean flat, drop shadow, neon, Baroque double, pill bracket) and backdrop (metal, carbon, sparkle club, starfield warp, robot circuit, damask).	설정: 카드 틀 (평평, 그림자, 네온, 바로크 이중, 알약형 괄호) 과 배경 (금속, 카본, 스파클, 별 워프, 로봇 회로, 다마스크).
 	Settings: libraries, media drives with AI-assisted proposals, reading preferences, skins, zoom, LLM provider and chat (plus a separate classifier pair that defaults to chat).	설정: 라이브러리, 제안이 있는 미디어 드라이브, 읽기 설정, 스킨, 확대, LLM 제공자와 채팅 (분류 쌍은 기본으로 채팅을 따릅니다).
 	Single click: select (metadata panel shows it); double-click: open	한 번 누르기: 선택 (메타데이터 패널에 표시). 두 번 누르기: 열기
 	Skill texts are MCP resources too: resources/list shows every skill:// URI, resources/read returns the body.	스킬 글도 MCP 리소스입니다. resources/list 가 skill:// URI 를 나열하고 resources/read 가 본문을 돌려줍니다.
