@@ -51,7 +51,7 @@ lists what was found.
 | [PdfCraft](https://github.com/storytold/pdfcraft) | scanned PDFs and PDF comics |
 | Whisper or WhisperX | subtitles from speech |
 
-> **Owner's Manual (Read on iPhone / Tablet / Desktop)**: Download the [**EPUB 3 e-book**](https://github.com/sandraschi/magpiecraft/releases/download/v0.14.2/magpiecraft-manual-v0.14.2.epub) (Apple Books, Kindle, Kobo, Calibre) or the [**Print-Ready A5 PDF**](https://github.com/sandraschi/magpiecraft/releases/download/v0.14.2/magpiecraft-manual-v0.14.2.pdf) ([source files](docs/booklet/)).
+> **Owner's Manual (Read on iPhone / Tablet / Desktop)**: Download the [**EPUB 3 e-book**](docs/booklet/magpiecraft-manual-v0.14.3.epub) (Apple Books, Kindle, Kobo, Calibre) or the [**Print-Ready A5 PDF**](docs/booklet/magpiecraft-manual-v0.14.3.pdf) ([source files](docs/booklet/)).
 
 ## First steps
 
