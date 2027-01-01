@@ -138,21 +138,47 @@ def detect_title_and_tagline(repo: Path) -> tuple[str, str]:
     return title, tagline
 
 
+def _collect_guide_chapters(guide_dir: Path) -> list[Path]:
+    """Collect docs/guide/ chapters in the reading order linked from index.md."""
+    index_md = guide_dir / "index.md"
+    if not index_md.exists():
+        return []
+    raw = index_md.read_text(encoding="utf-8", errors="ignore")
+    ordered: list[Path] = [index_md]
+    seen: set[Path] = {index_md.resolve()}
+    for rel in re.findall(r"\[[^\]]+\]\(([^)#\s]+\.md)\)", raw):
+        if rel.startswith(("http://", "https://")):
+            continue
+        target = (guide_dir / rel).resolve()
+        if target.exists() and target not in seen:
+            try:
+                target.relative_to(guide_dir.resolve())
+            except ValueError:
+                continue
+            ordered.append(target)
+            seen.add(target)
+    return ordered
+
+
 def collect_chapters(repo: Path, only: list[Path] | None = None) -> list[dict]:
     docs_dir = repo / "docs"
+    guide_dir = docs_dir / "guide"
     wb_dir = docs_dir / "workbenches"
     candidates: list[Path] = []
-    if wb_dir.is_dir():
-        candidates.extend(sorted(wb_dir.glob("*.md")))
-    if docs_dir.is_dir():
-        for p in sorted(docs_dir.glob("*.md")):
-            if p.name.upper().startswith("ANALYSIS_") or p.name.upper().startswith("STORYTOLD_"):
-                continue
-            candidates.append(p)
-    if (repo / "HELP.md").exists():
-        candidates.insert(0, repo / "HELP.md")
     if only:
         candidates = only
+    elif (guide_dir / "index.md").exists():
+        candidates = _collect_guide_chapters(guide_dir)
+    else:
+        if wb_dir.is_dir():
+            candidates.extend(sorted(wb_dir.glob("*.md")))
+        if docs_dir.is_dir():
+            for p in sorted(docs_dir.glob("*.md")):
+                if p.name.upper().startswith("ANALYSIS_") or p.name.upper().startswith("STORYTOLD_"):
+                    continue
+                candidates.append(p)
+        if (repo / "HELP.md").exists():
+            candidates.insert(0, repo / "HELP.md")
 
     chapters: list[dict] = []
     for md_path in candidates:
@@ -194,7 +220,12 @@ def find_images(repo: Path, cover_override: Path | None) -> tuple[Path | None, l
     cover = cover_override if (cover_override and cover_override.exists()) else None
     assets_dir = repo / "docs" / "assets"
     shots: list[Path] = []
-    for folder in (repo / "docs" / "screenshots", repo / "docs" / "images", repo / "assets"):
+    for folder in (
+        repo / "docs" / "guide" / "images",
+        repo / "docs" / "screenshots",
+        repo / "docs" / "images",
+        repo / "assets",
+    ):
         if folder.is_dir():
             shots.extend(sorted([p for p in folder.iterdir() if p.suffix.lower() in {".png", ".jpg", ".jpeg"}]))
     if cover is None and assets_dir.is_dir():
@@ -748,7 +779,10 @@ def main() -> None:
         "--chapters",
         nargs="+",
         default=None,
-        help="Markdown files in reading order, relative to the repo (default: HELP.md, then docs/*.md)",
+        help=(
+            "Markdown files in reading order, relative to the repo "
+            "(default: docs/guide/index.md order when present, else HELP.md + docs/*.md)"
+        ),
     )
     parser.add_argument("--no-epub", action="store_true", help="Skip parallel EPUB 3 generation")
     parser.add_argument("--epub-only", action="store_true", help="Build only the parallel EPUB 3 manual")
