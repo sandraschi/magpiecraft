@@ -457,7 +457,7 @@ def check_layout(inspected: dict, expected_pages: int) -> None:
         raise SystemExit("Manual not written: " + "; ".join(problems))
 
 
-def base_steps(doc_title: str, pages: int, soft: bool = False) -> list[dict]:
+def base_steps(doc_title: str, pages: int, soft: bool = False, dark_cover: bool = False) -> list[dict]:
     steps: list[dict] = [
         {
             "command": "file.new",
@@ -475,6 +475,8 @@ def base_steps(doc_title: str, pages: int, soft: bool = False) -> list[dict]:
         # WCAG AAA Hardware Manual Palette (strictly high-contrast light text on dark backgrounds)
         {"command": "swatch.create", "params": {"name": "Obsidian", "color": "#2F4A5F" if soft else "#101622"}},
         {"command": "swatch.create", "params": {"name": "WarmAmber", "color": "#D98E7A" if soft else "#F59E0B"}},
+        {"command": "swatch.create", "params": {"name": "VelvetGold", "color": "#EED089"}},
+        {"command": "swatch.create", "params": {"name": "VelvetCream", "color": "#F3E8D0"}},
         {"command": "swatch.create", "params": {"name": "CoverCream", "color": "#F1F5F9"}},
         {"command": "swatch.create", "params": {"name": "SoftCream", "color": "#F5F2EA"}},
         {"command": "swatch.create", "params": {"name": "TintCyan", "color": "#EBF5FB"}},
@@ -566,9 +568,9 @@ def base_steps(doc_title: str, pages: int, soft: bool = False) -> list[dict]:
             "params": {"name": "[Basic Paragraph]", "chars": base, "para": {"hyphenate": False}},
         }
     )
-    add_para_style(steps, "ArtTitle", 40, 46, "Obsidian", align="center")
-    add_para_style(steps, "ArtSub", 13, 19, "Obsidian", align="center")
-    add_para_style(steps, "ArtFoot", 8.5, 12, "[Paper]", align="center")
+    add_para_style(steps, "ArtTitle", 40, 46, "VelvetGold" if dark_cover else "Obsidian", align="center")
+    add_para_style(steps, "ArtSub", 13, 19, "VelvetCream" if dark_cover else "Obsidian", align="center")
+    add_para_style(steps, "ArtFoot", 8.5, 12, "VelvetCream" if dark_cover else "[Paper]", align="center")
     add_para_style(steps, "ChapterTitle", 13.0, 15.5, "[Paper]", bold=True)
     add_para_style(steps, "Normal", 8.8, 12.6, "InkDark", spaceAfter=5)
     add_para_style(steps, "Heading 1", 13.0, 17, "InkDark", bold=True, spaceBefore=10, spaceAfter=4, keepWithNext=2)
@@ -610,7 +612,13 @@ def build_steps(
 ) -> tuple[list[dict], int]:
     """The whole manual as DesignCraft steps, and the number of pages it must have."""
     gallery = shots if len(shots) >= 2 else []
-    steps = base_steps(f"{title} v{version} Manual", 2 + (len(gallery) + 1) // 2, soft=cover_art is not None)
+    dark_cover = cover_art is not None and "dark-cover" in cover_art.read_text(encoding="utf-8", errors="ignore")
+    steps = base_steps(
+        f"{title} v{version} Manual",
+        2 + (len(gallery) + 1) // 2,
+        soft=cover_art is not None,
+        dark_cover=dark_cover,
+    )
 
     # Page 1: Cover, either full-page art with the title set over it or the standard layout
     if cover_art is not None:
