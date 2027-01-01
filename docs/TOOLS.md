@@ -87,7 +87,7 @@ magpiecraft-mcp inspect "D:\video\example.mkv"
 
 ## MCP
 
-Line-delimited JSON-RPC 2.0 over stdio, MCP `2024-11-05`. stdout carries protocol messages only; logs
+Line-delimited JSON-RPC 2.0 over stdio, MCP `2026-07-28`. stdout carries protocol messages only; logs
 go to stderr. 15 tools: eight compound tools, all read-first except the explicitly confirmed curate operations, six for the
 chat model settings and one that reads the bundled skill texts.
 

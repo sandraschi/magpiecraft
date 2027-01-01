@@ -1,6 +1,6 @@
 //! MCP stdio transport.
 //!
-//! Line-delimited JSON-RPC 2.0, MCP `2024-11-05`. stdout carries protocol messages
+//! Line-delimited JSON-RPC 2.0, MCP `2026-07-28`. stdout carries protocol messages
 //! only; every log line goes to stderr. A notification (no `id`) never gets a
 //! reply, which is the one framing rule clients fail hardest on.
 
@@ -53,7 +53,7 @@ pub fn handle(catalog: &mut Catalog, message: &Value) -> Option<Value> {
     let reply = |result: Value| json!({ "jsonrpc": "2.0", "id": id, "result": result });
     Some(match method {
         "initialize" => reply(json!({
-            "protocolVersion": "2024-11-05",
+            "protocolVersion": "2026-07-28",
             "capabilities": { "tools": {}, "resources": { "listChanged": false } },
             "serverInfo": {
                 "name": "magpiecraft-mcp",
@@ -139,7 +139,7 @@ mod tests {
             &json!({"jsonrpc":"2.0","id":1,"method":"initialize"}),
         )
         .unwrap();
-        assert_eq!(init["result"]["protocolVersion"], json!("2024-11-05"));
+        assert_eq!(init["result"]["protocolVersion"], json!("2026-07-28"));
         assert_eq!(
             init["result"]["serverInfo"]["name"],
             json!("magpiecraft-mcp")

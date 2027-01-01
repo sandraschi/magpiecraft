@@ -2,7 +2,7 @@
 //!
 //! `magpiecraft-mcp <subcommand> [--json]` for humans and scripts.
 //! `magpiecraft-mcp mcp` for a client: line-delimited JSON-RPC 2.0 on stdin and
-//! stdout, MCP `2024-11-05`, logs on stderr only. A stray `println!` here would
+//! stdout, MCP `2026-07-28`, logs on stderr only. A stray `println!` here would
 //! corrupt the handshake, so every diagnostic goes through `eprintln!`.
 //!
 //! Both surfaces build the same `Command` variants and call the same

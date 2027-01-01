@@ -4,6 +4,8 @@ All notable changes to MagpieCraft. Newest first. Dates are the day the work lan
 
 ## Unreleased
 
+- Changed: The MCP server reports protocol version 2026-07-28 (was 2024-11-05).
+
 ## 0.14.3 - 2026-12-31
 
 ### Fixed
